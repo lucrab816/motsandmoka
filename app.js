@@ -9,7 +9,11 @@ const germanPartsOfSpeech = {
 const navigation = document.querySelector("#navigation");
 const settings = document.querySelector("#settings");
 const settingsDialog = document.querySelector("#settings-dialog");
+const languageButton = document.querySelector("#quick-language");
+const languageSelect = document.querySelector("#language-select");
+const currentLanguage = document.querySelector("#current-language");
 const view = document.querySelector("#view");
+const languageFlags = { fr: "🇫🇷", it: "🇮🇹", de: "🇩🇪" };
 const storageKey = "parole-local-v1";
 let activeStorageKey = storageKey;
 const defaults = {
@@ -88,6 +92,7 @@ let editingPlan = false;
 let verbQuery = "";
 let returnWord = null;
 const menu = { today: "背单词", words: "词库", review: "复习", training: "训练" };
+const menuIcons = { today: "★", words: "▤", review: "◷", training: "◇" };
 const spellingKeys = {
   fr: "à â æ ç é è ê ë î ï ô œ ù û ü ÿ ’",
   it: "à è é ì î ò ó ù ’",
@@ -178,6 +183,19 @@ function reviewDate(date, step) {
   return next.getTime();
 }
 
+function isDue(progress, day, now) {
+  return progress && progress.introduced !== day && progress.due <= now;
+}
+
+function canStudy(card) {
+  if (card.custom) return true;
+  if (card.language === "it") return card.source === "KELLY";
+  if (card.language === "fr" && card.level === "A2") {
+    return card.source === "FLELex" && flelexA2.includes(card.lemma ?? card.term.replace(/^(le |la |l’)/, ""));
+  }
+  return true;
+}
+
 function selections() {
   const languageCards = [...state.custom, ...builtIn].filter(card => card.language === state.language);
   const now = new Date();
@@ -185,13 +203,7 @@ function selections() {
   const level = state.levels[state.language];
   const seenToday = languageCards.filter(card => card.level === level && state.history[card.id]?.introduced === day).length;
   const selected = languageCards.filter(card => card.level === level).sort((a, b) => Number(Boolean(b.source)) - Number(Boolean(a.source)));
-  let studyCards = selected;
-  if (state.language === "fr" && level === "A2") {
-    studyCards = selected.filter(card => card.custom || (card.source === "FLELex" &&
-      flelexA2.includes(card.lemma ?? card.term.replace(/^(le |la |l’)/, ""))));
-  } else if (state.language === "it") {
-    studyCards = selected.filter(card => card.custom || card.source === "KELLY");
-  }
+  const studyCards = selected.filter(canStudy);
   const eligible = studyCards.filter(card => !state.history[card.id]);
   const eligibleById = new Map(eligible.map(card => [card.id, card]));
   const batchKey = [day, state.language, level].join("/");
@@ -211,10 +223,7 @@ function selections() {
     selected,
     learned: selected.filter(card => state.history[card.id]),
     studiedToday: languageCards.filter(card => state.history[card.id]?.introduced === day),
-    due: languageCards.filter(card => {
-      const progress = state.history[card.id];
-      return progress && progress.introduced !== day && progress.due <= now.getTime();
-    }),
+    due: languageCards.filter(card => isDue(state.history[card.id], day, now.getTime())),
     hasStudyCards: studyCards.length > 0,
     fresh: pending.slice(0, remaining).map(id => eligibleById.get(id))
   };
@@ -258,9 +267,9 @@ function feedback(card, showWord = true) {
   const metadata = [pos, gender, pronunciation && `/${pronunciation}/`].filter(Boolean).join(" · ");
   return `${showWord ? `<div class="flex"><p class="word" lang="${card.language}">${escapeHtml(card.term)}</p>${wordAudioButton(card)}</div>` : ""}
     ${metadata ? `<small class="word-meta">${escapeHtml(metadata)}</small>` : ""}
-    <p>${escapeHtml(card.zh)} · <span lang="en">${escapeHtml(card.en)}</span></p>
-    <div class="example"><div class="flex"><p lang="${card.language}">${escapeHtml(fullSentence(card))}</p><button type="button" data-sentence="${escapeHtml(card.id)}" aria-label="播放例句">朗读</button></div>
-    <p class="muted">${escapeHtml(card.exampleZh)}</p><p lang="en" class="muted">${escapeHtml(card.exampleEn)}</p></div>
+    <p class="card-meaning">${escapeHtml(card.zh)} · <span lang="en">${escapeHtml(card.en)}</span></p>
+    <div class="example"><div class="flex example-original"><p lang="${card.language}">${escapeHtml(fullSentence(card))}</p><button type="button" class="example-play" data-sentence="${escapeHtml(card.id)}" aria-label="播放例句"></button></div>
+    <p class="muted example-translation">${escapeHtml(card.exampleZh)}</p><p lang="en" class="muted example-translation">${escapeHtml(card.exampleEn)}</p></div>
     ${card.note ? `<p class="muted">${escapeHtml(card.note)}</p>` : ""}`;
 }
 
@@ -371,32 +380,63 @@ function renderSpelling(card, answered) {
   </form>`;
 }
 
+function levelButtons() {
+  const language = state.language;
+  const available = new Set([...builtIn, ...state.custom].filter(card => card.language === language && canStudy(card)).map(card => card.level));
+  const active = state.levels[language];
+  return `<div class="level-picker" role="group" aria-label="学习等级">${courseLevels[language]
+    .filter(level => level === active || available.has(level))
+    .map(level => `<button type="button" data-level="${level}" aria-pressed="${level === active}">${level}${level === active ? '<span aria-hidden="true"> ★</span>' : ""}</button>`).join("")}</div>`;
+}
+
+function sessionProgress(done, total, audio) {
+  const percent = 100 * done / total;
+  return `<div class="session-progress">
+    <button type="button" class="exit-session" data-page="${page}" aria-label="结束本轮">×</button>
+    <div class="progress-center"><p>第 ${done + 1} / ${total} 张</p>
+      <div class="progress-track" style="--progress:${percent}%">
+        <progress max="${total}" value="${done}" aria-label="本轮已完成的词卡"></progress>
+        <img src="assets/moka-mascot.png" alt="" class="progress-sticker">
+      </div>
+    </div>
+    <div class="progress-audio">${audio}</div>
+  </div>`;
+}
+
+languageSelect.innerHTML = Object.entries(languages).map(([id, name]) =>
+  `<option value="${id}">${languageFlags[id]} ${name}</option>`).join("");
+
 function render() {
+  const inSession = Boolean(study?.cards[study.index] || session?.queue.length);
+  document.body.classList.toggle("in-session", inSession);
+  languageButton.hidden = !state.setupComplete || editingPlan || inSession;
+  languageSelect.value = state.language;
+  currentLanguage.textContent = `${languageFlags[state.language]} ${languages[state.language]}`;
   if (!state.setupComplete || editingPlan) {
     renderPlan();
     return;
   }
 
   const { due, studiedToday, fresh, selected, learned, hasStudyCards } = selections();
-  navigation.hidden = false;
+  navigation.hidden = inSession;
   navigation.innerHTML = Object.entries(menu).map(([key, label]) =>
-    `<button data-page="${key}" ${key === page ? 'aria-current="page"' : ""}>${label}</button>`).join("");
+    `<button data-page="${key}" ${key === page ? 'aria-current="page"' : ""}><span aria-hidden="true">${menuIcons[key]}</span>${label}</button>`).join("");
 
   if (study) {
     const card = study.cards[study.index];
     const isReview = study.mode !== "new";
-    const title = isReview ? "复习单词" : "学习新词";
     if (!card) {
       view.innerHTML = `<section class="card hero"><h1>本轮完成</h1><p>${isReview ? "复习了" : "学完"} ${study.index} 个词。</p>
-        ${!isReview ? '<button class="primary wide" data-study="today">复习今日新词</button>' : ""}
+        ${!isReview ? '<button class="primary wide" data-study="review">开始复习</button>' : ""}
         <button class="wide" data-page="${page}">返回${menu[page]}</button></section>`;
     } else {
-      view.innerHTML = `<section class="card"><small>${languages[card.language]} · ${card.level} · ${study.index + 1} / ${study.cards.length}</small>
-        <h1>${title}</h1>
+      view.innerHTML = `<section class="card learning-card" aria-label="${isReview ? "复习单词" : "学习新词"}">${sessionProgress(study.index, study.cards.length, wordAudioButton(card))}
+        ${isReview ? "<h1>复习单词</h1>" : ""}
         ${card.picture && page === "today" ? `<div class="picture" aria-hidden="true">${card.picture}</div>` : ""}
-        ${study.revealed ? `<p role="status" class="${study.choice === card.zh ? "" : "answer-error"}">${study.choice === card.zh ? "答对了" : '❌ 正确释义是「' + escapeHtml(card.zh) + '」'}</p>${feedback(card)}
-          ${card.source === "KELLY" ? '<p><small>词条与分级来源 <a href="https://ssharoff.github.io/kelly/it_m3.xls">KELLY</a></small></p>' : card.source === "FLELex" ? '<p><small>词条来源 <a href="https://cental.uclouvain.be/cefrlex/flelex/download/">FLELex · CC BY-NC-SA 4.0</a></small></p>' : ""}
-          <button class="primary wide" data-study-next>下一个</button>`
+        ${study.revealed ? `<p role="status" class="answer-result ${study.choice === card.zh ? "answer-success" : "answer-error"}">${study.choice === card.zh ? "✓ 答对了" : '正确释义是「' + escapeHtml(card.zh) + '」'}</p>${feedback(card)}
+          ${card.source === "KELLY" ? '<p class="card-source"><small>词条与分级来源 <a href="https://ssharoff.github.io/kelly/it_m3.xls">KELLY</a></small></p>' : card.source === "FLELex" ? '<p class="card-source"><small>词条来源 <a href="https://cental.uclouvain.be/cefrlex/flelex/download/">FLELex · CC BY-NC-SA 4.0</a></small></p>' : ""}
+          <div class="choices answered-choices">${study.options.map(choice => `<button type="button" disabled class="${choice === card.zh ? "correct" : choice === study.choice ? "incorrect" : ""}">${escapeHtml(choice)}</button>`).join("")}</div>
+          <button class="primary wide" data-study-next>下一个词 <span aria-hidden="true">→</span></button>`
           : `<div class="flex"><p class="word" lang="${card.language}">${escapeHtml(card.term)}</p>${wordAudioButton(card)}</div>
           <div class="choices">${study.options.map(choice => `<button data-meaning="${escapeHtml(choice)}">${escapeHtml(choice)}</button>`).join("")}</div>
           ${isReview ? '<button class="wide" data-forgot>忘了</button>' : ""}`}
@@ -409,8 +449,8 @@ function render() {
     } else {
       const answered = session.answer !== null;
       const correct = answered && correctTrainingAnswer();
-      view.innerHTML = `<section class="card">
-        <small>已完成 ${session.completed} / ${session.total}</small><progress max="${session.total}" value="${session.completed}" aria-label="练习进度"></progress>
+      view.innerHTML = `<section class="card learning-card">
+        ${sessionProgress(session.completed, session.total, session.listening ? wordAudioButton(card) : "")}
         <h1>${session.spelling ? "看中文默写" : session.listening ? "听音选词义" : session.recall ? "看中文选词" : card.picture ? "看图选词" : "选出合适的表达"}</h1>
         ${session.listening ? `<div class="play-prompt"><button type="button" class="play-button" data-say="${escapeHtml(card.id)}" aria-label="播放单词发音"><span aria-hidden="true">▶</span></button></div>` : session.recall || session.spelling ? `<p class="prompt">${escapeHtml(card.zh)}</p>` : card.picture ? `<div class="picture" role="img" aria-label="${escapeHtml(card.zh)}">${card.picture}</div>` : `<p class="prompt" lang="${card.language}">${escapeHtml(card.sentence)}</p>`}
         ${session.spelling ? renderSpelling(card, answered) : `<div class="choices">${session.options.map(option => {
@@ -424,7 +464,7 @@ function render() {
     renderVerbs();
   } else if (page === "words" || page === "verbs") {
     const unlearned = selected.filter(card => !state.history[card.id]);
-    view.innerHTML = `<h1>词库</h1><p class="muted">${languages[state.language]} · ${state.levels[state.language]} · ${selected.length} 张卡</p>
+    view.innerHTML = `<h1 class="dictionary-title">词库</h1><p class="muted dictionary-meta">${languages[state.language]} · ${state.levels[state.language]} · ${selected.length} 张卡</p>
       ${verbTables[state.language] ? '<button type="button" class="card verb-entry" data-page="verbs">查询动词变位 <span aria-hidden="true">→</span></button>' : ""}
       <section aria-label="已学过的词">
         <h2>已学过 · ${learned.length} 张</h2>
@@ -441,20 +481,23 @@ function render() {
       <label class="field">音标（IPA，可选）<input name="ipa" maxlength="160"></label>
       <p class="muted" id="form-message" role="status"></p><button class="primary">保存到当前等级</button></form></details>`;
   } else if (page === "review") {
-    view.innerHTML = `<section class="card hero"><h1>复习</h1>
-      <div class="counts"><div><strong>${studiedToday.length}</strong>今日已学</div><div><strong>${due.length}</strong>到期旧词</div></div>
-      ${studiedToday.length ? '<button class="primary wide" data-study="today">复习今日新词</button>' : ""}
-      ${due.length ? '<button class="wide" data-study="due">复习到期旧词</button>' : ""}
-      ${!(studiedToday.length || due.length) ? '<p class="muted">学过的新词和到期的旧词会出现在这里。</p>' : ""}</section>`;
+    view.innerHTML = `<h1 class="review-title">复习</h1>
+      <div class="counts overview-counts"><div><strong>${studiedToday.length}</strong>今日已学 <span aria-hidden="true">🌱</span></div><div><strong>${due.length}</strong>到期旧词 <span aria-hidden="true">⏰</span></div></div>
+      ${due.length || studiedToday.length ? '<button class="wide review-action" data-study="review">开始复习</button>' : ""}`;
   } else if (page === "training") {
-    view.innerHTML = `<section class="card hero"><small>${languages[state.language]} · ${state.levels[state.language]}</small><h1>答题训练</h1><p>已学词卡 ${learned.length} 张。</p>
-      ${learned.length ? '<button class="primary wide" data-start="training">开始答题</button>' : '<p class="muted">学过一张卡后，就可以来这里答题。</p>'}</section>`;
+    view.innerHTML = `<section class="card hero training-overview"><small>${languages[state.language]} · ${state.levels[state.language]}</small><h1>答题训练</h1><p>已学词卡 ${learned.length} 张。</p></section>
+      ${learned.length ? '<button class="primary wide" data-start="training">开始答题</button>' : '<p class="muted">学过一张卡后，就可以来这里答题。</p>'}`;
   } else {
-    view.innerHTML = `<section class="card hero"><small>${languages[state.language]} · ${state.levels[state.language]} · 每天 ${state.dailyGoal} 词</small><h1>今日背单词</h1>
-      <p class="muted">本级已学 ${learned.length} 张</p>
-      <div class="counts"><div><strong>${fresh.length}</strong>剩余新词</div><div><strong>${due.length}</strong>到期复习</div></div>
-      ${fresh.length ? '<button class="primary wide" data-study="new">开始学新词</button>' : hasStudyCards ? '<p>今天可学的新词已学完。</p>' : '<p>这个等级暂时没有可学词卡。</p>'}
-      ${studiedToday.length || due.length ? '<button class="wide" data-page="review">去复习</button>' : ""}</section>`;
+    view.innerHTML = `${levelButtons()}
+      <section class="card hero today-hero">
+        <div><h1>今日学习计划</h1><p class="muted">本级已学 ${learned.length} 张</p></div>
+        <img src="assets/moka-mascot.png" alt="" width="480" height="480">
+      </section>
+      <div class="counts overview-counts"><div><strong>${fresh.length}</strong>今日新词 <span aria-hidden="true">🌱</span></div><div><strong>${due.length}</strong>待复习 <span aria-hidden="true">⏰</span></div></div>
+      ${fresh.length ? '<button class="primary wide today-action" data-study="new">开始学习 <span aria-hidden="true">→</span></button>' : hasStudyCards ? '<p>今天可学的新词已学完。</p>' : '<p>这个等级暂时没有可学词卡。</p>'}
+      <section class="card check-in"><h2>本周打卡 <small>规则待定</small></h2>
+        <div class="check-in-week">${[..."一二三四五六日"].map(day => `<div><span aria-hidden="true">☆</span><small>周${day}</small></div>`).join("")}</div>
+      </section>`;
   }
   if (storageError) view.insertAdjacentHTML("beforeend", '<p role="status">浏览器存储不可用，学习记录可能无法在关闭页面后保留。</p>');
 }
@@ -462,6 +505,29 @@ function render() {
 view.addEventListener("change", event => {
   if (event.target.name !== "language" || event.target.form?.id !== "learning-plan") return;
   event.target.form.elements.level.innerHTML = levelOptions(event.target.value);
+});
+
+function selectCourse(language, level, dailyGoal = state.dailyGoal) {
+  state.language = language;
+  state.levels[language] = level;
+  state.dailyGoal = dailyGoal;
+  state.setupComplete = true;
+  state.planUpdatedAt = Date.now();
+  editingPlan = false;
+  verbQuery = "";
+  returnWord = null;
+  page = "today";
+  session = null;
+  study = null;
+  window.speechSynthesis?.cancel();
+  save();
+  render();
+  window.scrollTo(0, 0);
+}
+
+languageSelect.addEventListener("change", () => {
+  const language = languageSelect.value;
+  selectCourse(language, state.levels[language]);
 });
 
 let activeSpeech;
@@ -512,10 +578,11 @@ function advanceStudy(keepAudio = false) {
   const card = study.cards[study.index];
   const previous = state.history[card.id];
   const now = new Date();
+  const day = dayKey(now);
   if (!previous) {
-    state.history[card.id] = { step: 0, introduced: dayKey(now), due: reviewDate(now, 0), reviewedAt: now.getTime() };
+    state.history[card.id] = { step: 0, introduced: day, due: reviewDate(now, 0), reviewedAt: now.getTime() };
     save();
-  } else if (study.mode === "due") {
+  } else if (study.mode === "review" && isDue(previous, day, now.getTime())) {
     const step = study.choice === card.zh ? Math.min(previous.step + 1, intervals.length - 1) : 0;
     state.history[card.id] = { ...previous, step, due: reviewDate(now, step), reviewedAt: now.getTime() };
     save();
@@ -548,8 +615,11 @@ settings.addEventListener("click", () => settingsDialog.showModal());
 document.addEventListener("click", event => {
   const button = event.target.closest("button");
   if (!button) return;
-  const { plan, page: target, start, study: studyMode, meaning, option, say, sentence, verbCard, verbLookup, verbAudio, spellingKey } = button.dataset;
-  if (plan) {
+  const { level, plan, page: target, start, study: studyMode, meaning, option, say, sentence, verbCard, verbLookup, verbAudio, spellingKey } = button.dataset;
+  if (level && level !== state.levels[state.language]) {
+    selectCourse(state.language, level);
+    view.querySelector(`[data-level="${level}"]`)?.focus({ preventScroll: true });
+  } else if (plan) {
     if (settingsDialog.open) settingsDialog.close();
     editingPlan = plan === "edit";
     window.speechSynthesis?.cancel();
@@ -591,7 +661,7 @@ document.addEventListener("click", event => {
     input.focus();
   } else if (studyMode) {
     const { due, fresh, studiedToday } = selections();
-    const cards = studyMode === "today" ? studiedToday : studyMode === "due" ? due : fresh;
+    const cards = studyMode === "review" ? [...due, ...studiedToday] : fresh;
     page = studyMode === "new" ? "today" : "review";
     study = { cards, mode: studyMode, index: 0, revealed: false };
     prepareMeanings();
@@ -662,20 +732,7 @@ view.addEventListener("submit", event => {
       return;
     }
 
-    state.language = language;
-    state.levels[language] = level;
-    state.dailyGoal = dailyGoal;
-    state.setupComplete = true;
-    state.planUpdatedAt = Date.now();
-    editingPlan = false;
-    verbQuery = "";
-    returnWord = null;
-    page = "today";
-    session = null;
-    study = null;
-    save();
-    render();
-    window.scrollTo(0, 0);
+    selectCourse(language, level, dailyGoal);
     return;
   }
   if (event.target.id !== "add-word") return;

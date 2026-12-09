@@ -4,20 +4,26 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mots &amp; Moka · 多语单词手帐</title>
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=3">
 <script defer src="words.js"></script>
 <script defer src="italian-a1.js"></script>
 <script defer src="french-a2.js"></script>
 <script defer src="french-a2-supplement.js"></script>
 <script defer src="german-c2.js"></script>
 <script defer src="verbs.js"></script>
-<script defer src="app.js?v=7"></script>
+<script defer src="app.js?v=8"></script>
 <script defer src="progress-sync.js?v=4"></script>
 </head>
 <body>
 <header>
-  <div class="brand">Mots &amp; Moka<span>多语单词手帐</span></div>
-  <button type="button" id="settings" aria-haspopup="dialog" aria-controls="settings-dialog">设置</button>
+  <div class="header-inner">
+    <div class="brand">Mots &amp; Moka</div>
+    <label class="language-switch" id="quick-language" hidden>
+      <span id="current-language" aria-hidden="true"></span><span aria-hidden="true">⌄</span>
+      <select id="language-select" aria-label="切换学习语言"></select>
+    </label>
+    <button type="button" id="settings" aria-haspopup="dialog" aria-controls="settings-dialog"><span class="moka-icon" aria-hidden="true"></span><span>设置</span></button>
+  </div>
 </header>
 <dialog id="settings-dialog" class="app-dialog" aria-labelledby="settings-title">
   <h2 id="settings-title">设置</h2>
@@ -25,11 +31,11 @@
   <button type="button" class="wide" id="sync-open" aria-haspopup="dialog" disabled>同步</button>
   <form method="dialog"><button class="wide">关闭</button></form>
 </dialog>
+<main id="view"></main>
 <aside id="sync-notice" hidden aria-label="学习记录">
-  <p>想保存学习记录并在手机和电脑之间同步？创建账号即可。</p>
+  <p>创建账号，跨设备同步学习记录。</p>
   <button type="button" class="primary" id="sync-create" disabled>创建账号</button>
 </aside>
-<main id="view"></main>
 <nav id="navigation" aria-label="页面导航"></nav>
 </body>
 </html>
