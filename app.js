@@ -1,5 +1,11 @@
-const languages = { fr: "法语", it: "意大利语" };
+const languages = { fr: "法语", it: "意大利语", de: "德语" };
 const levels = ["A1", "A2", "B1", "B2", "C1", "C2"];
+const courseLevels = { fr: levels, it: levels, de: ["C2"] };
+const speechLocales = { fr: "fr-FR", it: "it-IT", de: "de-DE" };
+const germanPartsOfSpeech = {
+  verb: "动词", noun: "名词", adjective: "形容词", adverb: "副词",
+  conjunction: "连词", phrase: "固定表达", pronoun: "代词"
+};
 const navigation = document.querySelector("#navigation");
 const settings = document.querySelector("#settings");
 const settingsDialog = document.querySelector("#settings-dialog");
@@ -8,7 +14,7 @@ const storageKey = "parole-local-v1";
 let activeStorageKey = storageKey;
 const defaults = {
   language: "fr",
-  levels: { fr: "A2", it: "A2" },
+  levels: { fr: "A2", it: "A2", de: "C2" },
   dailyGoal: 5,
   setupComplete: false,
   history: {},
@@ -16,9 +22,11 @@ const defaults = {
 };
 let storageError = false;
 let state = structuredClone(defaults);
+function restoreStudyState(saved) {
+  return { ...structuredClone(defaults), ...saved, levels: { ...defaults.levels, ...saved?.levels } };
+}
 try {
-  const saved = JSON.parse(localStorage.getItem(storageKey));
-  if (saved) state = { ...state, ...saved };
+  state = restoreStudyState(JSON.parse(localStorage.getItem(storageKey)));
 } catch {
   storageError = true;
 }
@@ -35,9 +43,10 @@ function vocabularyCard(card, id, source, language) {
     source,
     language,
     lemma: card.lemma,
+    pos: card.pos,
     level: card.level,
     term: card.term,
-    gender: { m: "阳性", f: "阴性", "m/f": "阴性或阳性" }[card.gender],
+    gender: { m: "阳性", f: "阴性", n: "中性", "m/f": "阴性或阳性" }[card.gender],
     ipa: card.ipa,
     zh: card.meaningZh,
     en: card.meaningEn,
@@ -50,7 +59,8 @@ function vocabularyCard(card, id, source, language) {
 }
 const vocabularyCards = [
   ...importedKellyCards.map(card => vocabularyCard(card, `it-kelly-${card.sourceRow}`, "KELLY", "it")),
-  ...importedFrenchA2Cards.map(card => vocabularyCard(card, `fr-flelex-${card.sourceRow}`, "FLELex", "fr"))
+  ...importedFrenchA2Cards.map(card => vocabularyCard(card, `fr-flelex-${card.sourceRow}`, "FLELex", "fr")),
+  ...importedGermanC2Cards.map(card => vocabularyCard(card, `de-c2-${card.sourceRow}`, "German C2", "de"))
 ];
 function vocabularyKey(card) {
   return [card.source, card.language, card.level, card.term.toLowerCase().replace(/’/g, "'")].join("/");
@@ -80,7 +90,8 @@ let returnWord = null;
 const menu = { today: "背单词", words: "词库", review: "复习", training: "训练" };
 const spellingKeys = {
   fr: "à â æ ç é è ê ë î ï ô œ ù û ü ÿ ’",
-  it: "à è é ì î ò ó ù ’"
+  it: "à è é ì î ò ó ù ’",
+  de: "ä ö ü ß Ä Ö Ü"
 };
 const intervals = [1, 3, 7, 14, 30, 60];
 
@@ -201,8 +212,10 @@ function feedback(card, showWord = true) {
   const articleGender = { fr: { le: "阳性", la: "阴性" }, it: { il: "阳性", la: "阴性", i: "阳性", le: "阴性" } };
   const gender = card.gender || nounGenders[card.language]?.[card.term] || articleGender[card.language]?.[article] || "";
   const pronunciation = card.ipa || pronunciations[card.language]?.[card.term];
+  const pos = card.language === "de" ? germanPartsOfSpeech[card.pos] : "";
+  const metadata = [pos, gender, pronunciation && `/${pronunciation}/`].filter(Boolean).join(" · ");
   return `${showWord ? `<div class="flex"><p class="word" lang="${card.language}">${escapeHtml(card.term)}</p>${wordAudioButton(card)}</div>` : ""}
-    ${gender || pronunciation ? `<small class="word-meta">${escapeHtml(gender)}${gender && pronunciation ? " · " : ""}${pronunciation ? `/${escapeHtml(pronunciation)}/` : ""}</small>` : ""}
+    ${metadata ? `<small class="word-meta">${escapeHtml(metadata)}</small>` : ""}
     <p>${escapeHtml(card.zh)} · <span lang="en">${escapeHtml(card.en)}</span></p>
     <div class="example"><div class="flex"><p lang="${card.language}">${escapeHtml(fullSentence(card))}</p><button type="button" data-sentence="${escapeHtml(card.id)}" aria-label="播放例句">朗读</button></div>
     <p class="muted">${escapeHtml(card.exampleZh)}</p><p lang="en" class="muted">${escapeHtml(card.exampleEn)}</p></div>
@@ -221,6 +234,11 @@ function prepareMeanings() {
   study.choice = null;
 }
 
+function levelOptions(language) {
+  return courseLevels[language].map(level =>
+    `<option ${level === state.levels[language] ? "selected" : ""}>${level}</option>`).join("");
+}
+
 function renderPlan() {
   const firstVisit = !state.setupComplete;
   navigation.hidden = true;
@@ -229,11 +247,10 @@ function renderPlan() {
     <form id="learning-plan">
       <label class="field">学习语言
         <select name="language" required>${Object.entries(languages).map(([id, name]) =>
-          `<option value="${id}" ${id === state.language ? "selected" : ""}>${name}</option>`).join("")}</select>
+          `<option value="${id}" ${id === state.language ? "selected" : ""}>${id === "de" ? "德语（Deutsch）" : name}</option>`).join("")}</select>
       </label>
       <label class="field">目前的等级
-        <select name="level" required>${levels.map(level =>
-          `<option ${level === state.levels[state.language] ? "selected" : ""}>${level}</option>`).join("")}</select>
+        <select name="level" required>${levelOptions(state.language)}</select>
       </label>
       <label class="field">每天学几个新词
         <input type="number" name="dailyGoal" min="1" step="1" required value="${state.dailyGoal}">
@@ -246,7 +263,8 @@ function renderPlan() {
 }
 
 function dictionaryCard(card) {
-  const canLookUp = Object.hasOwn(verbTables[card.language].verbs, normalizeVerb(card.term));
+  const verbs = verbTables[card.language]?.verbs;
+  const canLookUp = verbs && Object.hasOwn(verbs, normalizeVerb(card.term));
   return `<div class="card dictionary-card" id="word-${escapeHtml(card.id)}">
         <details ${returnWord === card.id ? "open" : ""}><summary lang="${card.language}">${escapeHtml(card.term)}</summary>${feedback(card, false)}
         ${canLookUp ? `<button type="button" class="wide" data-verb-card="${escapeHtml(card.id)}">查变位</button>` : ""}</details>
@@ -288,6 +306,9 @@ function renderVerbs() {
 }
 
 function correctTrainingAnswer() {
+  if (session.spelling && session.queue[0]?.language === "de") {
+    return session.answer.normalize("NFC") === session.solution.normalize("NFC");
+  }
   return session.spelling
     ? normalizeVerb(session.answer) === normalizeVerb(session.solution)
     : session.answer === session.solution;
@@ -357,12 +378,12 @@ function render() {
         ${answered ? `<div class="training-answer" aria-live="polite"><h2>${correct ? "答对了" : "稍后再练这张卡"}</h2>${feedback(card)}</div><button class="primary wide" data-next>继续</button>` : ""}
         </section>`;
     }
-  } else if (page === "verbs") {
+  } else if (page === "verbs" && verbTables[state.language]) {
     renderVerbs();
-  } else if (page === "words") {
+  } else if (page === "words" || page === "verbs") {
     const unlearned = selected.filter(card => !state.history[card.id]);
     view.innerHTML = `<h1>词库</h1><p class="muted">${languages[state.language]} · ${state.levels[state.language]} · ${selected.length} 张卡</p>
-      <button type="button" class="card verb-entry" data-page="verbs">查询动词变位 <span aria-hidden="true">→</span></button>
+      ${verbTables[state.language] ? '<button type="button" class="card verb-entry" data-page="verbs">查询动词变位 <span aria-hidden="true">→</span></button>' : ""}
       <section aria-label="已学过的词">
         <h2>已学过 · ${learned.length} 张</h2>
         ${learned.length ? learned.map(dictionaryCard).join("") : '<p class="muted">学完的词会出现在这里。</p>'}
@@ -397,7 +418,7 @@ function render() {
 
 view.addEventListener("change", event => {
   if (event.target.name !== "language" || event.target.form?.id !== "learning-plan") return;
-  event.target.form.elements.level.value = state.levels[event.target.value];
+  event.target.form.elements.level.innerHTML = levelOptions(event.target.value);
 });
 
 let activeSpeech;
@@ -416,7 +437,7 @@ function speak(card, sentence, button) {
     return;
   }
   const speech = new SpeechSynthesisUtterance(sentence ? fullSentence(card) : card.term);
-  speech.lang = card.language === "fr" ? "fr-FR" : "it-IT";
+  speech.lang = speechLocales[card.language];
   speech.rate = 0.9;
   window.speechSynthesis.cancel();
   activeSpeech = speech;
@@ -431,7 +452,8 @@ function speak(card, sentence, button) {
   speech.onstart = () => report("正在朗读…");
   speech.onend = () => report("播放结束");
   speech.onerror = () => report("播放失败，请检查系统是否安装了对应语言的语音。");
-  const voice = window.speechSynthesis.getVoices().find(v => v.lang.startsWith(card.language));
+  const voices = window.speechSynthesis.getVoices();
+  const voice = voices.find(v => v.lang === speech.lang) ?? voices.find(v => v.lang.startsWith(card.language));
   if (voice) speech.voice = voice;
   window.speechSynthesis.speak(speech);
 }
@@ -549,8 +571,9 @@ document.addEventListener("click", event => {
     submitTrainingAnswer(option);
   } else if (button.hasAttribute("data-next") && session && session.answer !== null) {
     window.speechSynthesis?.cancel();
+    const correct = correctTrainingAnswer();
     const card = session.queue.shift();
-    if (correctTrainingAnswer()) session.completed++;
+    if (correct) session.completed++;
     else session.queue.splice(2, 0, card);
     prepareQuestion();
     render();
@@ -583,7 +606,7 @@ view.addEventListener("submit", event => {
     const language = data.get("language");
     const level = data.get("level");
     const dailyGoal = Number(data.get("dailyGoal"));
-    if (!Object.hasOwn(languages, language) || !levels.includes(level) ||
+    if (!Object.hasOwn(courseLevels, language) || !courseLevels[language].includes(level) ||
         !Number.isSafeInteger(dailyGoal) || dailyGoal < 1) {
       view.querySelector("#plan-message").textContent = "请选择语言和等级，并填写至少 1 个新词。";
       return;

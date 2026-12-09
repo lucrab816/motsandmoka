@@ -87,7 +87,7 @@
   }
 
   function installProgress(progress) {
-    state = { ...state, ...progress.plan, history: progress.history, custom: progress.custom };
+    state = restoreStudyState({ ...state, ...progress.plan, history: progress.history, custom: progress.custom });
   }
 
   function switchAccount(user) {
@@ -97,7 +97,7 @@
     const guest = activeStorageKey === storageKey ? currentProgress() : null;
     activeStorageKey = id ? storageKey + "-account-" + id : storageKey;
     try {
-      state = { ...structuredClone(defaults), ...JSON.parse(localStorage.getItem(activeStorageKey)) };
+      state = restoreStudyState(JSON.parse(localStorage.getItem(activeStorageKey)));
       if (id && guest) {
         installProgress(mergeProgress(currentProgress(), guest));
         localStorage.setItem(activeStorageKey, JSON.stringify(state));
