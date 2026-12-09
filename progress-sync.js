@@ -1,5 +1,6 @@
 (() => {
   const projectUrl = "https://clvzynpzrmfbszqqgwmn.supabase.co";
+  const siteUrl = "https://lucrab816.github.io/motsandmoka/";
   const publishableKey = "sb_publishable_pX5aqU9jJzhoAzctGGkhcA_EFQ-oQ0y";
   if (!projectUrl || !publishableKey) return;
 
@@ -10,6 +11,8 @@
   settings.after(launcher);
 
   const dialog = document.createElement("dialog");
+  const notice = document.querySelector("#sync-notice");
+  const createAccount = document.querySelector("#sync-create");
   dialog.className = "sync-dialog";
   dialog.innerHTML = `
     <h2>同步学习进度</h2>
@@ -19,6 +22,13 @@
       <label class="field">密码<input name="password" type="password" autocomplete="current-password" required></label>
       <p class="muted">登录后会合并此浏览器已有的学习记录。</p>
       <button class="primary wide">登录并同步</button>
+    </form>
+    <form id="sync-register" class="plan" hidden>
+      <label class="field">邮箱<input name="email" type="email" autocomplete="username" required></label>
+      <label class="field">密码<input name="password" type="password" autocomplete="new-password" minlength="6" required></label>
+      <p class="muted">注册后请查收确认邮件，再回来登录。</p>
+      <button class="primary wide">创建账号</button>
+      <button type="button" class="wide" id="sync-show-login">已有账号，去登录</button>
     </form>
     <div id="sync-actions" hidden>
       <button type="button" class="primary wide" id="sync-now">立即同步</button>
@@ -30,6 +40,7 @@
 
   const status = dialog.querySelector("#sync-status");
   const login = dialog.querySelector("#sync-login");
+  const register = dialog.querySelector("#sync-register");
   const actions = dialog.querySelector("#sync-actions");
   let client;
   let account = null;
@@ -105,6 +116,8 @@
     session = null;
     render();
     login.hidden = Boolean(id);
+    register.hidden = true;
+    notice.hidden = Boolean(id);
     actions.hidden = !id;
     status.textContent = id ? "正在同步…" : "";
     if (id) schedule();
@@ -169,8 +182,21 @@
 
   globalThis.scheduleProgressSync = schedule;
   launcher.addEventListener("click", () => {
+    login.hidden = !client || Boolean(account);
+    register.hidden = true;
     dialog.showModal();
     schedule();
+  });
+  createAccount.addEventListener("click", () => {
+    status.textContent = "";
+    login.hidden = true;
+    register.hidden = false;
+    dialog.showModal();
+  });
+  dialog.querySelector("#sync-show-login").addEventListener("click", () => {
+    register.hidden = true;
+    login.hidden = false;
+    login.querySelector("input").focus();
   });
   dialog.querySelector("#sync-now").addEventListener("click", schedule);
   dialog.querySelector("#sync-logout").addEventListener("click", async () => {
@@ -189,6 +215,40 @@
       login.reset();
     } catch {
       status.textContent = "登录失败，请检查邮箱、密码和网络。";
+    } finally {
+      button.disabled = false;
+    }
+  });
+  register.addEventListener("submit", async event => {
+    event.preventDefault();
+    const button = register.querySelector("button");
+    const data = new FormData(register);
+    const email = data.get("email");
+    button.disabled = true;
+    status.textContent = "正在创建账号…";
+    try {
+      const { data: result, error } = await client.auth.signUp({
+        email,
+        password: data.get("password"),
+        options: { emailRedirectTo: siteUrl }
+      });
+      if (error) {
+        status.textContent = {
+          email_address_not_authorized: "当前验证邮件只支持项目团队邮箱，请换一个邮箱。",
+          over_email_send_rate_limit: "验证邮件发送过于频繁，请稍后再试。",
+          weak_password: "密码不符合要求，请换一个更强的密码。"
+        }[error.code] ?? "暂时无法创建账号，请检查邮箱和网络后重试。";
+        return;
+      }
+      register.reset();
+      if (!result.session && !account) {
+        register.hidden = true;
+        login.hidden = false;
+        login.elements.email.value = email;
+        status.textContent = "请查收确认邮件并验证邮箱，然后回来登录。如果已有账号，可以直接登录。";
+      }
+    } catch {
+      status.textContent = "暂时无法连接注册服务，请稍后再试。";
     } finally {
       button.disabled = false;
     }
@@ -212,6 +272,8 @@
       setTimeout(() => switchAccount(session?.user));
     });
     launcher.disabled = false;
+    createAccount.disabled = false;
+    notice.hidden = Boolean(account);
   };
   sdk.onerror = () => {
     launcher.disabled = false;

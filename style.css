@@ -68,3 +68,6 @@ progress{width:100%;accent-color:var(--primary)}
 .sync-dialog{width:min(420px,calc(100% - 32px));color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:22px}
 .sync-dialog::backdrop{background:#251c3066}
 .sync-dialog input{border:1px solid var(--line);border-radius:10px;padding:6px 10px}
+#sync-notice{max-width:680px;margin:0 auto;padding:16px 20px 0}
+#sync-notice p{margin:0 0 8px;color:var(--muted)}
+body:has(nav:not([hidden]) button[aria-current="page"]:not([data-page="today"])) #sync-notice{display:none}
