@@ -13,7 +13,7 @@ const languageButton = document.querySelector("#quick-language");
 const languageSelect = document.querySelector("#language-select");
 const currentLanguage = document.querySelector("#current-language");
 const view = document.querySelector("#view");
-const languageFlags = { fr: "🇫🇷", it: "🇮🇹", de: "🇩🇪" };
+const languageSwitchLabels = { fr: "français🇫🇷", it: "italiano🇮🇹", de: "Deutsch🇩🇪" };
 const storageKey = "parole-local-v1";
 let activeStorageKey = storageKey;
 const defaults = {
@@ -327,13 +327,14 @@ function dictionaryCard(card) {
 
 function renderVerbs() {
   const language = state.language;
+  const searchExamples = { fr: "aller 或 vais", it: "andare 或 andiamo", de: "gehen 或 gegangen" };
   const results = findVerbs(language, verbQuery);
-  view.innerHTML = `<section class="card hero">
+  view.innerHTML = `<section class="card hero verb-search-card">
     <button type="button" data-page="words">返回词库</button>
     <h1>${languages[language]}动词变位</h1>
     <form id="verb-search">
       <label class="field">动词原形或变位<input type="search" name="verb" maxlength="80"
-        placeholder="${language === "fr" ? "例如 aller 或 vais" : "例如 andare 或 andiamo"}" value="${escapeHtml(verbQuery)}"></label>
+        placeholder="例如 ${searchExamples[language]}" value="${escapeHtml(verbQuery)}"></label>
       <button class="primary wide">查询</button>
     </form>
   </section>
@@ -343,16 +344,23 @@ function renderVerbs() {
   ${verbQuery && !results.length ? '<p role="status">这次没有找到匹配。可以核对拼写或展开已收录的动词。</p>' : ""}
   ${results.map(result => `<section class="card verb-result">
     <h2 tabindex="-1"><span lang="${language}">${result.lemma}</span> <small>${result.meaning}</small></h2>
+    <p class="muted">过去分词 <span lang="${language}" class="${result.participleMatch ? "verb-match" : ""}">${escapeHtml(result.participle)}</span></p>
     <p class="example"><span lang="${language}">${result.example}</span><br><span class="muted">${result.exampleZh}</span></p>
+    ${result.note ? `<p class="muted">${escapeHtml(result.note)}</p>` : ""}
     ${result.tenses.map((tense, index) => {
       const matched = tense.rows.some(row => row.matches.length);
       return `<details class="verb-tense" ${matched || (result.exact && index === 0) ? "open" : ""}>
         <summary>${tense.label}</summary>
         <dl class="verb-forms" lang="${language}">${tense.rows.map(row => `<div class="verb-row">
-          <dt>${row.person}</dt><dd>${row.forms.map(form => `<div class="verb-form ${row.matches.includes(form) ? "verb-match" : ""}">
-            <span>${form}</span>
-            <button type="button" data-verb-audio="${escapeHtml(form)}" aria-label="播放 ${escapeHtml(form)}">▶</button>
-          </div>`).join("")}</dd>
+          <dt>${row.person}</dt><dd>${row.forms.map(form => {
+            const phrases = verbPhrases(row, form, language);
+            const distinctPhrases = new Map(phrases.map(phrase => [normalizeVerb(phrase), phrase]));
+            const spoken = escapeHtml([...distinctPhrases.values()].join(", "));
+            return `<div class="verb-form ${row.matches.includes(form) ? "verb-match" : ""}">
+              <span>${form}</span>
+              <button type="button" data-verb-audio="${spoken}" aria-label="播放 ${spoken}">▶</button>
+            </div>`;
+          }).join("")}</dd>
         </div>`).join("")}</dl>
       </details>`;
     }).join("")}</section>`).join("")}`;
@@ -405,15 +413,15 @@ function sessionProgress(done, total, audio) {
   </div>`;
 }
 
-languageSelect.innerHTML = Object.entries(languages).map(([id, name]) =>
-  `<option value="${id}">${languageFlags[id]} ${name}</option>`).join("");
+languageSelect.innerHTML = Object.entries(languageSwitchLabels).map(([id, label]) =>
+  `<option value="${id}">${label}</option>`).join("");
 
 function render() {
   const inSession = Boolean(study?.cards[study.index] || session?.queue.length);
   document.body.classList.toggle("in-session", inSession);
   languageButton.hidden = checkingAccount || !state.setupComplete || editingPlan || inSession;
   languageSelect.value = state.language;
-  currentLanguage.textContent = `${languageFlags[state.language]} ${languages[state.language]}`;
+  currentLanguage.textContent = languageSwitchLabels[state.language];
   if (checkingAccount || (!state.setupComplete && accountPlanStatus)) {
     navigation.hidden = true;
     const message = checkingAccount ? "正在恢复登录状态…" : accountPlanStatus;

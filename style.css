@@ -130,8 +130,9 @@ main{flex:1 0 auto;padding-top:10px}
 .overview-counts div{position:relative;border-top-width:20px;box-shadow:0 4px 12px #35214d0b;min-height:120px}
 .overview-counts strong{font-family:system-ui,sans-serif;font-size:25px}
 .overview-counts div span{position:absolute;right:11px;bottom:10px;font-size:19px}
-.dictionary-title,.review-title,.training-overview h1{font-family:system-ui,sans-serif;font-weight:500}
-.review-title,.training-overview h1{font-size:25px}
+.dictionary-title,.review-title,.training-overview h1,.verb-search-card>h1{font-family:system-ui,sans-serif;font-weight:500}
+.review-title,.training-overview h1,.verb-search-card>h1{font-size:25px}
+.verb-search-card>button{margin-bottom:8px}
 .training-overview{border-radius:15px}
 .review-action{background:#9D7BE6;border-color:#9D7BE6;color:#fff}
 .today-action{margin-top:0;font-weight:700;background:linear-gradient(110deg,#7141bf,#8752d7);box-shadow:0 5px 10px #7442c32e}
