@@ -95,12 +95,54 @@ const spellingKeys = {
 };
 const intervals = [1, 3, 7, 14, 30, 60];
 
-function save() {
+function introducedDate(value) {
+  const [year, month, day] = value.split("-").map(Number);
+  return Date.UTC(year, month, day);
+}
+
+function reviewTime(entry) {
+  if (Number.isFinite(entry.reviewedAt)) return entry.reviewedAt;
+  const date = new Date(entry.due);
+  date.setDate(date.getDate() - intervals[entry.step]);
+  return date.getTime();
+}
+
+function mergeStudyHistory(current, stored = {}) {
+  const history = new Map(Object.entries(stored ?? {}));
+  for (const [id, entry] of Object.entries(current)) {
+    const other = history.get(id);
+    if (!other) {
+      history.set(id, entry);
+      continue;
+    }
+    const latest = reviewTime(entry) > reviewTime(other) ? entry : other;
+    const introduced = introducedDate(entry.introduced) < introducedDate(other.introduced)
+      ? entry.introduced : other.introduced;
+    history.set(id, { ...latest, introduced });
+  }
+  return Object.fromEntries(history);
+}
+
+function persistStudyState() {
   try {
+    const raw = localStorage.getItem(activeStorageKey);
+    let saved;
+    try {
+      saved = JSON.parse(raw);
+    } catch (error) {
+      if (!(error instanceof SyntaxError)) throw error;
+    }
+    state.history = mergeStudyHistory(state.history, saved?.history);
     localStorage.setItem(activeStorageKey, JSON.stringify(state));
+    return true;
   } catch {
     storageError = true;
+    return false;
   }
+}
+
+function save() {
+  persistStudyState();
   globalThis.scheduleProgressSync?.();
 }
 
@@ -409,6 +451,7 @@ function render() {
       ${learned.length ? '<button class="primary wide" data-start="training">开始答题</button>' : '<p class="muted">学过一张卡后，就可以来这里答题。</p>'}</section>`;
   } else {
     view.innerHTML = `<section class="card hero"><small>${languages[state.language]} · ${state.levels[state.language]} · 每天 ${state.dailyGoal} 词</small><h1>今日背单词</h1>
+      <p class="muted">本级已学 ${learned.length} 张</p>
       <div class="counts"><div><strong>${fresh.length}</strong>剩余新词</div><div><strong>${due.length}</strong>到期复习</div></div>
       ${fresh.length ? '<button class="primary wide" data-study="new">开始学新词</button>' : hasStudyCards ? '<p>今天可学的新词已学完。</p>' : '<p>这个等级暂时没有可学词卡。</p>'}
       ${studiedToday.length || due.length ? '<button class="wide" data-page="review">去复习</button>' : ""}</section>`;

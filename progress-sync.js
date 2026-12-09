@@ -43,36 +43,13 @@
   let pending = false;
   let timer;
 
-  function introducedDate(value) {
-    const [year, month, day] = value.split("-").map(Number);
-    return Date.UTC(year, month, day);
-  }
-
-  function reviewTime(entry) {
-    if (Number.isFinite(entry.reviewedAt)) return entry.reviewedAt;
-    const date = new Date(entry.due);
-    date.setDate(date.getDate() - intervals[entry.step]);
-    return date.getTime();
-  }
-
   function mergeProgress(local, remote = {}) {
-    const history = new Map(Object.entries(remote.history ?? {}));
-    for (const [id, entry] of Object.entries(local.history ?? {})) {
-      const other = history.get(id);
-      if (!other) {
-        history.set(id, entry);
-        continue;
-      }
-      const latest = reviewTime(entry) > reviewTime(other) ? entry : other;
-      const introduced = introducedDate(entry.introduced) < introducedDate(other.introduced)
-        ? entry.introduced : other.introduced;
-      history.set(id, { ...latest, introduced });
-    }
+    const history = mergeStudyHistory(local.history ?? {}, remote.history);
     const custom = new Map((remote.custom ?? []).map(card => [card.id, card]));
     for (const card of local.custom ?? []) custom.set(card.id, card);
     const plan = !remote.plan?.setupComplete || (local.plan?.planUpdatedAt ?? 0) > (remote.plan.planUpdatedAt ?? 0)
       ? local.plan : remote.plan;
-    return { history: Object.fromEntries(history), custom: [...custom.values()], plan };
+    return { history, custom: [...custom.values()], plan };
   }
 
   function currentProgress() {
@@ -100,8 +77,9 @@
       state = restoreStudyState(JSON.parse(localStorage.getItem(activeStorageKey)));
       if (id && guest) {
         installProgress(mergeProgress(currentProgress(), guest));
-        localStorage.setItem(activeStorageKey, JSON.stringify(state));
-        localStorage.setItem(storageKey, JSON.stringify({ ...guest.plan, history: {}, custom: [] }));
+        if (persistStudyState()) {
+          localStorage.setItem(storageKey, JSON.stringify({ ...guest.plan, history: {}, custom: [] }));
+        }
       }
     } catch {
       storageError = true;
@@ -147,11 +125,7 @@
         const merged = mergeProgress(currentProgress(), progress);
         if (stableJson(currentProgress()) !== stableJson(merged)) {
           installProgress(merged);
-          try {
-            localStorage.setItem(activeStorageKey, JSON.stringify(state));
-          } catch {
-            storageError = true;
-          }
+          persistStudyState();
           if (!study && !session && !editingPlan) render();
         }
         status.textContent = "已同步";
