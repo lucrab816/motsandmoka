@@ -39,9 +39,10 @@
   const actions = dialog.querySelector("#sync-actions");
   let client;
   let account = null;
-  let working = false;
+  let synchronization = null;
   let pending = false;
   let openingAccount = false;
+  let signedOutStatus = "";
   let timer;
 
   function mergeProgress(local, remote = {}) {
@@ -101,13 +102,12 @@
     register.hidden = true;
     notice.hidden = Boolean(id);
     actions.hidden = !id;
-    status.textContent = id ? "正在同步…" : "";
+    status.textContent = id ? "正在同步…" : signedOutStatus;
+    signedOutStatus = "";
     if (id) schedule();
   }
 
-  async function synchronize() {
-    if (!account || working) return;
-    working = true;
+  async function syncProgress() {
     pending = false;
     const id = account;
     status.textContent = "正在同步…";
@@ -120,7 +120,7 @@
         const { data: row, error } = await client.from("study_progress")
           .select("revision,progress").eq("user_id", id).maybeSingle();
         if (error) throw error;
-        if (account !== id) return;
+        if (account !== id) return false;
         const snapshot = currentProgress();
         const progress = mergeProgress(snapshot, row?.progress);
         if (!row) {
@@ -134,7 +134,7 @@
           if (updateError) throw updateError;
           if (!updated) continue;
         }
-        if (account !== id) return;
+        if (account !== id) return false;
         const merged = mergeProgress(currentProgress(), progress);
         const progressChanged = stableJson(currentProgress()) !== stableJson(merged);
         if (progressChanged) {
@@ -146,7 +146,7 @@
         if (openingAccount && dialog.open) dialog.close();
         openingAccount = false;
         status.textContent = "已同步";
-        return;
+        return true;
       }
       status.textContent = "另一台设备正在更新，稍后再同步。";
       pending = true;
@@ -158,16 +158,25 @@
           render();
         }
       }
-    } finally {
-      working = false;
-      if (pending) schedule();
     }
+    return false;
+  }
+
+  function synchronize() {
+    if (!account) return Promise.resolve(false);
+    if (synchronization) return synchronization;
+    clearTimeout(timer);
+    synchronization = syncProgress().finally(() => {
+      synchronization = null;
+      if (pending) schedule();
+    });
+    return synchronization;
   }
 
   function schedule() {
     if (!account) return;
     pending = true;
-    if (working) return;
+    if (synchronization) return;
     clearTimeout(timer);
     timer = setTimeout(synchronize, 900);
   }
@@ -192,9 +201,30 @@
     login.querySelector("input").focus();
   });
   dialog.querySelector("#sync-now").addEventListener("click", schedule);
-  dialog.querySelector("#sync-logout").addEventListener("click", async () => {
-    const { error } = await client.auth.signOut({ scope: "local" });
-    if (error) status.textContent = "暂时无法退出，请重试。";
+  const logout = dialog.querySelector("#sync-logout");
+  logout.addEventListener("click", async () => {
+    const id = account;
+    if (!id) return;
+    logout.disabled = true;
+    try {
+      const savedLocally = persistStudyState();
+      await synchronization;
+      if (account !== id) return;
+      const synced = await synchronize();
+      if (account !== id) return;
+      if (!synced && !savedLocally) {
+        status.textContent = "暂时无法保存进度，请保留当前页面并重试。";
+        return;
+      }
+      if (!synced) signedOutStatus = "尚未上传的记录已保存在此浏览器，下次登录会继续同步。";
+      const { error } = await client.auth.signOut({ scope: "local" });
+      if (error) throw error;
+    } catch {
+      signedOutStatus = "";
+      status.textContent = "暂时无法退出，请重试。";
+    } finally {
+      logout.disabled = false;
+    }
   });
   login.addEventListener("submit", async event => {
     event.preventDefault();
