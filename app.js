@@ -467,34 +467,41 @@ view.addEventListener("change", event => {
 let activeSpeech;
 function speak(card, sentence, button) {
   if (!card || !button) return;
-  let status = view.querySelector(".speech-status");
-  if (!status) {
-    status = document.createElement("p");
+  view.querySelector(".speech-status")?.remove();
+  const row = button.closest(".dictionary-card") || button.parentElement;
+  let status;
+  function showError(message) {
+    if (!row.isConnected) return;
+    status ??= document.createElement("p");
     status.className = "speech-status";
     status.setAttribute("role", "status");
+    status.textContent = message;
+    row.after(status);
   }
-  const row = button.closest(".dictionary-card") || button.parentElement;
-  row.after(status);
   if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) {
-    status.textContent = "此浏览器无法朗读，请用 Safari 或 Chrome 打开。";
+    showError("此浏览器无法朗读，请用 Safari 或 Chrome 打开。");
     return;
   }
   const speech = new SpeechSynthesisUtterance(sentence ? fullSentence(card) : card.term);
   speech.lang = speechLocales[card.language];
   speech.rate = 0.9;
-  window.speechSynthesis.cancel();
   activeSpeech = speech;
-  status.textContent = "正在准备发音…";
+  window.speechSynthesis.cancel();
   const timer = setTimeout(() => {
-    if (activeSpeech === speech) status.textContent = "声音未启动，请检查设备音量和系统语音后重试。";
+    if (activeSpeech === speech) showError("声音未启动，请检查设备音量和系统语音后重试。");
   }, 3000);
-  function report(message) {
+  function clearStatus() {
     clearTimeout(timer);
-    if (activeSpeech === speech) status.textContent = message;
+    status?.remove();
   }
-  speech.onstart = () => report("正在朗读…");
-  speech.onend = () => report("播放结束");
-  speech.onerror = () => report("播放失败，请检查系统是否安装了对应语言的语音。");
+  speech.onstart = clearStatus;
+  speech.onend = clearStatus;
+  speech.onerror = event => {
+    clearStatus();
+    if (activeSpeech === speech && event.error !== "canceled" && event.error !== "interrupted") {
+      showError("播放失败，请检查系统是否安装了对应语言的语音。");
+    }
+  };
   const voices = window.speechSynthesis.getVoices();
   const voice = voices.find(v => v.lang === speech.lang) ?? voices.find(v => v.lang.startsWith(card.language));
   if (voice) speech.voice = voice;
