@@ -257,21 +257,35 @@
 
   const sdk = document.createElement("script");
   sdk.src = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.90.1";
-  sdk.onload = () => {
-    client = globalThis.supabase.createClient(projectUrl, publishableKey, {
-      auth: { detectSessionInUrl: false }
-    });
-    client.auth.onAuthStateChange((event, session) => {
-      setTimeout(() => switchAccount(session?.user));
-    });
-    launcher.disabled = false;
-    createAccount.disabled = false;
-    notice.hidden = Boolean(account);
-  };
-  sdk.onerror = () => {
+  function syncUnavailable() {
+    client = undefined;
+    checkingAccount = false;
     launcher.disabled = false;
     login.hidden = true;
     status.textContent = "无法加载同步服务，学习仍可继续。刷新页面后可重试。";
+    render();
+  }
+  sdk.onload = () => {
+    try {
+      client = globalThis.supabase.createClient(projectUrl, publishableKey, {
+        auth: { detectSessionInUrl: false }
+      });
+      client.auth.onAuthStateChange((event, session) => {
+        setTimeout(() => {
+          const user = session?.user ?? null;
+          const finishedChecking = checkingAccount;
+          checkingAccount = false;
+          switchAccount(user);
+          if (finishedChecking && !user) render();
+          launcher.disabled = false;
+          createAccount.disabled = false;
+          notice.hidden = Boolean(account);
+        });
+      });
+    } catch {
+      syncUnavailable();
+    }
   };
+  sdk.onerror = syncUnavailable;
   document.head.append(sdk);
 })();

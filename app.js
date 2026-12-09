@@ -89,6 +89,7 @@ let page = "today";
 let session = null;
 let study = null;
 let editingPlan = false;
+let checkingAccount = true;
 let accountPlanStatus = "";
 let verbQuery = "";
 let returnWord = null;
@@ -410,12 +411,13 @@ languageSelect.innerHTML = Object.entries(languages).map(([id, name]) =>
 function render() {
   const inSession = Boolean(study?.cards[study.index] || session?.queue.length);
   document.body.classList.toggle("in-session", inSession);
-  languageButton.hidden = !state.setupComplete || editingPlan || inSession;
+  languageButton.hidden = checkingAccount || !state.setupComplete || editingPlan || inSession;
   languageSelect.value = state.language;
   currentLanguage.textContent = `${languageFlags[state.language]} ${languages[state.language]}`;
-  if (!state.setupComplete && accountPlanStatus) {
+  if (checkingAccount || (!state.setupComplete && accountPlanStatus)) {
     navigation.hidden = true;
-    view.innerHTML = `<p class="muted" role="status">${escapeHtml(accountPlanStatus)}</p>`;
+    const message = checkingAccount ? "正在恢复登录状态…" : accountPlanStatus;
+    view.innerHTML = `<p class="muted" role="status">${escapeHtml(message)}</p>`;
     return;
   }
   if (!state.setupComplete || editingPlan) {
