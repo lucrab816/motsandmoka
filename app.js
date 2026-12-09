@@ -53,7 +53,10 @@ for (const card of kellyCards) {
 const replacedKellyIds = new Set();
 const builtIn = originalCards.map(card => {
   if (card.language !== "it" || card.source !== "KELLY") return card;
-  const replacement = kellyByTerm.get(card.level + "/" + card.term.toLowerCase().replace(/’/g, "'"));
+  // The original molto card teaches the adverb, which shares its spelling with the pronoun.
+  const replacement = card.id === "it-A1-4"
+    ? kellyCards.find(candidate => candidate.id === "it-kelly-70")
+    : kellyByTerm.get(card.level + "/" + card.term.toLowerCase().replace(/’/g, "'"));
   if (!replacement || replacedKellyIds.has(replacement.id)) return card;
   replacedKellyIds.add(replacement.id);
   return { ...replacement, id: card.id };
