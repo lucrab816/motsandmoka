@@ -29,38 +29,48 @@ const originalCards = Object.entries(decks).flatMap(([language, groups]) =>
       ({ id: [language, level, index].join("-"), language, level, term, zh, en, sentence, exampleZh, exampleEn, picture, source, ipa }))
   )
 );
-const kellyCards = importedKellyCards.map(card => ({
-  id: `it-kelly-${card.sourceRow}`,
-  source: "KELLY",
-  language: "it",
-  level: card.level,
-  term: card.term,
-  gender: { m: "阳性", f: "阴性", "m/f": "阴性或阳性" }[card.gender],
-  ipa: card.ipa,
-  zh: card.meaningZh,
-  en: card.meaningEn,
-  sentence: card.cloze,
-  clozeAnswer: card.clozeAnswer,
-  exampleZh: card.exampleZh,
-  exampleEn: card.exampleEn,
-  note: card.note
-}));
-const kellyByTerm = new Map();
-for (const card of kellyCards) {
-  const key = card.level + "/" + card.term.toLowerCase().replace(/’/g, "'");
-  kellyByTerm.set(key, kellyByTerm.has(key) ? null : card);
+function vocabularyCard(card, id, source, language) {
+  return {
+    id,
+    source,
+    language,
+    lemma: card.lemma,
+    level: card.level,
+    term: card.term,
+    gender: { m: "阳性", f: "阴性", "m/f": "阴性或阳性" }[card.gender],
+    ipa: card.ipa,
+    zh: card.meaningZh,
+    en: card.meaningEn,
+    sentence: card.cloze,
+    clozeAnswer: card.clozeAnswer,
+    exampleZh: card.exampleZh,
+    exampleEn: card.exampleEn,
+    note: card.note
+  };
 }
-const replacedKellyIds = new Set();
+const vocabularyCards = [
+  ...importedKellyCards.map(card => vocabularyCard(card, `it-kelly-${card.sourceRow}`, "KELLY", "it")),
+  ...importedFrenchA2Cards.map(card => vocabularyCard(card, `fr-flelex-${card.sourceRow}`, "FLELex", "fr"))
+];
+function vocabularyKey(card) {
+  return [card.source, card.language, card.level, card.term.toLowerCase().replace(/’/g, "'")].join("/");
+}
+const vocabularyByTerm = new Map();
+for (const card of vocabularyCards) {
+  const key = vocabularyKey(card);
+  vocabularyByTerm.set(key, vocabularyByTerm.has(key) ? null : card);
+}
+const replacedVocabularyIds = new Set();
 const builtIn = originalCards.map(card => {
-  if (card.language !== "it" || card.source !== "KELLY") return card;
+  if (!card.source) return card;
   // The original molto card teaches the adverb, which shares its spelling with the pronoun.
   const replacement = card.id === "it-A1-4"
-    ? kellyCards.find(candidate => candidate.id === "it-kelly-70")
-    : kellyByTerm.get(card.level + "/" + card.term.toLowerCase().replace(/’/g, "'"));
-  if (!replacement || replacedKellyIds.has(replacement.id)) return card;
-  replacedKellyIds.add(replacement.id);
-  return { ...replacement, id: card.id };
-}).concat(kellyCards.filter(card => !replacedKellyIds.has(card.id)));
+    ? vocabularyCards.find(candidate => candidate.id === "it-kelly-70")
+    : vocabularyByTerm.get(vocabularyKey(card));
+  if (!replacement || replacedVocabularyIds.has(replacement.id)) return card;
+  replacedVocabularyIds.add(replacement.id);
+  return { ...card, ...replacement, id: card.id };
+}).concat(vocabularyCards.filter(card => !replacedVocabularyIds.has(card.id)));
 let page = "today";
 let session = null;
 let study = null;
@@ -124,7 +134,8 @@ function selections() {
   const selected = languageCards.filter(card => card.level === level).sort((a, b) => Number(Boolean(b.source)) - Number(Boolean(a.source)));
   let studyCards = selected;
   if (state.language === "fr" && level === "A2") {
-    studyCards = selected.filter(card => card.custom || (card.source && flelexA2.includes(card.term.replace(/^(le |la |l’)/, ""))));
+    studyCards = selected.filter(card => card.custom || (card.source === "FLELex" &&
+      flelexA2.includes(card.lemma ?? card.term.replace(/^(le |la |l’)/, ""))));
   } else if (state.language === "it") {
     studyCards = selected.filter(card => card.custom || card.source === "KELLY");
   }
@@ -449,12 +460,15 @@ function submitTrainingAnswer(answer) {
   if (!session?.queue.length || session.answer !== null) return;
   session.answer = answer;
   const card = session.queue[0];
-  if (!correctTrainingAnswer()) session.wrong.add(card.id);
+  const correct = correctTrainingAnswer();
+  if (!correct) session.wrong.add(card.id);
   render();
   const readSentence = !session.listening && !session.recall && !session.spelling && !card.picture;
   const audioButton = view.querySelector(readSentence ? ".training-answer [data-sentence]" : ".training-answer [data-say]");
   speak(card, readSentence, audioButton);
-  view.querySelector("[data-next]")?.focus({ preventScroll: true });
+  const next = view.querySelector("[data-next]");
+  next?.focus({ preventScroll: true });
+  if (correct) next?.scrollIntoView({ block: "center" });
 }
 
 settings.addEventListener("click", () => settingsDialog.showModal());
