@@ -4,6 +4,7 @@ const navigation = document.querySelector("#navigation");
 const settings = document.querySelector("#settings");
 const view = document.querySelector("#view");
 const storageKey = "parole-local-v1";
+let activeStorageKey = storageKey;
 const defaults = {
   language: "fr",
   levels: { fr: "A2", it: "A2" },
@@ -71,10 +72,11 @@ const intervals = [1, 3, 7, 14, 30, 60];
 
 function save() {
   try {
-    localStorage.setItem(storageKey, JSON.stringify(state));
+    localStorage.setItem(activeStorageKey, JSON.stringify(state));
   } catch {
     storageError = true;
   }
+  globalThis.scheduleProgressSync?.();
 }
 
 function escapeHtml(value = "") {
@@ -426,11 +428,11 @@ function advanceStudy(keepAudio = false) {
   const previous = state.history[card.id];
   const now = new Date();
   if (!previous) {
-    state.history[card.id] = { step: 0, introduced: dayKey(now), due: reviewDate(now, 0) };
+    state.history[card.id] = { step: 0, introduced: dayKey(now), due: reviewDate(now, 0), reviewedAt: now.getTime() };
     save();
   } else if (study.mode === "due") {
     const step = study.choice === card.zh ? Math.min(previous.step + 1, intervals.length - 1) : 0;
-    state.history[card.id] = { ...previous, step, due: reviewDate(now, step) };
+    state.history[card.id] = { ...previous, step, due: reviewDate(now, step), reviewedAt: now.getTime() };
     save();
   }
   study.index++;
@@ -572,6 +574,7 @@ view.addEventListener("submit", event => {
     state.levels[language] = level;
     state.dailyGoal = dailyGoal;
     state.setupComplete = true;
+    state.planUpdatedAt = Date.now();
     editingPlan = false;
     verbQuery = "";
     returnWord = null;

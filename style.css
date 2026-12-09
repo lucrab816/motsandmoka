@@ -64,3 +64,7 @@ progress{width:100%;accent-color:var(--primary)}
 .verb-form button{padding-inline:10px;color:var(--primary)}
 .verb-match{background:#eee3fc;color:#402167;font-weight:700}
 @media(max-width:360px){nav{gap:4px}nav button{font-size:14px}.verb-row{grid-template-columns:4.5rem 1fr}}
+
+.sync-dialog{width:min(420px,calc(100% - 32px));color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:22px}
+.sync-dialog::backdrop{background:#251c3066}
+.sync-dialog input{border:1px solid var(--line);border-radius:10px;padding:6px 10px}
