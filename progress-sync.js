@@ -41,14 +41,16 @@
   let account = null;
   let working = false;
   let pending = false;
+  let openingAccount = false;
   let timer;
 
   function mergeProgress(local, remote = {}) {
     const history = mergeStudyHistory(local.history ?? {}, remote.history);
     const custom = new Map((remote.custom ?? []).map(card => [card.id, card]));
     for (const card of local.custom ?? []) custom.set(card.id, card);
-    const plan = !remote.plan?.setupComplete || (local.plan?.planUpdatedAt ?? 0) > (remote.plan.planUpdatedAt ?? 0)
-      ? local.plan : remote.plan;
+    const useRemotePlan = remote.plan?.setupComplete && (!local.plan?.setupComplete ||
+      (remote.plan.planUpdatedAt ?? 0) >= (local.plan.planUpdatedAt ?? 0));
+    const plan = useRemotePlan ? remote.plan : local.plan;
     return { history, custom: [...custom.values()], plan };
   }
 
@@ -85,9 +87,16 @@
       storageError = true;
       if (id && guest) installProgress(mergeProgress(currentProgress(), guest));
     }
+    openingAccount = Boolean(id);
+    accountPlanStatus = id && !state.setupComplete ? "正在恢复学习计划…" : "";
+    editingPlan = false;
+    page = "today";
+    verbQuery = "";
+    returnWord = null;
     study = null;
     session = null;
     render();
+    window.scrollTo(0, 0);
     login.hidden = Boolean(id);
     register.hidden = true;
     notice.hidden = Boolean(id);
@@ -102,6 +111,10 @@
     pending = false;
     const id = account;
     status.textContent = "正在同步…";
+    if (accountPlanStatus && accountPlanStatus !== "正在恢复学习计划…") {
+      accountPlanStatus = "正在恢复学习计划…";
+      render();
+    }
     try {
       for (let attempt = 0; attempt < 4; attempt++) {
         const { data: row, error } = await client.from("study_progress")
@@ -123,18 +136,28 @@
         }
         if (account !== id) return;
         const merged = mergeProgress(currentProgress(), progress);
-        if (stableJson(currentProgress()) !== stableJson(merged)) {
+        const progressChanged = stableJson(currentProgress()) !== stableJson(merged);
+        if (progressChanged) {
           installProgress(merged);
           persistStudyState();
-          if (!study && !session && !editingPlan) render();
         }
+        accountPlanStatus = "";
+        if ((openingAccount || progressChanged) && !study && !session && !editingPlan) render();
+        if (openingAccount && dialog.open) dialog.close();
+        openingAccount = false;
         status.textContent = "已同步";
         return;
       }
       status.textContent = "另一台设备正在更新，稍后再同步。";
       pending = true;
     } catch {
-      if (account === id) status.textContent = storageError ? "同步失败，请保留当前页面后重试。" : "同步暂时失败，学习记录已保留在此设备。";
+      if (account === id) {
+        status.textContent = storageError ? "同步失败，请保留当前页面后重试。" : "同步暂时失败，学习记录已保留在此设备。";
+        if (accountPlanStatus) {
+          accountPlanStatus = "暂时无法恢复学习计划。请打开「设置 → 同步」重试。";
+          render();
+        }
+      }
     } finally {
       working = false;
       if (pending) schedule();

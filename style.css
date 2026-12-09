@@ -18,6 +18,16 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 button[aria-current],.primary{background:var(--primary);color:white;border-color:var(--primary)}
 .plan select,.plan input{display:block;width:100%;margin-top:5px;min-height:44px;background:var(--card)}
 .plan label.field{margin:14px 0}
+.plan.hero>h1{font-family:system-ui,sans-serif}
+#learning-plan{--field-inset:16px;--field-height:44px}
+#learning-plan :is(select,input){min-height:var(--field-height);padding-inline:var(--field-inset);border-radius:11px}
+#learning-plan .field:has(>select){position:relative}
+#learning-plan select{appearance:none;padding-inline-end:calc(var(--field-inset) + 18px)}
+#learning-plan .field:has(>select)::after{
+  content:"";position:absolute;inset-inline-end:var(--field-inset);bottom:calc(var(--field-height) / 2);
+  width:7px;height:7px;border:solid currentColor;border-width:0 1.5px 1.5px 0;
+  transform:translateY(25%) rotate(45deg);pointer-events:none;
+}
 h1{font-size:clamp(28px,6vw,42px);line-height:1.2;margin:5px 0 16px}
 h2{font-size:20px;margin:0 0 12px}
 p{margin:6px 0}

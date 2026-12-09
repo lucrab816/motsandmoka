@@ -89,6 +89,7 @@ let page = "today";
 let session = null;
 let study = null;
 let editingPlan = false;
+let accountPlanStatus = "";
 let verbQuery = "";
 let returnWord = null;
 const menu = { today: "背单词", words: "词库", review: "复习", training: "训练" };
@@ -412,6 +413,11 @@ function render() {
   languageButton.hidden = !state.setupComplete || editingPlan || inSession;
   languageSelect.value = state.language;
   currentLanguage.textContent = `${languageFlags[state.language]} ${languages[state.language]}`;
+  if (!state.setupComplete && accountPlanStatus) {
+    navigation.hidden = true;
+    view.innerHTML = `<p class="muted" role="status">${escapeHtml(accountPlanStatus)}</p>`;
+    return;
+  }
   if (!state.setupComplete || editingPlan) {
     renderPlan();
     return;
