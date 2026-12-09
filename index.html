@@ -11,7 +11,16 @@
 <script defer src="progress-sync.js"></script>
 </head>
 <body>
-<header><div class="brand">Mots &amp; Moka<span>意法单词手帐</span></div><div id="settings"></div></header>
+<header>
+  <div class="brand">Mots &amp; Moka<span>意法单词手帐</span></div>
+  <button type="button" id="settings" aria-haspopup="dialog" aria-controls="settings-dialog">设置</button>
+</header>
+<dialog id="settings-dialog" class="app-dialog" aria-labelledby="settings-title">
+  <h2 id="settings-title">设置</h2>
+  <button type="button" class="wide" data-plan="edit">课程</button>
+  <button type="button" class="wide" id="sync-open" aria-haspopup="dialog" disabled>同步</button>
+  <form method="dialog"><button class="wide">关闭</button></form>
+</dialog>
 <aside id="sync-notice" hidden aria-label="学习记录">
   <p>想保存学习记录并在手机和电脑之间同步？创建账号即可。</p>
   <button type="button" class="primary" id="sync-create" disabled>创建账号</button>

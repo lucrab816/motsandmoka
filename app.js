@@ -2,6 +2,7 @@ const languages = { fr: "法语", it: "意大利语" };
 const levels = ["A1", "A2", "B1", "B2", "C1", "C2"];
 const navigation = document.querySelector("#navigation");
 const settings = document.querySelector("#settings");
+const settingsDialog = document.querySelector("#settings-dialog");
 const view = document.querySelector("#view");
 const storageKey = "parole-local-v1";
 let activeStorageKey = storageKey;
@@ -208,7 +209,6 @@ function prepareMeanings() {
 
 function renderPlan() {
   const firstVisit = !state.setupComplete;
-  settings.innerHTML = "";
   navigation.hidden = true;
   view.innerHTML = `<section class="card hero plan">
     <h1>${firstVisit ? "制定你的学习计划" : "学习设置"}</h1>
@@ -301,7 +301,6 @@ function render() {
   }
 
   const { due, studiedToday, fresh, selected, learned, hasStudyCards } = selections();
-  settings.innerHTML = '<button type="button" data-plan="edit">设置</button>';
   navigation.hidden = false;
   navigation.innerHTML = Object.entries(menu).map(([key, label]) =>
     `<button data-page="${key}" ${key === page ? 'aria-current="page"' : ""}>${label}</button>`).join("");
@@ -455,15 +454,18 @@ function submitTrainingAnswer(answer) {
   view.querySelector("[data-next]")?.focus({ preventScroll: true });
 }
 
+settings.addEventListener("click", () => settingsDialog.showModal());
+
 document.addEventListener("click", event => {
   const button = event.target.closest("button");
   if (!button) return;
   const { plan, page: target, start, study: studyMode, meaning, option, say, sentence, verbCard, verbLookup, verbAudio, spellingKey } = button.dataset;
   if (plan) {
+    if (settingsDialog.open) settingsDialog.close();
     editingPlan = plan === "edit";
     window.speechSynthesis?.cancel();
     render();
-    (editingPlan ? view.querySelector('[name="language"]') : settings.querySelector("button"))?.focus();
+    (editingPlan ? view.querySelector('[name="language"]') : settings)?.focus();
     window.scrollTo(0, 0);
   } else if (target) {
     if (target === "verbs") verbQuery = "";

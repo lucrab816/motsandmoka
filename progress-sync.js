@@ -4,16 +4,11 @@
   const publishableKey = "sb_publishable_pX5aqU9jJzhoAzctGGkhcA_EFQ-oQ0y";
   if (!projectUrl || !publishableKey) return;
 
-  const launcher = document.createElement("button");
-  launcher.type = "button";
-  launcher.textContent = "同步";
-  launcher.disabled = true;
-  settings.after(launcher);
-
+  const launcher = document.querySelector("#sync-open");
   const dialog = document.createElement("dialog");
   const notice = document.querySelector("#sync-notice");
   const createAccount = document.querySelector("#sync-create");
-  dialog.className = "sync-dialog";
+  dialog.className = "app-dialog";
   dialog.innerHTML = `
     <h2>同步学习进度</h2>
     <p role="status" id="sync-status"></p>
@@ -184,6 +179,7 @@
   launcher.addEventListener("click", () => {
     login.hidden = !client || Boolean(account);
     register.hidden = true;
+    settingsDialog.close();
     dialog.showModal();
     schedule();
   });
