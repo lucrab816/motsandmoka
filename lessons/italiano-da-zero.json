@@ -1,0 +1,106 @@
+{
+  "id": "italiano-da-zero",
+  "language": "it",
+  "level": "Pre-A1",
+  "title": { "it": "Italiano da zero", "en": "Italian from zero", "zh": "零基础迷你课堂" },
+  "totalLessons": 10,
+  "lessons": [
+    {
+      "id": "01",
+      "title": "Ciao!",
+      "topic": { "en": "Greetings and goodbyes", "zh": "问候与告别" },
+      "minutes": "5–8",
+      "cover": "assets/italiano-da-zero-ciao.webp",
+      "coverWidth": 1344,
+      "coverHeight": 756,
+      "coverAlt": { "en": "Two friends wave to each other on an Italian street.", "zh": "两位朋友在意大利街头挥手打招呼。" },
+      "reading": {
+        "type": "dialogue",
+        "speakerIcons": { "Luca": "👨", "Ryan": "👨🏻‍🦱" },
+        "lines": [
+          { "speaker": "Luca", "it": "Ciao, Ryan!", "en": "Hi, Ryan!", "zh": "你好，Ryan！" },
+          { "speaker": "Ryan", "it": "Ciao, Luca!", "en": "Hi, Luca!", "zh": "你好，Luca！" },
+          { "speaker": "Luca", "it": "Come stai?", "en": "How are you?", "zh": "你好吗？" },
+          { "speaker": "Ryan", "it": "Bene, grazie. E tu?", "en": "Fine, thanks. And you?", "zh": "很好，谢谢。你呢？" },
+          { "speaker": "Luca", "it": "Bene!", "en": "Fine!", "zh": "很好！" },
+          { "speaker": "Ryan", "it": "A presto!", "en": "See you soon!", "zh": "回头见！" },
+          { "speaker": "Luca", "it": "Ciao!", "en": "Bye!", "zh": "再见！" }
+        ]
+      },
+      "vocabulary": [
+        { "it": "Ciao", "en": "Hello / Bye", "zh": "你好／再见", "cardId": "it-A1-0" },
+        { "it": "Come stai?", "en": "How are you?", "zh": "你好吗？" },
+        { "it": "Bene", "en": "Fine / Well", "zh": "很好", "cardId": "it-kelly-208" },
+        { "it": "Grazie", "en": "Thank you", "zh": "谢谢", "cardId": "it-kelly-246" },
+        { "it": "E tu?", "en": "And you?", "zh": "你呢？" }
+      ],
+      "extraExpressions": [
+        { "it": "Buongiorno", "en": "Good morning / Good day", "zh": "早上好 / 日安" },
+        { "it": "A presto", "en": "See you soon", "zh": "回头见" },
+        { "it": "Arrivederci", "en": "Goodbye", "zh": "再见" }
+      ],
+      "grammar": {
+        "title": { "it": "Ciao o Buongiorno?", "en": "Ciao or Buongiorno?", "zh": "用 Ciao 还是 Buongiorno？" },
+        "body": {
+          "it": [
+            "Ciao è informale. Si usa con gli amici, quando ci si incontra e quando ci si saluta.",
+            "Buongiorno è più cortese. Si usa per salutare in un negozio o quando si incontra qualcuno per la prima volta."
+          ],
+          "en": [
+            "Ciao is informal. Use it with friends.",
+            "Buongiorno is more polite and suitable for greeting strangers."
+          ],
+          "zh": [
+            "Ciao 用于朋友、熟人之间，既可以打招呼，也可以告别。",
+            "Buongiorno 更礼貌，适合在商店或初次见面时使用。"
+          ]
+        }
+      },
+      "exercises": [
+        {
+          "id": "greet",
+          "question": { "en": "How do you greet a friend?", "zh": "你会怎么跟朋友打招呼？" },
+          "options": [
+            { "it": "Ciao!" }, { "it": "Grazie!" }, { "it": "Bene!" }
+          ],
+          "answer": 0,
+          "feedback": {
+            "en": "Ciao is an informal greeting. Grazie means “thank you,” and bene means “fine” or “well.”",
+            "zh": "Ciao 是适合朋友之间的问候。Grazie 是「谢谢」，Bene 是「很好」。"
+          }
+        },
+        {
+          "id": "meaning",
+          "pronunciation": "Come stai?",
+          "question": { "en": "What does « Come stai? » mean?", "zh": "「Come stai?」是什么意思？" },
+          "options": [
+            { "en": "What's your name?", "zh": "你叫什么名字？" },
+            { "en": "How are you?", "zh": "你好吗？" },
+            { "en": "Where are you going?", "zh": "你要去哪儿？" }
+          ],
+          "answer": 1,
+          "feedback": {
+            "en": "Come stai? asks how someone is doing. Use it with a friend or someone you address as tu.",
+            "zh": "Come stai? 是在问对方近况。适合对朋友或以 tu 称呼的人说。"
+          }
+        },
+        {
+          "id": "reply",
+          "question": { "it": "Come stai? — ___, grazie.", "en": "Complete the reply.", "zh": "补全对话中的回答。" },
+          "options": [
+            { "it": "Arrivederci" }, { "it": "Buongiorno" }, { "it": "Bene" }
+          ],
+          "answer": 2,
+          "feedback": {
+            "en": "Bene, grazie means “Fine, thanks.” You can follow it with E tu?",
+            "zh": "Bene, grazie 的意思是「很好，谢谢」。接下来可以问 E tu?（你呢？）"
+          }
+        }
+      ],
+      "speaking": [
+        { "it": "Ciao! Come stai?", "en": "Hi! How are you?", "zh": "你好！你好吗？" },
+        { "it": "Bene, grazie. E tu?", "en": "Fine, thanks. And you?", "zh": "很好，谢谢。你呢？" }
+      ]
+    }
+  ]
+}

@@ -47,17 +47,18 @@
 
   function mergeProgress(local, remote = {}) {
     const history = mergeStudyHistory(local.history ?? {}, remote.history);
+    const classroomProgress = mergeClassroomProgress(local.classroomProgress, remote.classroomProgress);
     const custom = new Map((remote.custom ?? []).map(card => [card.id, card]));
     for (const card of local.custom ?? []) custom.set(card.id, card);
     const useRemotePlan = remote.plan?.setupComplete && (!local.plan?.setupComplete ||
       (remote.plan.planUpdatedAt ?? 0) >= (local.plan.planUpdatedAt ?? 0));
     const plan = useRemotePlan ? remote.plan : local.plan;
-    return { history, custom: [...custom.values()], plan };
+    return { history, classroomProgress, custom: [...custom.values()], plan };
   }
 
   function currentProgress() {
-    const { history, custom, language, levels: selectedLevels, dailyGoal, setupComplete, planUpdatedAt } = state;
-    return { history, custom, plan: { language, levels: selectedLevels, dailyGoal, setupComplete, planUpdatedAt: planUpdatedAt ?? 0 } };
+    const { history, classroomProgress, custom, language, levels: selectedLevels, dailyGoal, setupComplete, planUpdatedAt } = state;
+    return { history, classroomProgress, custom, plan: { language, levels: selectedLevels, dailyGoal, setupComplete, planUpdatedAt: planUpdatedAt ?? 0 } };
   }
 
   function stableJson(value) {
@@ -67,7 +68,7 @@
   }
 
   function installProgress(progress) {
-    state = restoreStudyState({ ...state, ...progress.plan, history: progress.history, custom: progress.custom });
+    state = restoreStudyState({ ...state, ...progress.plan, history: progress.history, classroomProgress: progress.classroomProgress, custom: progress.custom });
   }
 
   function switchAccount(user) {

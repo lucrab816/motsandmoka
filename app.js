@@ -24,7 +24,8 @@ const defaults = {
   germanCategory: "all",
   setupComplete: false,
   history: {},
-  custom: []
+  custom: [],
+  classroomProgress: {}
 };
 let storageError = false;
 let state = structuredClone(defaults);
@@ -98,7 +99,8 @@ const builtIn = originalCards.map(card => {
   if (!replacement || replacedVocabularyIds.has(replacement.id)) return card;
   replacedVocabularyIds.add(replacement.id);
   return { ...card, ...replacement, id: card.id };
-}).concat(vocabularyCards.filter(card => !replacedVocabularyIds.has(card.id)), germanSprachgefuehlCards);
+}).concat(vocabularyCards.filter(card => !replacedVocabularyIds.has(card.id)), germanSprachgefuehlCards, classroomVocabularyCards);
+const builtInById = new Map(builtIn.map(card => [card.id, card]));
 const germanModules = {
   all: "全部",
   wortschatz: "Wortschatz · 基础词汇",
@@ -142,15 +144,55 @@ function mergeStudyHistory(current, stored = {}) {
       history.set(id, entry);
       continue;
     }
-    const latest = reviewTime(entry) > reviewTime(other) ? entry : other;
-    const introduced = introducedDate(entry.introduced) < introducedDate(other.introduced)
-      ? entry.introduced : other.introduced;
-    history.set(id, { ...latest, introduced });
+    const earliest = firstIntroduction(entry, other);
+    const entryIsInitial = entry.classroomIntro && entry.reviewedAt === entry.classroomIntro.at;
+    const otherIsInitial = other.classroomIntro && other.reviewedAt === other.classroomIntro.at;
+    // A classroom introduction can add a card, but it cannot replace a review from another device.
+    const latest = entryIsInitial && otherIsInitial ? earliest
+      : entryIsInitial ? other : otherIsInitial ? entry
+      : reviewTime(entry) > reviewTime(other) ? entry : other;
+    const merged = { ...latest, introduced: earliest.introduced };
+    if (earliest.introducedAt !== undefined) merged.introducedAt = earliest.introducedAt;
+    else delete merged.introducedAt;
+    if (earliest.classroomIntro) merged.classroomIntro = earliest.classroomIntro;
+    else delete merged.classroomIntro;
+    history.set(id, merged);
   }
   return Object.fromEntries(history);
 }
 
-function persistStudyState() {
+function firstIntroduction(entry, other) {
+  const difference = introducedDate(entry.introduced) - introducedDate(other.introduced);
+  if (difference) return difference < 0 ? entry : other;
+  const entryTime = entry.classroomIntro?.at ?? entry.introducedAt;
+  const otherTime = other.classroomIntro?.at ?? other.introducedAt;
+  if (entryTime !== undefined && otherTime !== undefined && entryTime !== otherTime) {
+    return entryTime < otherTime ? entry : other;
+  }
+  // Keep the non-classroom origin when a legacy same-day record has no introduction time.
+  if (Boolean(entry.classroomIntro) !== Boolean(other.classroomIntro)) return entry.classroomIntro ? other : entry;
+  return other;
+}
+
+function mergeClassroomProgress(current = {}, stored = {}) {
+  const progress = { ...stored };
+  for (const [id, lesson] of Object.entries(current)) {
+    const previous = progress[id] ?? {};
+    const answers = { ...previous.answers };
+    for (const [question, answer] of Object.entries(lesson.answers ?? {})) {
+      if (answer.at >= (answers[question]?.at ?? 0)) answers[question] = answer;
+    }
+    const linkedCardIds = [...new Set([...(previous.linkedCardIds ?? []), ...(lesson.linkedCardIds ?? [])])].sort();
+    progress[id] = {
+      completedAt: Math.max(lesson.completedAt ?? 0, previous.completedAt ?? 0),
+      ...(lesson.linkedCardIds || previous.linkedCardIds ? { linkedCardIds } : {}),
+      answers
+    };
+  }
+  return progress;
+}
+
+function persistStudyState(update = current => current) {
   try {
     const raw = localStorage.getItem(activeStorageKey);
     let saved;
@@ -159,8 +201,13 @@ function persistStudyState() {
     } catch (error) {
       if (!(error instanceof SyntaxError)) throw error;
     }
-    state.history = mergeStudyHistory(state.history, saved?.history);
-    localStorage.setItem(activeStorageKey, JSON.stringify(state));
+    const stored = update({
+      ...state,
+      history: mergeStudyHistory(state.history, saved?.history),
+      classroomProgress: mergeClassroomProgress(state.classroomProgress, saved?.classroomProgress)
+    });
+    localStorage.setItem(activeStorageKey, JSON.stringify(stored));
+    state = stored;
     return true;
   } catch {
     storageError = true;
@@ -206,6 +253,31 @@ function reviewDate(date, step) {
   return next.getTime();
 }
 
+function newStudyEntry(now) {
+  return { step: 0, introduced: dayKey(now), introducedAt: now.getTime(), due: reviewDate(now, 0), reviewedAt: now.getTime() };
+}
+
+function completeClassroomLesson(id, cardIds) {
+  const now = new Date();
+  const at = now.getTime();
+  const saved = persistStudyState(current => {
+    const previous = current.classroomProgress[id] ?? {};
+    const linkedCardIds = new Set(previous.linkedCardIds);
+    for (const cardId of cardIds) {
+      if (linkedCardIds.has(cardId)) continue;
+      if (!current.history[cardId]) {
+        current.history[cardId] = { ...newStudyEntry(now), classroomIntro: { lessonId: id, at } };
+      }
+      linkedCardIds.add(cardId);
+    }
+    current.classroomProgress[id] = { ...previous, completedAt: previous.completedAt || at, linkedCardIds: [...linkedCardIds].sort() };
+    return current;
+  });
+  if (!saved) return false;
+  globalThis.scheduleProgressSync?.();
+  return true;
+}
+
 function isDue(progress, day, now) {
   return progress && progress.introduced !== day && progress.due <= now;
 }
@@ -227,7 +299,10 @@ function selections() {
   const scopedCards = state.language === "de" && level === "C2"
     ? languageCards.filter(germanCardInScope)
     : languageCards;
-  const seenToday = languageCards.filter(card => card.level === level && state.history[card.id]?.introduced === day).length;
+  const seenToday = languageCards.filter(card => {
+    const progress = state.history[card.id];
+    return progress?.introduced === day && (card.level === level || progress.classroomIntro);
+  }).length;
   const selected = scopedCards.filter(card => card.level === level).sort((a, b) => Number(Boolean(b.source)) - Number(Boolean(a.source)));
   const studyCards = selected.filter(canStudy);
   const eligible = studyCards.filter(card => !state.history[card.id]);
@@ -237,6 +312,7 @@ function selections() {
   const drawKey = state.language !== "de" || state.germanModule === "all" ? batchKey
     : `${batchKey}/${state.germanModule}/${state.germanModule === "sprachgefuehl" ? state.germanCategory : "all"}`;
   state.dailyDraws ??= {};
+  // The target sizes the daily vocabulary batch. Classroom completions can exceed it.
   const remaining = Math.max(0, state.dailyGoal - seenToday);
   const savedDraw = state.dailyDraws[drawKey] ?? [];
   const pending = savedDraw.filter(id => eligibleById.has(id));
@@ -254,6 +330,7 @@ function selections() {
     studiedToday: scopedCards.filter(card => state.history[card.id]?.introduced === day),
     due: scopedCards.filter(card => isDue(state.history[card.id], day, now.getTime())),
     hasStudyCards: studyCards.length > 0,
+    goalReached: remaining === 0,
     fresh: pending.slice(0, remaining).map(id => eligibleById.get(id))
   };
 }
@@ -360,11 +437,12 @@ function renderPlan() {
   </section>`;
 }
 
-function dictionaryCard(card) {
+function dictionaryCard(card, status) {
   const verbs = verbTables[card.language]?.verbs;
   const canLookUp = verbs && Object.hasOwn(verbs, normalizeVerb(card.term));
   return `<div class="card dictionary-card" id="word-${escapeHtml(card.id)}">
-        <details ${returnWord === card.id ? "open" : ""}><summary lang="${card.language}">${escapeHtml(card.term)}</summary>${feedback(card, false)}
+        <details ${returnWord === card.id ? "open" : ""}><summary><span lang="${card.language}">${escapeHtml(card.term)}</span>
+        ${status ? `<small class="muted classroom-word-status">${status}</small>` : ""}</summary>${feedback(card, false)}
         ${canLookUp ? `<button type="button" class="wide" data-verb-card="${escapeHtml(card.id)}">查变位</button>` : ""}</details>
         <div class="dictionary-audio">${wordAudioButton(card)}</div>
       </div>`;
@@ -497,10 +575,11 @@ function render() {
     return;
   }
 
-  const { due, studiedToday, fresh, selected, learned, hasStudyCards } = selections();
+  const { due, studiedToday, fresh, selected, learned, hasStudyCards, goalReached } = selections();
   navigation.hidden = inSession;
+  const section = page === "classroom" ? "training" : page;
   navigation.innerHTML = Object.entries(menu).map(([key, label]) =>
-    `<button data-page="${key}" ${key === page ? 'aria-current="page"' : ""}><span aria-hidden="true">${menuIcons[key]}</span>${label}</button>`).join("");
+    `<button data-page="${key}" ${key === section ? 'aria-current="page"' : ""}><span aria-hidden="true">${menuIcons[key]}</span>${label}</button>`).join("");
 
   if (study) {
     const card = study.cards[study.index];
@@ -549,11 +628,14 @@ function render() {
       ${verbTables[state.language] ? '<button type="button" class="card verb-entry" data-page="verbs">查询动词变位 <span aria-hidden="true">→</span></button>' : ""}
       <section aria-label="已学过的词">
         <h2>已学过 · ${learned.length} 张</h2>
-        ${learned.length ? learned.map(dictionaryCard).join("") : '<p class="muted">学完的词会出现在这里。</p>'}
+        ${learned.length ? learned.map(card => dictionaryCard(card)).join("") : '<p class="muted">学完的词会出现在这里。</p>'}
       </section>
       <details class="card" ${unlearned.some(card => card.id === returnWord) ? "open" : ""}><summary>未学过 · ${unlearned.length} 张</summary>
-        ${unlearned.length ? unlearned.map(dictionaryCard).join("") : '<p class="muted">这个等级没有未学过的词卡。</p>'}
+        ${unlearned.length ? unlearned.map(card => dictionaryCard(card)).join("") : '<p class="muted">这个等级没有未学过的词卡。</p>'}
       </details>
+      ${state.language === "it" ? `<details class="card"><summary>课堂词汇 · ${classroomVocabularyCards.length} 张</summary>
+        ${classroomVocabularyCards.length ? classroomVocabularyCards.map(card => dictionaryCard(card, state.history[card.id] ? "已学" : "未学")).join("")
+          : '<p class="muted">补充词卡待审校后导入。</p>'}</details>` : ""}
       ${state.language === "it" ? `<details class="card"><summary>KELLY 意大利语原始词库</summary>${Object.entries(kellyItalian).map(([level, rows]) => `<details><summary>${level} · ${rows.length} 条</summary><p lang="it">${rows.map(([word,pos]) => escapeHtml(word) + " (" + escapeHtml(pos) + ")").join(" · ")}</p></details>`).join("")}</details>` : ""}
       ${state.language === "fr" && state.levels.fr === "A2" ? `<details class="card"><summary>FLELex A2 原始词表（${flelexA2.length} 个词形）</summary><p>来源：François 等（2014），Pintard 与 François（2020），FLELex / Beacco，CC BY-NC-SA 4.0。已补齐释义和例句的词可用于学习。</p><p lang="fr">${flelexA2.map(escapeHtml).join(" · ")}</p></details>` : ""}
       <details class="card"><summary>添加表达</summary><form id="add-word">
@@ -566,16 +648,27 @@ function render() {
       <div class="counts overview-counts"><div><strong>${studiedToday.length}</strong>今日已学 <span aria-hidden="true">🌱</span></div><div><strong>${due.length}</strong>到期旧词 <span aria-hidden="true">⏰</span></div></div>
       ${due.length || studiedToday.length ? '<button class="wide review-action" data-study="review">开始复习</button>' : ""}`;
   } else if (page === "training") {
-    view.innerHTML = `${germanCoursePicker()}<section class="card hero training-overview"><small>${languages[state.language]} · ${state.levels[state.language]}</small><h1>答题训练</h1><p>已学词卡 ${learned.length} 张。</p></section>
-      ${learned.length ? '<button class="primary wide" data-start="training">开始答题</button>' : '<p class="muted">学过一张卡后，就可以来这里答题。</p>'}`;
+    view.innerHTML = `<h1 class="review-title">训练中心</h1>
+      <section class="card hero training-card">
+        <h2>单词答题训练</h2>
+        ${germanCoursePicker()}
+        ${learned.length ? `<p class="muted">已学词卡 ${learned.length} 张</p>`
+          : '<p class="muted">学过一张卡后，就可以开始训练。</p>'}
+        <button type="button" class="primary wide" data-start="training" ${learned.length ? "" : "disabled"}>开始训练</button>
+      </section>
+      ${classroom.trainingCard(state.language)}`;
+  } else if (page === "classroom") {
+    view.innerHTML = classroom.renderPage(state.language);
   } else {
     view.innerHTML = `${levelButtons()}${germanCoursePicker()}
       <section class="card hero today-hero">
         <div><h1>今日学习计划</h1><p class="muted">本级已学 ${learned.length} 张</p></div>
         <img src="assets/moka-mascot.png" alt="" width="480" height="480">
       </section>
-      <div class="counts overview-counts"><div><strong>${fresh.length}</strong>今日新词 <span aria-hidden="true">🌱</span></div><div><strong>${due.length}</strong>待复习 <span aria-hidden="true">⏰</span></div></div>
-      ${fresh.length ? '<button class="primary wide today-action" data-study="new">开始学习 <span aria-hidden="true">→</span></button>' : hasStudyCards ? '<p>今天可学的新词已学完。</p>' : '<p>这个等级暂时没有可学词卡。</p>'}
+      <div class="counts overview-counts"><div><strong>${fresh.length}</strong>今日新词剩余 <span aria-hidden="true">🌱</span></div><div><strong>${due.length}</strong>待复习 <span aria-hidden="true">⏰</span></div></div>
+      ${fresh.length ? '<button class="primary wide today-action" data-study="new">开始学习 <span aria-hidden="true">→</span></button>'
+        : goalReached ? '<p>今天的新词目标已达成。</p>'
+        : hasStudyCards ? '<p>这个等级的新词已学完。</p>' : '<p>这个等级暂时没有可学词卡。</p>'}
       <section class="card check-in"><h2>本周打卡 <small>规则待定</small></h2>
         <div class="check-in-week">${[..."一二三四五六日"].map(day => `<div><span aria-hidden="true">☆</span><small>周${day}</small></div>`).join("")}</div>
       </section>`;
@@ -626,6 +719,10 @@ languageSelect.addEventListener("change", () => {
 let activeSpeech;
 function speak(card, sentence, button) {
   if (!card || !button) return;
+  speakText(sentence ? fullSentence(card) : card.term, card.language, button, 0.9);
+}
+
+function speakText(text, language, button, rate) {
   view.querySelector(".speech-status")?.remove();
   const row = button.closest(".dictionary-card") || button.parentElement;
   let status;
@@ -641,9 +738,9 @@ function speak(card, sentence, button) {
     showError("此浏览器无法朗读，请用 Safari 或 Chrome 打开。");
     return;
   }
-  const speech = new SpeechSynthesisUtterance(sentence ? fullSentence(card) : card.term);
-  speech.lang = speechLocales[card.language];
-  speech.rate = 0.9;
+  const speech = new SpeechSynthesisUtterance(text);
+  speech.lang = speechLocales[language];
+  speech.rate = rate;
   activeSpeech = speech;
   window.speechSynthesis.cancel();
   const timer = setTimeout(() => {
@@ -662,7 +759,7 @@ function speak(card, sentence, button) {
     }
   };
   const voices = window.speechSynthesis.getVoices();
-  const voice = voices.find(v => v.lang === speech.lang) ?? voices.find(v => v.lang.startsWith(card.language));
+  const voice = voices.find(v => v.lang === speech.lang) ?? voices.find(v => v.lang.startsWith(language));
   if (voice) speech.voice = voice;
   window.speechSynthesis.speak(speech);
 }
@@ -673,7 +770,7 @@ function advanceStudy() {
   const now = new Date();
   const day = dayKey(now);
   if (!previous) {
-    state.history[card.id] = { step: 0, introduced: day, due: reviewDate(now, 0), reviewedAt: now.getTime() };
+    state.history[card.id] = newStudyEntry(now);
     save();
   } else if (study.mode === "review" && isDue(previous, day, now.getTime())) {
     const step = study.choice === card.zh ? Math.min(previous.step + 1, intervals.length - 1) : 0;
@@ -721,6 +818,7 @@ document.addEventListener("click", event => {
     window.scrollTo(0, 0);
   } else if (target) {
     if (target === "verbs") verbQuery = "";
+    if (target === "classroom") classroom.open();
     page = target;
     session = null;
     study = null;
@@ -756,8 +854,8 @@ document.addEventListener("click", event => {
     const { due, fresh, studiedToday } = selections();
     const cards = studyMode === "review" ? [...due, ...studiedToday] : fresh;
     page = studyMode === "new" ? "today" : "review";
-    study = { cards, mode: studyMode, index: 0, revealed: false };
-    prepareMeanings();
+    study = cards.length ? { cards, mode: studyMode, index: 0, revealed: false } : null;
+    if (study) prepareMeanings();
     render();
     window.scrollTo(0, 0);
   } else if ((meaning !== undefined || button.hasAttribute("data-forgot")) && study && !study.revealed) {
@@ -843,4 +941,5 @@ view.addEventListener("submit", event => {
   view.insertAdjacentHTML("afterbegin", '<p role="status">已加入词库。</p>');
 });
 
+const classroom = createClassroom(view);
 render();
