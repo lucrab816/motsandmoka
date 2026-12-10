@@ -464,7 +464,7 @@ function germanCoursePicker() {
   </div>`;
 }
 
-function sessionProgress(done, total, audio) {
+function sessionProgress(done, total) {
   const percent = 100 * done / total;
   return `<div class="session-progress">
     <button type="button" class="exit-session" data-page="${page}" aria-label="结束本轮">×</button>
@@ -474,7 +474,6 @@ function sessionProgress(done, total, audio) {
         <img src="assets/moka-mascot.png" alt="" class="progress-sticker">
       </div>
     </div>
-    <div class="progress-audio">${audio}</div>
   </div>`;
 }
 
@@ -511,7 +510,7 @@ function render() {
         ${!isReview ? '<button class="primary wide" data-study="review">开始复习</button>' : ""}
         <button class="wide" data-page="${page}">返回${menu[page]}</button></section>`;
     } else {
-      view.innerHTML = `<section class="card learning-card" aria-label="${isReview ? "复习单词" : "学习新词"}">${sessionProgress(study.index, study.cards.length, wordAudioButton(card))}
+      view.innerHTML = `<section class="card learning-card" aria-label="${isReview ? "复习单词" : "学习新词"}">${sessionProgress(study.index, study.cards.length)}
         ${isReview ? "<h1>复习单词</h1>" : ""}
         ${card.picture && page === "today" ? `<div class="picture" aria-hidden="true">${card.picture}</div>` : ""}
         ${study.revealed ? `<p role="status" class="answer-result ${study.choice === card.zh ? "answer-success" : "answer-error"}">${study.choice === card.zh ? "✓ 答对了" : '正确释义是「' + escapeHtml(card.zh) + '」'}</p>${feedback(card)}
@@ -531,7 +530,7 @@ function render() {
       const answered = session.answer !== null;
       const correct = answered && correctTrainingAnswer();
       view.innerHTML = `<section class="card learning-card">
-        ${sessionProgress(session.completed, session.total, session.listening ? wordAudioButton(card) : "")}
+        ${sessionProgress(session.completed, session.total)}
         <h1>${session.spelling ? (session.cloze ? "按例句填空" : "看中文默写") : session.listening ? "听音选词义" : session.recall ? "看中文选词" : card.picture ? "看图选词" : "选出合适的表达"}</h1>
         ${session.listening ? `<div class="play-prompt"><button type="button" class="play-button" data-say="${escapeHtml(card.id)}" aria-label="播放单词发音"><span aria-hidden="true">▶</span></button></div>` : session.recall || (session.spelling && !session.cloze) ? `<p class="prompt">${escapeHtml(card.zh)}</p>` : card.picture ? `<div class="picture" role="img" aria-label="${escapeHtml(card.zh)}">${card.picture}</div>` : `<p class="prompt" lang="${card.language}">${escapeHtml(card.sentence)}</p>`}
         ${session.targetHint && !answered ? `<p class="muted">请使用本卡的目标表达。首字母提示 <strong lang="de">${escapeHtml(session.targetHint)}</strong></p>` : ""}

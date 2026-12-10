@@ -165,7 +165,7 @@ body:has(nav:not([hidden]) button[aria-current="page"]:not([data-page="today"]))
 .learning-card .example-original,.learning-card .card-meaning{font-weight:500}
 .learning-card .example-translation,.learning-card .card-meaning{font-size:15px}
 .learning-card .example-translation,.learning-card .card-meaning,.learning-card .card-source{opacity:.8}
-.session-progress{display:grid;grid-template-columns:38px minmax(0,1fr) auto;align-items:center;gap:12px;margin-bottom:20px}
+.session-progress{display:grid;grid-template-columns:38px minmax(0,1fr);align-items:center;gap:12px;margin-bottom:20px}
 .exit-session{width:38px;min-height:38px;padding:0;border:0;background:#f5effa;color:#563f6a;font-size:24px;line-height:1}
 .progress-center p{margin:0 0 5px;text-align:center;color:#574567;font-size:13px}
 .progress-track{position:relative;padding-inline:5px}
@@ -174,7 +174,6 @@ body:has(nav:not([hidden]) button[aria-current="page"]:not([data-page="today"]))
 .progress-track progress::-webkit-progress-value{background:#8655ce;border-radius:999px}
 .progress-track progress::-moz-progress-bar{background:#8655ce;border-radius:999px}
 .progress-sticker{position:absolute;width:37px;height:37px;object-fit:contain;left:clamp(12px,var(--progress),calc(100% - 12px));top:50%;transform:translate(-50%,-55%);pointer-events:none}
-.progress-audio button{padding-inline:8px;font-size:13px;min-height:40px}
 .answer-result{display:inline-block;margin:2px 0 12px;padding:3px 9px;border-radius:8px}
 .answer-success{background:#e2f5e8;color:#255a38;font-size:20px;font-weight:650}
 .answer-result.answer-error{background:#f9e4dc}
