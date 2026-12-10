@@ -172,6 +172,7 @@ main{flex:1 0 auto;padding-top:10px}
 .lesson-question+.lesson-question{border-top:1px solid var(--line);margin-top:6px}
 .lesson-question legend{float:left;width:100%;padding:0 0 6px;font-weight:650}
 .lesson-question legend+*{clear:both}
+.lesson-question .lesson-play[data-classroom-listen]{min-height:36px;margin-bottom:8px;padding:4px 7px;font-size:12px}
 .lesson-options{display:flex;flex-wrap:wrap;gap:6px}
 .lesson-options button{flex:0 1 auto;text-align:left}
 .lesson-quiz-translation{display:block;font-weight:400}
