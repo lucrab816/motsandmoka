@@ -121,6 +121,9 @@ main{flex:1 0 auto;padding-top:10px}
 .level-picker button:nth-child(3n + 1){background:#e5f4ed;color:#2d5a50}
 .level-picker button[aria-pressed="true"]{background:#f9e3ed;border-color:#ae6d9d;color:#78295c}
 .level-picker button span{font-size:.8em}
+.german-course-picker{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:8px;margin:0 0 15px}
+.german-course-picker .field{min-width:0;margin:0;font-size:14px}
+.german-course-picker select{display:block;width:100%;margin-top:4px}
 .today-hero{position:relative;isolation:isolate;min-height:250px;padding-block:16px;border-radius:15px;background:linear-gradient(140deg,#e9e0f9,#fae4ef 92%);border-color:#eadcf3}
 .today-hero>div{text-align:left}
 .today-hero h1{font-family:system-ui,sans-serif;font-size:clamp(22px,6.1vw,33px);margin:0 0 6px}

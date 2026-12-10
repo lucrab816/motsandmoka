@@ -20,6 +20,8 @@ const defaults = {
   language: "fr",
   levels: { fr: "A2", it: "A2", de: "C2" },
   dailyGoal: 5,
+  germanModule: "all",
+  germanCategory: "all",
   setupComplete: false,
   history: {},
   custom: []
@@ -75,6 +77,18 @@ for (const card of vocabularyCards) {
   vocabularyByTerm.set(key, vocabularyByTerm.has(key) ? null : card);
 }
 const replacedVocabularyIds = new Set();
+const germanCategories = {
+  idioms: { label: "Redewendungen · 地道习语", lastRow: 60 },
+  collocations: { label: "Kollokationen · 高级搭配", lastRow: 100 },
+  synonyms: { label: "Synonyme · 近义词辨析", lastRow: 130 },
+  register: { label: "Sprachregister · 语域与语气", lastRow: 155 },
+  argumentation: { label: "Argumentation · 高级论述表达", lastRow: 180 }
+};
+const germanSprachgefuehlCards = importedGermanSprachgefuehlCards.map(card => ({
+  ...vocabularyCard(card, `de-c2-sprachgefuehl-${String(card.sourceRow).padStart(3, "0")}`, "Sprachgefühl", "de"),
+  example: card.example,
+  germanCategory: Object.keys(germanCategories).find(category => card.sourceRow <= germanCategories[category].lastRow)
+}));
 const builtIn = originalCards.map(card => {
   if (!card.source) return card;
   // The original molto card teaches the adverb, which shares its spelling with the pronoun.
@@ -84,7 +98,13 @@ const builtIn = originalCards.map(card => {
   if (!replacement || replacedVocabularyIds.has(replacement.id)) return card;
   replacedVocabularyIds.add(replacement.id);
   return { ...card, ...replacement, id: card.id };
-}).concat(vocabularyCards.filter(card => !replacedVocabularyIds.has(card.id)));
+}).concat(vocabularyCards.filter(card => !replacedVocabularyIds.has(card.id)), germanSprachgefuehlCards);
+const germanModules = {
+  all: "全部",
+  wortschatz: "Wortschatz · 基础词汇",
+  sprachgefuehl: "Sprachgefühl · 德语语感"
+};
+const germanBaseCount = builtIn.filter(card => card.language === "de" && card.level === "C2" && !card.germanCategory).length;
 let page = "today";
 let session = null;
 let study = null;
@@ -159,6 +179,7 @@ function escapeHtml(value = "") {
 }
 
 function fullSentence(card) {
+  if (card.example) return card.example;
   if (card.clozeAnswer) return card.sentence.replace("___", () => card.clozeAnswer);
   const firstWord = card.term.match(/^(le |la |il |i |les |l’)/i);
   const term = firstWord && !card.custom ? card.term.slice(firstWord[0].length) : card.term;
@@ -203,32 +224,46 @@ function selections() {
   const now = new Date();
   const day = dayKey(now);
   const level = state.levels[state.language];
+  const scopedCards = state.language === "de" && level === "C2"
+    ? languageCards.filter(germanCardInScope)
+    : languageCards;
   const seenToday = languageCards.filter(card => card.level === level && state.history[card.id]?.introduced === day).length;
-  const selected = languageCards.filter(card => card.level === level).sort((a, b) => Number(Boolean(b.source)) - Number(Boolean(a.source)));
+  const selected = scopedCards.filter(card => card.level === level).sort((a, b) => Number(Boolean(b.source)) - Number(Boolean(a.source)));
   const studyCards = selected.filter(canStudy);
   const eligible = studyCards.filter(card => !state.history[card.id]);
   const eligibleById = new Map(eligible.map(card => [card.id, card]));
   const batchKey = [day, state.language, level].join("/");
+  // Keep the existing daily draw for the whole course and stable draws for its filters.
+  const drawKey = state.language !== "de" || state.germanModule === "all" ? batchKey
+    : `${batchKey}/${state.germanModule}/${state.germanModule === "sprachgefuehl" ? state.germanCategory : "all"}`;
   state.dailyDraws ??= {};
   const remaining = Math.max(0, state.dailyGoal - seenToday);
-  const savedDraw = state.dailyDraws[batchKey] ?? [];
+  const savedDraw = state.dailyDraws[drawKey] ?? [];
   const pending = savedDraw.filter(id => eligibleById.has(id));
   if (pending.length < remaining && pending.length < eligible.length) {
     const alreadyDrawn = new Set(pending);
     const extra = shuffle(eligible.filter(card => !alreadyDrawn.has(card.id))).slice(0, remaining - pending.length);
     pending.push(...extra.map(card => card.id));
-    state.dailyDraws[batchKey] = pending;
+    state.dailyDraws[drawKey] = pending;
     save();
   }
   return {
     languageCards,
     selected,
     learned: selected.filter(card => state.history[card.id]),
-    studiedToday: languageCards.filter(card => state.history[card.id]?.introduced === day),
-    due: languageCards.filter(card => isDue(state.history[card.id], day, now.getTime())),
+    studiedToday: scopedCards.filter(card => state.history[card.id]?.introduced === day),
+    due: scopedCards.filter(card => isDue(state.history[card.id], day, now.getTime())),
     hasStudyCards: studyCards.length > 0,
     fresh: pending.slice(0, remaining).map(id => eligibleById.get(id))
   };
+}
+
+function germanCardInScope(card) {
+  if (state.germanModule === "wortschatz") return !card.germanCategory && !card.custom;
+  if (state.germanModule === "sprachgefuehl") {
+    return card.germanCategory && (state.germanCategory === "all" || card.germanCategory === state.germanCategory);
+  }
+  return true;
 }
 
 function begin(cards) {
@@ -247,13 +282,23 @@ function prepareQuestion() {
   session.spelling = slot === 3 || (session.total < 4 && slot === session.total - 1);
   if (session.spelling) session.listening = false;
   session.recall = slot === 2 && !session.spelling;
-  const useClozeAnswer = card.clozeAnswer && !session.listening && !session.recall && !session.spelling && !card.picture;
+  session.cloze = Boolean(card.clozeAnswer && !session.listening && !session.recall && !card.picture &&
+    (!session.spelling || card.germanCategory));
   const optionText = candidate => session.listening ? candidate.zh :
-    useClozeAnswer ? candidate.clozeAnswer || candidate.term : candidate.term;
+    session.cloze ? candidate.clozeAnswer || candidate.term : candidate.term;
   session.solution = optionText(card);
+  session.targetHint = card.germanCategory && (session.cloze || session.recall) &&
+    (session.spelling || ["synonyms", "argumentation"].includes(card.germanCategory))
+    ? germanInitials(session.solution)
+    : "";
   const alternatives = [...new Set(pool.map(optionText))]
-    .filter(option => option !== session.solution).slice(0, 3);
+    .filter(option => option !== session.solution && (!session.targetHint || germanInitials(option) !== session.targetHint))
+    .slice(0, 3);
   session.options = shuffle([session.solution, ...alternatives]);
+}
+
+function germanInitials(expression) {
+  return expression.split(/\s+/).map(word => word.match(/\p{L}/u)?.[0].toLowerCase()).filter(Boolean).join(" · ");
 }
 
 function wordAudioButton(card) {
@@ -264,7 +309,7 @@ function feedback(card, showWord = true) {
   const article = card.term.split(" ")[0].toLowerCase();
   const articleGender = { fr: { le: "阳性", la: "阴性" }, it: { il: "阳性", la: "阴性", i: "阳性", le: "阴性" } };
   const gender = card.gender || nounGenders[card.language]?.[card.term] || articleGender[card.language]?.[article] || "";
-  const pronunciation = card.ipa || pronunciations[card.language]?.[card.term];
+  const pronunciation = card.ipa || (!card.germanCategory && pronunciations[card.language]?.[card.term]);
   const pos = card.language === "de" ? germanPartsOfSpeech[card.pos] : "";
   const metadata = [pos, gender, pronunciation && `/${pronunciation}/`].filter(Boolean).join(" · ");
   return `${showWord ? `<div class="flex"><p class="word" lang="${card.language}">${escapeHtml(card.term)}</p>${wordAudioButton(card)}</div>` : ""}
@@ -368,6 +413,9 @@ function renderVerbs() {
 
 function correctTrainingAnswer() {
   if (session.spelling && session.queue[0]?.language === "de") {
+    if (session.cloze) {
+      return session.answer.normalize("NFC").trim().replace(/\s+/g, " ") === session.solution.normalize("NFC").trim().replace(/\s+/g, " ");
+    }
     return session.answer.normalize("NFC") === session.solution.normalize("NFC");
   }
   return session.spelling
@@ -378,7 +426,7 @@ function correctTrainingAnswer() {
 function renderSpelling(card, answered) {
   if (answered) return `<p>你的答案 <strong lang="${card.language}">${escapeHtml(session.answer)}</strong></p>`;
   return `<form id="spelling-answer">
-    <label class="field">写出${languages[card.language]}词或表达（名词按词卡写冠词）
+    <label class="field">${session.cloze ? "填写空格中的词或表达" : `写出${languages[card.language]}词或表达（名词按词卡写冠词）`}
       <input type="text" name="spelling" lang="${card.language}" required maxlength="300"
         autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
     </label>
@@ -397,6 +445,23 @@ function levelButtons() {
   return `<div class="level-picker" role="group" aria-label="学习等级">${courseLevels[language]
     .filter(level => level === active || available.has(level))
     .map(level => `<button type="button" data-level="${level}" aria-pressed="${level === active}">${level}${level === active ? '<span aria-hidden="true"> ★</span>' : ""}</button>`).join("")}</div>`;
+}
+
+function germanCoursePicker() {
+  if (state.language !== "de" || state.levels.de !== "C2") return "";
+  const moduleCounts = { all: germanBaseCount + germanSprachgefuehlCards.length, wortschatz: germanBaseCount, sprachgefuehl: germanSprachgefuehlCards.length };
+  const option = (id, label, count, active) =>
+    `<option value="${id}" ${id === active ? "selected" : ""}>${label} · ${count} 张</option>`;
+  return `<div class="german-course-picker">
+    <label class="field">德语 C2 模块<select data-german-module>
+      ${Object.entries(germanModules).map(([id, label]) => option(id, label, moduleCounts[id], state.germanModule)).join("")}
+    </select></label>
+    ${state.germanModule === "sprachgefuehl" ? `<label class="field">语感分类<select data-german-category>
+      ${option("all", "全部语感分类", germanSprachgefuehlCards.length, state.germanCategory)}
+      ${Object.entries(germanCategories).map(([id, category]) => option(id, category.label,
+        germanSprachgefuehlCards.filter(card => card.germanCategory === id).length, state.germanCategory)).join("")}
+    </select></label>` : ""}
+  </div>`;
 }
 
 function sessionProgress(done, total, audio) {
@@ -467,20 +532,21 @@ function render() {
       const correct = answered && correctTrainingAnswer();
       view.innerHTML = `<section class="card learning-card">
         ${sessionProgress(session.completed, session.total, session.listening ? wordAudioButton(card) : "")}
-        <h1>${session.spelling ? "看中文默写" : session.listening ? "听音选词义" : session.recall ? "看中文选词" : card.picture ? "看图选词" : "选出合适的表达"}</h1>
-        ${session.listening ? `<div class="play-prompt"><button type="button" class="play-button" data-say="${escapeHtml(card.id)}" aria-label="播放单词发音"><span aria-hidden="true">▶</span></button></div>` : session.recall || session.spelling ? `<p class="prompt">${escapeHtml(card.zh)}</p>` : card.picture ? `<div class="picture" role="img" aria-label="${escapeHtml(card.zh)}">${card.picture}</div>` : `<p class="prompt" lang="${card.language}">${escapeHtml(card.sentence)}</p>`}
+        <h1>${session.spelling ? (session.cloze ? "按例句填空" : "看中文默写") : session.listening ? "听音选词义" : session.recall ? "看中文选词" : card.picture ? "看图选词" : "选出合适的表达"}</h1>
+        ${session.listening ? `<div class="play-prompt"><button type="button" class="play-button" data-say="${escapeHtml(card.id)}" aria-label="播放单词发音"><span aria-hidden="true">▶</span></button></div>` : session.recall || (session.spelling && !session.cloze) ? `<p class="prompt">${escapeHtml(card.zh)}</p>` : card.picture ? `<div class="picture" role="img" aria-label="${escapeHtml(card.zh)}">${card.picture}</div>` : `<p class="prompt" lang="${card.language}">${escapeHtml(card.sentence)}</p>`}
+        ${session.targetHint && !answered ? `<p class="muted">请使用本卡的目标表达。首字母提示 <strong lang="de">${escapeHtml(session.targetHint)}</strong></p>` : ""}
         ${session.spelling ? renderSpelling(card, answered) : `<div class="choices">${session.options.map(option => {
           const highlight = answered && (option === session.solution ? "correct" : option === session.answer ? "incorrect" : "");
           return `<button lang="${session.listening ? "zh-CN" : card.language}" data-option="${escapeHtml(option)}" class="${highlight || ""}" ${answered ? "disabled" : ""}>${escapeHtml(option)}</button>`;
         }).join("")}</div>`}
-        ${answered ? `<div class="training-answer" aria-live="polite"><h2>${correct ? "答对了" : "稍后再练这张卡"}</h2>${feedback(card)}</div><button class="primary wide" data-next>继续</button>` : ""}
+        ${answered ? `<div class="training-answer" aria-live="polite"><h2>${correct ? "答对了" : session.targetHint ? "稍后再练本卡的目标表达" : "稍后再练这张卡"}</h2>${feedback(card)}</div><button class="primary wide" data-next>继续</button>` : ""}
         </section>`;
     }
   } else if (page === "verbs" && verbTables[state.language]) {
     renderVerbs();
   } else if (page === "words" || page === "verbs") {
     const unlearned = selected.filter(card => !state.history[card.id]);
-    view.innerHTML = `<h1 class="dictionary-title">词库</h1><p class="muted dictionary-meta">${languages[state.language]} · ${state.levels[state.language]} · ${selected.length} 张卡</p>
+    view.innerHTML = `<h1 class="dictionary-title">词库</h1>${germanCoursePicker()}<p class="muted dictionary-meta">${languages[state.language]} · ${state.levels[state.language]} · ${selected.length} 张卡</p>
       ${verbTables[state.language] ? '<button type="button" class="card verb-entry" data-page="verbs">查询动词变位 <span aria-hidden="true">→</span></button>' : ""}
       <section aria-label="已学过的词">
         <h2>已学过 · ${learned.length} 张</h2>
@@ -497,14 +563,14 @@ function render() {
       <label class="field">音标（IPA，可选）<input name="ipa" maxlength="160"></label>
       <p class="muted" id="form-message" role="status"></p><button class="primary">保存到当前等级</button></form></details>`;
   } else if (page === "review") {
-    view.innerHTML = `<h1 class="review-title">复习</h1>
+    view.innerHTML = `<h1 class="review-title">复习</h1>${germanCoursePicker()}
       <div class="counts overview-counts"><div><strong>${studiedToday.length}</strong>今日已学 <span aria-hidden="true">🌱</span></div><div><strong>${due.length}</strong>到期旧词 <span aria-hidden="true">⏰</span></div></div>
       ${due.length || studiedToday.length ? '<button class="wide review-action" data-study="review">开始复习</button>' : ""}`;
   } else if (page === "training") {
-    view.innerHTML = `<section class="card hero training-overview"><small>${languages[state.language]} · ${state.levels[state.language]}</small><h1>答题训练</h1><p>已学词卡 ${learned.length} 张。</p></section>
+    view.innerHTML = `${germanCoursePicker()}<section class="card hero training-overview"><small>${languages[state.language]} · ${state.levels[state.language]}</small><h1>答题训练</h1><p>已学词卡 ${learned.length} 张。</p></section>
       ${learned.length ? '<button class="primary wide" data-start="training">开始答题</button>' : '<p class="muted">学过一张卡后，就可以来这里答题。</p>'}`;
   } else {
-    view.innerHTML = `${levelButtons()}
+    view.innerHTML = `${levelButtons()}${germanCoursePicker()}
       <section class="card hero today-hero">
         <div><h1>今日学习计划</h1><p class="muted">本级已学 ${learned.length} 张</p></div>
         <img src="assets/moka-mascot.png" alt="" width="480" height="480">
@@ -519,6 +585,18 @@ function render() {
 }
 
 view.addEventListener("change", event => {
+  const control = event.target;
+  if (control.matches("[data-german-module], [data-german-category]")) {
+    const moduleControl = control.hasAttribute("data-german-module");
+    const value = control.value;
+    if (moduleControl && Object.hasOwn(germanModules, value)) state.germanModule = value;
+    else if (!moduleControl && (value === "all" || Object.hasOwn(germanCategories, value))) state.germanCategory = value;
+    else return;
+    save();
+    render();
+    view.querySelector(moduleControl ? "[data-german-module]" : "[data-german-category]")?.focus({ preventScroll: true });
+    return;
+  }
   if (event.target.name !== "language" || event.target.form?.id !== "learning-plan") return;
   event.target.form.elements.level.innerHTML = levelOptions(event.target.value);
 });
@@ -590,7 +668,7 @@ function speak(card, sentence, button) {
   window.speechSynthesis.speak(speech);
 }
 
-function advanceStudy(keepAudio = false) {
+function advanceStudy() {
   const card = study.cards[study.index];
   const previous = state.history[card.id];
   const now = new Date();
@@ -606,7 +684,7 @@ function advanceStudy(keepAudio = false) {
   study.index++;
   prepareMeanings();
   study.revealed = false;
-  if (!keepAudio) window.speechSynthesis?.cancel();
+  window.speechSynthesis?.cancel();
   render();
   window.scrollTo(0, 0);
 }
@@ -618,7 +696,7 @@ function submitTrainingAnswer(answer) {
   const correct = correctTrainingAnswer();
   if (!correct) session.wrong.add(card.id);
   render();
-  const readSentence = !session.listening && !session.recall && !session.spelling && !card.picture;
+  const readSentence = session.cloze || (!session.listening && !session.recall && !session.spelling && !card.picture);
   const audioButton = view.querySelector(readSentence ? ".training-answer [data-sentence]" : ".training-answer [data-say]");
   speak(card, readSentence, audioButton);
   const next = view.querySelector("[data-next]");
@@ -686,12 +764,6 @@ document.addEventListener("click", event => {
   } else if ((meaning !== undefined || button.hasAttribute("data-forgot")) && study && !study.revealed) {
     study.choice = meaning;
     const card = study.cards[study.index];
-    if (study.mode !== "new" && meaning === card.zh) {
-      speak(card, false, view.querySelector("[data-say]"));
-      advanceStudy(true);
-      view.querySelector("[data-meaning]")?.focus({ preventScroll: true });
-      return;
-    }
     study.revealed = true;
     render();
     speak(card, false, view.querySelector("[data-say]"));
