@@ -2,45 +2,135 @@
   "id": "italiano-da-zero",
   "language": "it",
   "level": "Pre-A1",
-  "title": { "it": "Italiano da zero", "en": "Italian from zero", "zh": "零基础迷你课堂" },
+  "title": {
+    "it": "Italiano da zero",
+    "en": "Italian from zero",
+    "zh": "零基础迷你课堂"
+  },
   "totalLessons": 10,
   "lessons": [
     {
       "id": "01",
       "title": "Ciao!",
-      "topic": { "en": "Greetings and goodbyes", "zh": "问候与告别" },
+      "topic": {
+        "en": "Greetings and goodbyes",
+        "zh": "问候与告别"
+      },
       "minutes": "5–8",
       "cover": "assets/italiano-da-zero-ciao.webp",
       "coverWidth": 1344,
       "coverHeight": 756,
-      "coverAlt": { "en": "Two friends wave to each other on an Italian street.", "zh": "两位朋友在意大利街头挥手打招呼。" },
+      "coverAlt": {
+        "en": "Two friends wave to each other on an Italian street.",
+        "zh": "两位朋友在意大利街头挥手打招呼。"
+      },
       "reading": {
         "type": "dialogue",
-        "speakerIcons": { "Luca": "👨", "Ryan": "👨🏻‍🦱" },
+        "audio": "assets/italian_lesson_01_dialogue.mp3",
+        "speakerIcons": {
+          "Luca": "👨",
+          "Ryan": "👨🏻‍🦱"
+        },
         "lines": [
-          { "speaker": "Luca", "it": "Ciao, Ryan!", "en": "Hi, Ryan!", "zh": "你好，Ryan！" },
-          { "speaker": "Ryan", "it": "Ciao, Luca!", "en": "Hi, Luca!", "zh": "你好，Luca！" },
-          { "speaker": "Luca", "it": "Come stai?", "en": "How are you?", "zh": "你好吗？" },
-          { "speaker": "Ryan", "it": "Bene, grazie. E tu?", "en": "Fine, thanks. And you?", "zh": "很好，谢谢。你呢？" },
-          { "speaker": "Luca", "it": "Bene!", "en": "Fine!", "zh": "很好！" },
-          { "speaker": "Ryan", "it": "A presto!", "en": "See you soon!", "zh": "回头见！" },
-          { "speaker": "Luca", "it": "Ciao!", "en": "Bye!", "zh": "再见！" }
+          {
+            "speaker": "Luca",
+            "it": "Ciao, Ryan!",
+            "en": "Hi, Ryan!",
+            "zh": "你好，Ryan！"
+          },
+          {
+            "speaker": "Ryan",
+            "it": "Ciao, Luca!",
+            "en": "Hi, Luca!",
+            "zh": "你好，Luca！"
+          },
+          {
+            "speaker": "Luca",
+            "it": "Come stai?",
+            "en": "How are you?",
+            "zh": "你好吗？"
+          },
+          {
+            "speaker": "Ryan",
+            "it": "Bene, grazie. E tu?",
+            "en": "Fine, thanks. And you?",
+            "zh": "很好，谢谢。你呢？"
+          },
+          {
+            "speaker": "Luca",
+            "it": "Bene!",
+            "en": "Fine!",
+            "zh": "很好！"
+          },
+          {
+            "speaker": "Ryan",
+            "it": "A presto!",
+            "en": "See you soon!",
+            "zh": "回头见！"
+          },
+          {
+            "speaker": "Luca",
+            "it": "Ciao!",
+            "en": "Bye!",
+            "zh": "再见！"
+          }
         ]
       },
       "vocabulary": [
-        { "it": "Ciao", "en": "Hello / Bye", "zh": "你好／再见", "cardId": "it-A1-0" },
-        { "it": "Come stai?", "en": "How are you?", "zh": "你好吗？" },
-        { "it": "Bene", "en": "Fine / Well", "zh": "很好", "cardId": "it-kelly-208" },
-        { "it": "Grazie", "en": "Thank you", "zh": "谢谢", "cardId": "it-kelly-246" },
-        { "it": "E tu?", "en": "And you?", "zh": "你呢？" }
+        {
+          "it": "Ciao",
+          "en": "Hello / Bye",
+          "zh": "你好／再见",
+          "cardId": "it-A1-0"
+        },
+        {
+          "it": "Come stai?",
+          "en": "How are you?",
+          "zh": "你好吗？",
+          "pendingCardId": "it-classroom-l01-02"
+        },
+        {
+          "it": "Bene",
+          "en": "Fine / Well",
+          "zh": "很好",
+          "cardId": "it-kelly-208"
+        },
+        {
+          "it": "Grazie",
+          "en": "Thank you",
+          "zh": "谢谢",
+          "cardId": "it-kelly-246"
+        },
+        {
+          "it": "E tu?",
+          "en": "And you?",
+          "zh": "你呢？",
+          "pendingCardId": "it-classroom-l01-05"
+        }
       ],
       "extraExpressions": [
-        { "it": "Buongiorno", "en": "Good morning / Good day", "zh": "早上好 / 日安" },
-        { "it": "A presto", "en": "See you soon", "zh": "回头见" },
-        { "it": "Arrivederci", "en": "Goodbye", "zh": "再见" }
+        {
+          "it": "Buongiorno",
+          "en": "Good morning / Good day",
+          "zh": "早上好 / 日安"
+        },
+        {
+          "it": "A presto",
+          "en": "See you soon",
+          "zh": "回头见"
+        },
+        {
+          "it": "Arrivederci",
+          "en": "Goodbye",
+          "zh": "再见"
+        }
       ],
       "grammar": {
-        "title": { "it": "Ciao o Buongiorno?", "en": "Ciao or Buongiorno?", "zh": "用 Ciao 还是 Buongiorno？" },
+        "title": {
+          "it": "Ciao o Buongiorno?",
+          "en": "Ciao or Buongiorno?",
+          "zh": "用 Ciao 还是 Buongiorno？"
+        },
         "body": {
           "it": [
             "Ciao è informale. Si usa con gli amici, quando ci si incontra e quando ci si saluta.",
@@ -59,9 +149,20 @@
       "exercises": [
         {
           "id": "greet",
-          "question": { "en": "How do you greet a friend?", "zh": "你会怎么跟朋友打招呼？" },
+          "question": {
+            "en": "How do you greet a friend?",
+            "zh": "你会怎么跟朋友打招呼？"
+          },
           "options": [
-            { "it": "Ciao!" }, { "it": "Grazie!" }, { "it": "Bene!" }
+            {
+              "it": "Ciao!"
+            },
+            {
+              "it": "Grazie!"
+            },
+            {
+              "it": "Bene!"
+            }
           ],
           "answer": 0,
           "feedback": {
@@ -72,11 +173,23 @@
         {
           "id": "meaning",
           "pronunciation": "Come stai?",
-          "question": { "en": "What does « Come stai? » mean?", "zh": "「Come stai?」是什么意思？" },
+          "question": {
+            "en": "What does « Come stai? » mean?",
+            "zh": "「Come stai?」是什么意思？"
+          },
           "options": [
-            { "en": "What's your name?", "zh": "你叫什么名字？" },
-            { "en": "How are you?", "zh": "你好吗？" },
-            { "en": "Where are you going?", "zh": "你要去哪儿？" }
+            {
+              "en": "What's your name?",
+              "zh": "你叫什么名字？"
+            },
+            {
+              "en": "How are you?",
+              "zh": "你好吗？"
+            },
+            {
+              "en": "Where are you going?",
+              "zh": "你要去哪儿？"
+            }
           ],
           "answer": 1,
           "feedback": {
@@ -86,9 +199,21 @@
         },
         {
           "id": "reply",
-          "question": { "it": "Come stai? — ___, grazie.", "en": "Complete the reply.", "zh": "补全对话中的回答。" },
+          "question": {
+            "it": "Come stai? — ___, grazie.",
+            "en": "Complete the reply.",
+            "zh": "补全对话中的回答。"
+          },
           "options": [
-            { "it": "Arrivederci" }, { "it": "Buongiorno" }, { "it": "Bene" }
+            {
+              "it": "Arrivederci"
+            },
+            {
+              "it": "Buongiorno"
+            },
+            {
+              "it": "Bene"
+            }
           ],
           "answer": 2,
           "feedback": {
@@ -98,9 +223,2429 @@
         }
       ],
       "speaking": [
-        { "it": "Ciao! Come stai?", "en": "Hi! How are you?", "zh": "你好！你好吗？" },
-        { "it": "Bene, grazie. E tu?", "en": "Fine, thanks. And you?", "zh": "很好，谢谢。你呢？" }
+        {
+          "it": "Ciao! Come stai?",
+          "en": "Hi! How are you?",
+          "zh": "你好！你好吗？"
+        },
+        {
+          "it": "Bene, grazie. E tu?",
+          "en": "Fine, thanks. And you?",
+          "zh": "很好，谢谢。你呢？"
+        }
       ]
+    },
+    {
+      "id": "02",
+      "title": "Mi chiamo Ryan",
+      "topic": {
+        "en": "My name is Ryan",
+        "zh": "我叫 Ryan"
+      },
+      "level": "Pre-A1",
+      "minutes": "10–15",
+      "timingNote": "",
+      "objective": {
+        "en": "I can introduce myself, ask someone's name and say where I am from.",
+        "zh": "我能介绍自己的名字、询问对方姓名，并说明来自哪里。"
+      },
+      "warmUp": "",
+      "scene": "**Scene / 情景**：Ryan 独自在广场，Giulia 猜他是 Luca 的朋友，主动搭话。两人交换姓名、家乡，再聊现在的住处。Luca 不在场。",
+      "coverPath": "assets/italian_lesson_02.webp",
+      "readings": [
+        {
+          "id": "1",
+          "title": "",
+          "type": "dialogue",
+          "lines": [
+            {
+              "speaker": "Giulia",
+              "it": "Ciao! Sei un amico di Luca?",
+              "en": "Hi! Are you a friend of Luca’s?",
+              "zh": "你好！你是 Luca 的朋友吗？"
+            },
+            {
+              "speaker": "Ryan",
+              "it": "Sì, mi chiamo Ryan. Come ti chiami?",
+              "en": "Yes, my name is Ryan. What’s your name?",
+              "zh": "是的，我叫 Ryan。你叫什么名字？"
+            },
+            {
+              "speaker": "Giulia",
+              "it": "Mi chiamo Giulia. Piacere!",
+              "en": "My name is Giulia. Nice to meet you!",
+              "zh": "我叫 Giulia。很高兴认识你！"
+            },
+            {
+              "speaker": "Ryan",
+              "it": "Piacere!",
+              "en": "Nice to meet you!",
+              "zh": "很高兴认识你！"
+            },
+            {
+              "speaker": "Giulia",
+              "it": "Di dove sei, Ryan?",
+              "en": "Where are you from, Ryan?",
+              "zh": "Ryan，你来自哪里？"
+            },
+            {
+              "speaker": "Ryan",
+              "it": "Sono di Chengdu. E tu?",
+              "en": "I’m from Chengdu. And you?",
+              "zh": "我来自成都。你呢？"
+            },
+            {
+              "speaker": "Giulia",
+              "it": "Sono di Milano, ma abito qui.",
+              "en": "I’m from Milan, but I live here.",
+              "zh": "我来自米兰，不过我住在这里。"
+            },
+            {
+              "speaker": "Ryan",
+              "it": "Ah, capisco!",
+              "en": "Oh, I see!",
+              "zh": "哦，明白了！"
+            },
+            {
+              "speaker": "Giulia",
+              "it": "E tu, abiti qui?",
+              "en": "And you, do you live here?",
+              "zh": "那你呢，你也住在这里吗？"
+            },
+            {
+              "speaker": "Ryan",
+              "it": "Sì, per adesso.",
+              "en": "Yes, for now.",
+              "zh": "是的，目前住在这里。"
+            }
+          ],
+          "notes": "",
+          "audioPath": "assets/italian_lesson_02_dialogue.mp3",
+          "speakerIcons": {
+            "Giulia": "👩",
+            "Ryan": "👨🏻‍🦱"
+          }
+        }
+      ],
+      "vocabulary": [
+        {
+          "it": "Mi chiamo…",
+          "en": "My name is…",
+          "zh": "我叫……",
+          "example": {
+            "it": "Mi chiamo Ryan.",
+            "en": "My name is Ryan.",
+            "zh": "我叫 Ryan。"
+          },
+          "pendingCardId": "it-classroom-l02-01"
+        },
+        {
+          "it": "Come ti chiami?",
+          "en": "What's your name?",
+          "zh": "你叫什么名字？",
+          "example": {
+            "it": "Come ti chiami? — Mi chiamo Giulia.",
+            "en": "What's your name? — My name is Giulia.",
+            "zh": "你叫什么名字？——我叫 Giulia。"
+          },
+          "pendingCardId": "it-classroom-l02-02"
+        },
+        {
+          "it": "Piacere!",
+          "en": "Nice to meet you!",
+          "zh": "很高兴认识你！",
+          "example": {
+            "it": "Ciao! Piacere!",
+            "en": "Hi! Nice to meet you!",
+            "zh": "你好！很高兴认识你！"
+          },
+          "pendingCardId": "it-classroom-l02-03"
+        },
+        {
+          "it": "Di dove sei?",
+          "en": "Where are you from?",
+          "zh": "你来自哪里？",
+          "example": {
+            "it": "Di dove sei? — Sono di Milano.",
+            "en": "Where are you from? — I'm from Milan.",
+            "zh": "你来自哪里？——我来自米兰。"
+          },
+          "pendingCardId": "it-classroom-l02-04"
+        },
+        {
+          "it": "Sono di…",
+          "en": "I'm from…",
+          "zh": "我来自……",
+          "example": {
+            "it": "Sono di Chengdu.",
+            "en": "I'm from Chengdu.",
+            "zh": "我来自成都。"
+          },
+          "pendingCardId": "it-classroom-l02-05"
+        }
+      ],
+      "reviewWords": [],
+      "vocabularyNotes": "",
+      "grammarText": "**Two easy patterns — Names and origins / 两种简单句型：姓名与来源**\n\nEN: Use **Mi chiamo + name** to introduce yourself and **Sono di + city** to say where you are from. Learn **Come ti chiami?** and **Di dove sei?** as whole questions. You do not need a verb table yet.\n\nZH: 用 **Mi chiamo + 名字** 自我介绍，用 **Sono di + 城市** 说明来自哪里。把两个问句作为整体记忆，不必背完整变位。意大利语常省略主语 io（I / 我）和 tu（you / 你）。\n\n- Mi chiamo Giulia. / My name is Giulia. / 我叫 Giulia。\n- Sono di Milano. / I'm from Milan. / 我来自米兰。\n\n**Important / 注意：Sono di + city（城市名）。**\n\nEN: For a country such as China, use **Vengo dalla Cina**, not *Sono di Cina*. Today, just remember **Sono di + city**.\n\nZH: 本课用 **Sono di + 城市名**（Milano、Chengdu 等）。说来自中国时，用 **Vengo dalla Cina**，不要说 *Sono di Cina*。国家的其他表达暂不学习；Vengo dalla Cina 仅供识别，不考核。",
+      "preQuiz": "",
+      "exercises": [
+        {
+          "id": "q1",
+          "kind": "Meaning / 理解",
+          "question": {
+            "en": "What does “Come ti chiami?” mean?",
+            "zh": "这句话是什么意思？"
+          },
+          "options": [
+            {
+              "en": "Where are you from?",
+              "zh": "你来自哪里？"
+            },
+            {
+              "en": "What's your name?",
+              "zh": "你叫什么名字？"
+            },
+            {
+              "en": "How are you?",
+              "zh": "你好吗？"
+            }
+          ],
+          "answer": 1,
+          "feedback": {
+            "en": "Come ti chiami? asks for a name.",
+            "zh": "这是询问姓名。"
+          }
+        },
+        {
+          "id": "q2",
+          "kind": "Listening / 听力",
+          "question": {
+            "en": "Listen. Where is the speaker from?",
+            "zh": "听录音，说话者来自哪里？"
+          },
+          "options": [
+            {
+              "en": "Chengdu",
+              "zh": "成都"
+            },
+            {
+              "en": "Rome",
+              "zh": "罗马"
+            },
+            {
+              "en": "Milan",
+              "zh": "米兰"
+            }
+          ],
+          "answer": 2,
+          "feedback": {
+            "en": "Milano means Milan.",
+            "zh": "Milano 是米兰。"
+          },
+          "listening": "Sono di Milano."
+        },
+        {
+          "id": "q3",
+          "kind": "Complete / 填空",
+          "question": {
+            "en": "Say “My name is Ryan.”",
+            "zh": "说“我叫 Ryan”。"
+          },
+          "options": [
+            {
+              "it": "Mi chiamo"
+            },
+            {
+              "it": "Di dove sei"
+            },
+            {
+              "it": "Piacere"
+            }
+          ],
+          "answer": 0,
+          "feedback": {
+            "en": "Mi chiamo Ryan = My name is Ryan.",
+            "zh": "我叫 Ryan。"
+          },
+          "context": "“___ Ryan.”"
+        },
+        {
+          "id": "q4",
+          "kind": "Choose a reply / 选择回应",
+          "question": {
+            "en": "What is a suitable reply to “Piacere!”?",
+            "zh": "对“很高兴认识你”作出恰当回应。"
+          },
+          "options": [
+            {
+              "it": "Come ti chiami?"
+            },
+            {
+              "it": "Piacere!"
+            },
+            {
+              "it": "Sono di Milano."
+            }
+          ],
+          "answer": 1,
+          "feedback": {
+            "en": "You can reply with the same greeting.",
+            "zh": "可以同样回答 Piacere!"
+          }
+        }
+      ],
+      "speakingText": "EN: Imagine meeting a new friend. Say your name and city, then ask their name.  \nZH: 想象认识一位新朋友，说出自己的姓名和城市，然后询问对方姓名。",
+      "models": [
+        "示范（不要求逐字复述）：Ciao! Mi chiamo Ryan. Sono di Chengdu. Come ti chiami?"
+      ],
+      "speakingTasks": [],
+      "rolePlay": ""
+    },
+    {
+      "id": "03",
+      "title": "Come stai?",
+      "topic": {
+        "en": "How are you?",
+        "zh": "你今天怎么样？"
+      },
+      "level": "Pre-A1",
+      "minutes": "5–8",
+      "timingNote": "",
+      "objective": {
+        "en": "I can say how I feel and recognize a polite way to ask how someone is.",
+        "zh": "我能表达很好、一般、不舒服或疲惫，并认识礼貌询问近况的方式。"
+      },
+      "warmUp": "",
+      "scene": "**Scene / 情景**：第二天早上 Luca 看见 Ryan 有一点疲惫，主动问候。",
+      "coverPath": "assets/italian_lesson_03.webp",
+      "readings": [
+        {
+          "id": "1",
+          "title": "",
+          "type": "dialogue",
+          "lines": [
+            {
+              "speaker": "Luca",
+              "it": "Ciao, Ryan! Come stai?",
+              "en": "Hi, Ryan! How are you?",
+              "zh": "你好，Ryan！你好吗？"
+            },
+            {
+              "speaker": "Ryan",
+              "it": "Così così. Sono stanco. E tu?",
+              "en": "So-so. I'm tired. And you?",
+              "zh": "一般般。我累了。你呢？"
+            },
+            {
+              "speaker": "Luca",
+              "it": "Sto bene, grazie.",
+              "en": "I'm fine, thanks.",
+              "zh": "我很好，谢谢。"
+            },
+            {
+              "speaker": "Ryan",
+              "it": "Bene!",
+              "en": "Good!",
+              "zh": "那就好！"
+            }
+          ],
+          "notes": "",
+          "audioPath": "assets/italian_lesson_03_dialogue.mp3",
+          "speakerIcons": {
+            "Luca": "👨",
+            "Ryan": "👨🏻‍🦱"
+          }
+        }
+      ],
+      "vocabulary": [
+        {
+          "it": "Sto bene.",
+          "en": "I'm fine.",
+          "zh": "我很好。",
+          "example": {
+            "it": "Sto bene, grazie.",
+            "en": "I'm fine, thanks.",
+            "zh": "我很好，谢谢。"
+          },
+          "pendingCardId": "it-classroom-l03-01"
+        },
+        {
+          "it": "Sto male.",
+          "en": "I'm not feeling well.",
+          "zh": "我不太舒服。",
+          "example": {
+            "it": "Come stai? — Sto male.",
+            "en": "How are you? — I'm not feeling well.",
+            "zh": "你好吗？——我不舒服。"
+          },
+          "pendingCardId": "it-classroom-l03-02"
+        },
+        {
+          "it": "Così così.",
+          "en": "So-so.",
+          "zh": "一般般。",
+          "example": {
+            "it": "Così così. E tu?",
+            "en": "So-so. And you?",
+            "zh": "一般般。你呢？"
+          },
+          "pendingCardId": "it-classroom-l03-03"
+        },
+        {
+          "it": "Sono stanco",
+          "en": "I'm tired.",
+          "zh": "我累了。",
+          "example": {
+            "it": "Sono stanco.",
+            "en": "I'm tired.",
+            "zh": "我累了。女性形式：Sono stanca.（同一学习项，注释用，不读斜杠。）"
+          },
+          "pendingCardId": "it-classroom-l03-04"
+        },
+        {
+          "it": "Come sta?",
+          "en": "How are you? (polite)",
+          "zh": "您好吗？",
+          "example": {
+            "it": "Buongiorno, come sta?",
+            "en": "Good morning, how are you?",
+            "zh": "您好，您近来怎么样？"
+          },
+          "pendingCardId": "it-classroom-l03-05"
+        }
+      ],
+      "reviewWords": [],
+      "vocabularyNotes": "",
+      "grammarText": "**Ready-to-use phrases for feelings / 表达近况的固定句块**\n\nEN: Use **sto bene / sto male** to say how you are doing. Say **Sono stanco** (masculine) or **Sono stanca** (feminine) when tired. With a friend, say **Come stai?**. When addressing an unfamiliar adult politely, such as an older neighbour you do not know well, **Come sta?** is appropriate. Learn these as whole expressions.\n\nZH: **sto bene / sto male** 表达近况；男性形式 **Sono stanco**、女性形式 **Sono stanca** 表达疲惫。对朋友用 **Come stai?**；需要礼貌称呼不熟悉的成年人，例如刚认识的长辈时，可用 **Come sta?**。是否使用敬称取决于熟悉程度及场合，不单看年龄。这里只学常用句块，不背完整变位。Sto male 表示确实不舒服或状态很差，一般的小疲惫可说 Sono stanco 或 Così così。\n\nEN: Sto male indicates feeling genuinely unwell or bad, not just ordinary tiredness. Come va? (How’s it going? / 最近怎么样？) is another common greeting, for recognition only.",
+      "preQuiz": "",
+      "exercises": [
+        {
+          "id": "q1",
+          "kind": "Listening / 听力",
+          "question": {
+            "en": "Listen. How does Ryan feel?",
+            "zh": "听录音，Ryan 感觉如何？"
+          },
+          "options": [
+            {
+              "en": "Fine",
+              "zh": "很好"
+            },
+            {
+              "en": "Tired",
+              "zh": "累了"
+            },
+            {
+              "en": "So-so",
+              "zh": "一般般"
+            }
+          ],
+          "answer": 1,
+          "feedback": {
+            "en": "Sono stanco means “I'm tired.”",
+            "zh": "表示我累了。"
+          },
+          "listening": "Sono stanco."
+        },
+        {
+          "id": "q2",
+          "kind": "Meaning / 理解",
+          "question": {
+            "en": "Which means “I'm not feeling well”?",
+            "zh": "哪一句表示“我不太舒服”？"
+          },
+          "options": [
+            {
+              "it": "Sto male."
+            },
+            {
+              "it": "Sto bene."
+            },
+            {
+              "it": "Così così."
+            }
+          ],
+          "answer": 0,
+          "feedback": {
+            "en": "Male contrasts with bene.",
+            "zh": "male 与 bene 意义相反。"
+          }
+        },
+        {
+          "id": "q3",
+          "kind": "Register / 礼貌用语",
+          "question": {
+            "en": "You have just met your friend’s grandmother and address her politely. Which question do you use?",
+            "zh": "你刚认识朋友的奶奶，想礼貌询问她的近况。选择合适的问句。"
+          },
+          "options": [
+            {
+              "it": "Come stai?"
+            },
+            {
+              "it": "E tu?"
+            },
+            {
+              "it": "Come sta?"
+            }
+          ],
+          "answer": 2,
+          "feedback": {
+            "en": "Come sta? is the polite form.",
+            "zh": "这是礼貌形式。"
+          }
+        },
+        {
+          "id": "q4",
+          "kind": "Complete / 填空",
+          "question": {
+            "en": "Say “I'm fine, thanks.”",
+            "zh": "补全“我很好，谢谢”。"
+          },
+          "options": [
+            {
+              "it": "Sono stanco"
+            },
+            {
+              "it": "Sto bene"
+            },
+            {
+              "it": "Sto male"
+            }
+          ],
+          "answer": 1,
+          "feedback": {
+            "en": "Sto bene = I'm fine.",
+            "zh": "我很好。"
+          },
+          "context": "“___, grazie.”"
+        }
+      ],
+      "speakingText": "EN: Answer “Come stai?” truthfully, then ask the other person.  \nZH: 根据自己的真实状态回答“你好吗”，再询问对方。",
+      "models": [
+        "示范：Sto bene, grazie. E tu? / Così così. E tu? / Sono stanco. E tu?（女性可说 Sono stanca. E tu?）"
+      ],
+      "speakingTasks": [],
+      "rolePlay": ""
+    },
+    {
+      "id": "04",
+      "title": "Al bar",
+      "topic": {
+        "en": "At the coffee bar",
+        "zh": "在咖啡馆"
+      },
+      "level": "Pre-A1",
+      "minutes": "5–8",
+      "timingNote": "",
+      "objective": {
+        "en": "I can order a coffee, a cappuccino or a pastry politely and say thank you.",
+        "zh": "我能礼貌地点咖啡、卡布奇诺或一份早餐甜面包，并道谢。"
+      },
+      "warmUp": "",
+      "scene": "**Scene / 情景**：Ryan 在小镇咖啡馆吧台为自己和朋友点早餐。Barista 指咖啡馆店员。",
+      "coverPath": "assets/italian_lesson_04.webp",
+      "readings": [
+        {
+          "id": "1",
+          "title": "",
+          "type": "dialogue",
+          "lines": [
+            {
+              "speaker": "Barista",
+              "it": "Buongiorno!",
+              "en": "Good morning!",
+              "zh": "早上好！"
+            },
+            {
+              "speaker": "Ryan",
+              "it": "Buongiorno! Un caffè e un cappuccino, per favore.",
+              "en": "Good morning! An espresso and a cappuccino, please.",
+              "zh": "早上好！一杯意式浓缩和一杯卡布奇诺，谢谢。"
+            },
+            {
+              "speaker": "Barista",
+              "it": "E un cornetto?",
+              "en": "And a cornetto?",
+              "zh": "再来一份意式牛角甜面包吗？"
+            },
+            {
+              "speaker": "Ryan",
+              "it": "Sì, grazie.",
+              "en": "Yes, thanks.",
+              "zh": "好的，谢谢。"
+            },
+            {
+              "speaker": "Barista",
+              "it": "Ecco!",
+              "en": "Here you go!",
+              "zh": "给您！"
+            },
+            {
+              "speaker": "Ryan",
+              "it": "Grazie!",
+              "en": "Thank you!",
+              "zh": "谢谢！"
+            },
+            {
+              "speaker": "Barista",
+              "it": "Prego!",
+              "en": "You're welcome!",
+              "zh": "不客气！"
+            }
+          ],
+          "notes": "",
+          "audioPath": "assets/italian_lesson_04_dialogue.mp3",
+          "speakerIcons": {
+            "Barista": "🧑",
+            "Ryan": "👨🏻‍🦱"
+          }
+        }
+      ],
+      "vocabulary": [
+        {
+          "it": "un caffè",
+          "en": "an espresso / a coffee",
+          "zh": "一杯意式浓缩咖啡",
+          "example": {
+            "it": "Un caffè, per favore.",
+            "en": "An espresso, please.",
+            "zh": "请给我一杯意式浓缩。"
+          },
+          "cardId": "it-kelly-3484"
+        },
+        {
+          "it": "un cappuccino",
+          "en": "a cappuccino",
+          "zh": "一杯卡布奇诺",
+          "example": {
+            "it": "Un cappuccino, per favore.",
+            "en": "A cappuccino, please.",
+            "zh": "请给我一杯卡布奇诺。"
+          },
+          "pendingCardId": "it-classroom-l04-02"
+        },
+        {
+          "it": "un cornetto",
+          "en": "an Italian breakfast pastry (cornetto)",
+          "zh": "一份意式牛角甜面包",
+          "example": {
+            "it": "Un cornetto, per favore.",
+            "en": "A cornetto, please.",
+            "zh": "请给我一份意式牛角甜面包。"
+          },
+          "pendingCardId": "it-classroom-l04-03"
+        },
+        {
+          "it": "per favore",
+          "en": "please",
+          "zh": "请／麻烦您",
+          "example": {
+            "it": "Un caffè, per favore.",
+            "en": "An espresso, please.",
+            "zh": "请给我一杯咖啡。"
+          },
+          "pendingCardId": "it-classroom-l04-04"
+        },
+        {
+          "it": "prego",
+          "en": "you're welcome",
+          "zh": "不客气",
+          "example": {
+            "it": "Grazie! — Prego!",
+            "en": "Thank you! — You're welcome!",
+            "zh": "谢谢！——不客气！"
+          },
+          "pendingCardId": "it-classroom-l04-05"
+        }
+      ],
+      "reviewWords": [],
+      "vocabularyNotes": "",
+      "grammarText": "**Order with “un …, per favore” / 用 un …, per favore 点单**\n\nEN: At an Italian coffee bar, you can order simply by saying **un + item + per favore** for these three masculine nouns. You do not need a full sentence. In Italy, un caffè usually means an espresso. **Prego** is a natural reply to grazie.\n\nZH: 这三个阳性名词可以直接和 un 搭配，用 **un + 商品 + per favore** 就能礼貌点单，不需要完整动词句。在意大利咖啡馆 un caffè 通常指意式浓缩。听到 Grazie 可以回应 Prego。店员也可能用 Prego? 邀请你点单。米兰一带也常用 brioche 指早餐甜面包（只需听懂，本课仍学 cornetto）。其他冠词留到后面。\n\nEN: A server can also say Prego? to invite you to order. Around Milan, brioche is another common name for a breakfast pastry; keep cornetto as the core item.",
+      "preQuiz": "",
+      "exercises": [
+        {
+          "id": "q1",
+          "kind": "Listening / 听力",
+          "question": {
+            "en": "Listen. What does the customer order?",
+            "zh": "听录音，顾客点了什么？"
+          },
+          "options": [
+            {
+              "en": "An espresso",
+              "zh": "意式浓缩"
+            },
+            {
+              "en": "A cornetto",
+              "zh": "意式牛角甜面包"
+            },
+            {
+              "en": "A cappuccino",
+              "zh": "卡布奇诺"
+            }
+          ],
+          "answer": 2,
+          "feedback": {
+            "en": "Cappuccino is the drink you heard.",
+            "zh": "录音中点的是卡布奇诺。"
+          },
+          "listening": "Un cappuccino, per favore."
+        },
+        {
+          "id": "q2",
+          "kind": "Complete / 填空",
+          "question": {
+            "en": "Order an espresso politely.",
+            "zh": "礼貌地点一杯意式浓缩。"
+          },
+          "options": [
+            {
+              "it": "per favore"
+            },
+            {
+              "it": "prego"
+            },
+            {
+              "it": "bene"
+            }
+          ],
+          "answer": 0,
+          "feedback": {
+            "en": "Per favore makes a request polite.",
+            "zh": "per favore 用于礼貌请求。"
+          },
+          "context": "“Un caffè, ___.”"
+        },
+        {
+          "id": "q3",
+          "kind": "Meaning / 理解",
+          "question": {
+            "en": "Which is the breakfast pastry?",
+            "zh": "哪一个是早餐甜面包？"
+          },
+          "options": [
+            {
+              "it": "un cappuccino"
+            },
+            {
+              "it": "un cornetto"
+            },
+            {
+              "it": "un caffè"
+            }
+          ],
+          "answer": 1,
+          "feedback": {
+            "en": "A cornetto is a pastry, not a drink.",
+            "zh": "cornetto 是甜面包，不是饮料。"
+          }
+        },
+        {
+          "id": "q4",
+          "kind": "Choose a reply / 选择回应",
+          "question": {
+            "en": "What do you say after someone thanks you?",
+            "zh": "对方向你道谢后，可以怎么回答？"
+          },
+          "options": [
+            {
+              "it": "Per favore."
+            },
+            {
+              "it": "Buongiorno!"
+            },
+            {
+              "it": "Prego!"
+            }
+          ],
+          "answer": 2,
+          "feedback": {
+            "en": "Prego means “you're welcome” here.",
+            "zh": "此处表示不客气。"
+          }
+        }
+      ],
+      "speakingText": "EN: Imagine you are at the bar. Order one drink and say thank you. Then try another item.  \nZH: 想象你在咖啡馆吧台，点一份饮品并道谢，再换一种商品练习。\n\n\n拓展（可照读）：Un caffè e un cornetto, per favore.",
+      "models": [
+        "示范：Un cappuccino, per favore. Grazie!"
+      ],
+      "speakingTasks": [],
+      "rolePlay": ""
+    },
+    {
+      "id": "05",
+      "title": "Quanto costa?",
+      "topic": {
+        "en": "How much does it cost?",
+        "zh": "多少钱？"
+      },
+      "level": "Pre-A1 → A1 入门",
+      "minutes": "5–8",
+      "timingNote": "",
+      "objective": {
+        "en": "I can ask the price of one item and understand simple prices from one to three euros.",
+        "zh": "我能问一件商品的价格，听懂1至3欧元的整数价格。"
+      },
+      "warmUp": "",
+      "scene": "**Scene / 情景**：Ryan 在同一家咖啡馆的收银台问价、点单并付款。价格均为虚构教学示例，不表示现实市场价格。",
+      "coverPath": "assets/italian_lesson_05.webp",
+      "readings": [
+        {
+          "id": "1",
+          "title": "",
+          "type": "dialogue",
+          "lines": [
+            {
+              "speaker": "Ryan",
+              "it": "Buongiorno! Quanto costa un cappuccino?",
+              "en": "Good morning! How much does a cappuccino cost?",
+              "zh": "您好！一杯卡布奇诺多少钱？"
+            },
+            {
+              "speaker": "Barista",
+              "it": "Due euro.",
+              "en": "Two euros.",
+              "zh": "两欧元。"
+            },
+            {
+              "speaker": "Ryan",
+              "it": "E un cornetto?",
+              "en": "And a cornetto?",
+              "zh": "那一份意式牛角甜面包呢？"
+            },
+            {
+              "speaker": "Barista",
+              "it": "Un euro.",
+              "en": "One euro.",
+              "zh": "一欧元。"
+            },
+            {
+              "speaker": "Ryan",
+              "it": "Un cappuccino e un cornetto, per favore.",
+              "en": "A cappuccino and a cornetto, please.",
+              "zh": "请给我一杯卡布奇诺和一份意式牛角甜面包。"
+            },
+            {
+              "speaker": "Barista",
+              "it": "Sono tre euro, in tutto.",
+              "en": "That’s three euros in total.",
+              "zh": "一共三欧元。"
+            },
+            {
+              "speaker": "Ryan",
+              "it": "Ecco, grazie!",
+              "en": "Here you go, thank you!",
+              "zh": "给您，谢谢！"
+            },
+            {
+              "speaker": "Barista",
+              "it": "Grazie!",
+              "en": "Thank you!",
+              "zh": "谢谢！"
+            }
+          ],
+          "notes": "",
+          "audioPath": "assets/italian_lesson_05_dialogue.mp3",
+          "speakerIcons": {
+            "Ryan": "👨🏻‍🦱",
+            "Barista": "🧑"
+          }
+        }
+      ],
+      "vocabulary": [
+        {
+          "it": "Quanto costa?",
+          "en": "How much does it cost?",
+          "zh": "多少钱？",
+          "example": {
+            "it": "Quanto costa un caffè?",
+            "en": "How much does an espresso cost?",
+            "zh": "一杯意式浓缩多少钱？"
+          },
+          "pendingCardId": "it-classroom-l05-01"
+        },
+        {
+          "it": "euro",
+          "en": "euro",
+          "zh": "欧元",
+          "example": {
+            "it": "Due euro.",
+            "en": "Two euros.",
+            "zh": "两欧元。意大利语单复数均为 euro。"
+          },
+          "cardId": "it-kelly-394"
+        },
+        {
+          "it": "uno",
+          "en": "one",
+          "zh": "一",
+          "example": {
+            "it": "Uno, due, tre.",
+            "en": "One, two, three.",
+            "zh": "一、二、三。说一欧元时用 un euro，而非 uno euro。"
+          },
+          "cardId": "it-kelly-981"
+        },
+        {
+          "it": "due",
+          "en": "two",
+          "zh": "二",
+          "example": {
+            "it": "Due euro.",
+            "en": "Two euros.",
+            "zh": "两欧元。"
+          },
+          "cardId": "it-kelly-39"
+        },
+        {
+          "it": "tre",
+          "en": "three",
+          "zh": "三",
+          "example": {
+            "it": "Tre euro.",
+            "en": "Three euros.",
+            "zh": "三欧元。"
+          },
+          "cardId": "it-kelly-125"
+        }
+      ],
+      "reviewWords": [],
+      "vocabularyNotes": "",
+      "grammarText": "**Uno, due, tre — Un euro / 一、二、三欧元**\n\nEN: When counting, say **uno, due, tre**. **For one euro, say un euro, not uno euro.** Two and three stay the same: due euro, tre euro. In Italian, euro is unchanged in the plural. Ask **Quanto costa?** for one item; a price alone is a natural answer. You may also hear Costa due euro.\n\nZH: 数数时说 uno、due、tre。**一欧元要说 un euro，不说 uno euro；二、三欧元说 due euro、tre euro。** 意大利语 euro 单复数相同，不加 -s。Uno 在其他名词前也可能有不同形式，本课只记 un euro。问单件商品用 Quanto costa?，直接回答金额即可，也可能听到 Costa due euro 或 Sono tre euro（合计三欧元）。实际价格可能有零头，例如 un euro e dieci（1.10欧元），仅作认识。不同咖啡馆可能先付款或喝完再付，观察柜台流程即可。\n\nEN: Real prices can include cents, e.g. un euro e dieci (€1.10). Some bars take payment first; others take it after service. This lesson only tests €1–3.\n\n**Teaching price card / 教学价格牌（由程序准确显示，不由插画生成）**\n\n| Item | Price | Spoken price |\n|---|---:|---|\n| un caffè | €1 | un euro |\n| un cappuccino | €2 | due euro |\n| un cornetto | €1 | un euro |\n| un cappuccino + un cornetto | €3 | tre euro |",
+      "preQuiz": "",
+      "exercises": [
+        {
+          "id": "q1",
+          "kind": "Listening / 听力",
+          "question": {
+            "en": "Listen and choose the price.",
+            "zh": "听录音，选择价格。"
+          },
+          "options": [
+            {
+              "it": "€2"
+            },
+            {
+              "it": "€3"
+            },
+            {
+              "it": "€1"
+            }
+          ],
+          "answer": 1,
+          "feedback": {
+            "en": "Tre means three.",
+            "zh": "tre 是三。"
+          },
+          "listening": "Tre euro."
+        },
+        {
+          "id": "q2",
+          "kind": "Meaning / 理解",
+          "question": {
+            "en": "How do you ask the price of an item?",
+            "zh": "如何询问一件商品多少钱？"
+          },
+          "options": [
+            {
+              "it": "Come stai?"
+            },
+            {
+              "it": "Mi chiamo Ryan."
+            },
+            {
+              "it": "Quanto costa?"
+            }
+          ],
+          "answer": 2,
+          "feedback": {
+            "en": "Quanto costa? asks about a price.",
+            "zh": "这是问价句。"
+          }
+        },
+        {
+          "id": "q3",
+          "kind": "Choose the price / 选择价格",
+          "question": {
+            "en": "Which phrase means €1?",
+            "zh": "哪个表达表示一欧元？"
+          },
+          "options": [
+            {
+              "it": "un euro"
+            },
+            {
+              "it": "due euro"
+            },
+            {
+              "it": "tre euro"
+            }
+          ],
+          "answer": 0,
+          "feedback": {
+            "en": "We say un euro, not uno euro.",
+            "zh": "这里用 un euro。"
+          }
+        },
+        {
+          "id": "q4",
+          "kind": "Read the price card / 阅读价格牌",
+          "question": {
+            "en": "A cappuccino costs €2. Choose the spoken price.",
+            "zh": "卡布奇诺标价2欧元，选择对应说法。"
+          },
+          "options": [
+            {
+              "it": "tre euro"
+            },
+            {
+              "it": "due euro"
+            },
+            {
+              "it": "un euro"
+            }
+          ],
+          "answer": 1,
+          "feedback": {
+            "en": "Due means two.",
+            "zh": "due 是二。"
+          }
+        },
+        {
+          "id": "q5",
+          "kind": "Listening / 听力",
+          "question": {
+            "en": "Listen and choose the price.",
+            "zh": "听录音，选择价格。"
+          },
+          "options": [
+            {
+              "it": "€3"
+            },
+            {
+              "it": "€2"
+            },
+            {
+              "it": "€1"
+            }
+          ],
+          "answer": 2,
+          "feedback": {
+            "en": "Un euro = €1.",
+            "zh": "一欧元。"
+          },
+          "listening": "Un euro."
+        },
+        {
+          "id": "q6",
+          "kind": "Listening / 听力",
+          "question": {
+            "en": "Listen and choose the price.",
+            "zh": "听录音，选择价格。"
+          },
+          "options": [
+            {
+              "it": "€2"
+            },
+            {
+              "it": "€1"
+            },
+            {
+              "it": "€3"
+            }
+          ],
+          "answer": 0,
+          "feedback": {
+            "en": "Due euro = €2.",
+            "zh": "两欧元。"
+          },
+          "listening": "Due euro."
+        }
+      ],
+      "speakingText": "EN: Ask the price of a coffee. Imagine the answer is €1. Then order it politely.  \nZH: 问一杯咖啡的价格，假设回答是一欧元，然后礼貌点单。",
+      "models": [
+        "示范：Quanto costa un caffè? — Un euro. — Un caffè, per favore. — Un euro. — Ecco, grazie!"
+      ],
+      "speakingTasks": [],
+      "rolePlay": ""
+    },
+    {
+      "id": "06",
+      "title": "La mia famiglia",
+      "topic": {
+        "en": "My family",
+        "zh": "我的家人"
+      },
+      "level": "A1 入门",
+      "minutes": "10–15",
+      "timingNote": "",
+      "objective": {
+        "en": "I can name a few family members and say that I have a brother or sister. I can use a fictional example if I prefer.",
+        "zh": "我能说出几种家庭成员的称呼，用一句话介绍自己有兄弟或姐妹；也可以使用虚构家庭。"
+      },
+      "warmUp": "",
+      "scene": "**Scene / 情景**：Ryan 和 Luca 在广场露台聊天。Luca 提到今天要和家人一起吃饭，Ryan 好奇地追问，Luca 顺势展示一张虚构家庭照片。无需透露学习者真实家庭情况。",
+      "coverPath": "assets/italian_lesson_06.webp",
+      "readings": [
+        {
+          "id": "1",
+          "title": "",
+          "type": "dialogue",
+          "lines": [
+            {
+              "speaker": "Luca",
+              "it": "Oggi vado a mangiare con la mia famiglia.",
+              "en": "Today I’m going to have a meal with my family.",
+              "zh": "今天我要和家人一起去吃饭。"
+            },
+            {
+              "speaker": "Ryan",
+              "it": "Ah, con tutta la famiglia?",
+              "en": "Oh, with the whole family?",
+              "zh": "哦，和全家人一起吗？"
+            },
+            {
+              "speaker": "Luca",
+              "it": "Sì, guarda! Ecco una foto!",
+              "en": "Yes, look! Here’s a photo!",
+              "zh": "是的，你看！这是一张照片！"
+            },
+            {
+              "speaker": "Ryan",
+              "it": "Tua mamma e tuo papà?",
+              "en": "Your mum and dad?",
+              "zh": "你妈妈和爸爸吗？"
+            },
+            {
+              "speaker": "Luca",
+              "it": "Sì, e mia sorella.",
+              "en": "Yes, and my sister.",
+              "zh": "是的，还有我姐姐或妹妹。"
+            },
+            {
+              "speaker": "Ryan",
+              "it": "Ho una sorella anch'io.",
+              "en": "I have a sister too.",
+              "zh": "我也有个姐姐或妹妹。"
+            },
+            {
+              "speaker": "Luca",
+              "it": "Ho anche un fratello.",
+              "en": "I also have a brother.",
+              "zh": "我还有个哥哥或弟弟。"
+            },
+            {
+              "speaker": "Ryan",
+              "it": "Ah, bene!",
+              "en": "Oh, nice!",
+              "zh": "哦，真好！"
+            }
+          ],
+          "notes": "",
+          "audioPath": "assets/italian_lesson_06_dialogue.mp3",
+          "speakerIcons": {
+            "Luca": "👨",
+            "Ryan": "👨🏻‍🦱"
+          }
+        }
+      ],
+      "vocabulary": [
+        {
+          "it": "la mamma",
+          "en": "mum / mom",
+          "zh": "妈妈",
+          "example": {
+            "it": "La mamma di Luca.",
+            "en": "Luca's mum.",
+            "zh": "Luca 的妈妈。"
+          },
+          "cardId": "it-kelly-2100"
+        },
+        {
+          "it": "il papà",
+          "en": "dad",
+          "zh": "爸爸",
+          "example": {
+            "it": "Il papà di Luca.",
+            "en": "Luca's dad.",
+            "zh": "Luca 的爸爸。"
+          },
+          "cardId": "it-kelly-3912"
+        },
+        {
+          "it": "il fratello",
+          "en": "brother",
+          "zh": "哥哥／弟弟",
+          "example": {
+            "it": "Ho un fratello.",
+            "en": "I have a brother.",
+            "zh": "我有个哥哥或弟弟。"
+          },
+          "cardId": "it-kelly-1292"
+        },
+        {
+          "it": "la sorella",
+          "en": "sister",
+          "zh": "姐姐／妹妹",
+          "example": {
+            "it": "Ho una sorella.",
+            "en": "I have a sister.",
+            "zh": "我有个姐姐或妹妹。"
+          },
+          "cardId": "it-kelly-2634"
+        },
+        {
+          "it": "ho",
+          "en": "I have",
+          "zh": "我有",
+          "example": {
+            "it": "Ho un fratello.",
+            "en": "I have a brother.",
+            "zh": "我有个哥哥或弟弟。"
+          },
+          "cardId": "it-kelly-21"
+        }
+      ],
+      "reviewWords": [],
+      "vocabularyNotes": "",
+      "grammarText": "**Ho + family member / Ho + 家庭成员**\n\nEN: **Ho** means “I have”. The h is silent. Say **Ho un fratello** or **Ho una sorella**. Learn the nouns together with their articles (il/la); use un/una in these example sentences.\n\nZH: ho 表示“我有”，其中 h 不发音。Ho un fratello = 我有个哥哥或弟弟；Ho una sorella = 我有个姐姐或妹妹。词表中的 il/la 和名词一起记，句中按示范使用 un/una；暂不背完整冠词或物主词规则。\n\n**Family and possessives / 家人与物主表达（只识别）**\n\nEN: Learn just **mia sorella** (my sister). Standard Italian normally omits the article with this singular, unmodified close-family noun; regional or colloquial speech can differ. With mamma and papà, forms with or without the article are both used. **La mia famiglia** keeps the article because famiglia is not a singular individual kinship term. Recognition only.\n\nZH: 本课只需认识 **mia sorella**（我的姐姐或妹妹）。标准意大利语中，这类未加修饰的单数近亲称呼通常省略定冠词；地区口语可能不同。mamma、papà 带或不带冠词都可见。**la mia famiglia**（我的家人）保留冠词，因为 famiglia 不是表示单个近亲的称呼。只理解例句，不考规则。\n\n内部语法核实：[Accademia della Crusca：亲属称呼与物主词的冠词使用](https://accademiadellacrusca.it/it/consulenza/uso-dellinterno-e-dellaggettivo-possessivo-coi-nomi-di-parentela/182)；[Treccani：genitori, nomi dei](https://www.treccani.it/enciclopedia/nomi-dei-prontuario-genitori_%28Enciclopedia-dell%27Italiano%29/)。",
+      "preQuiz": "",
+      "exercises": [
+        {
+          "id": "q1",
+          "kind": "Meaning / 理解",
+          "question": {
+            "en": "Which word means “sister”?",
+            "zh": "哪个词表示姐姐或妹妹？"
+          },
+          "options": [
+            {
+              "it": "la mamma"
+            },
+            {
+              "it": "il fratello"
+            },
+            {
+              "it": "la sorella"
+            }
+          ],
+          "answer": 2,
+          "feedback": {
+            "en": "Sorella means sister.",
+            "zh": "表示姐姐或妹妹。"
+          }
+        },
+        {
+          "id": "q2",
+          "kind": "Listening / 听力",
+          "question": {
+            "en": "Listen. Who does the speaker say they have?",
+            "zh": "听录音，说话者说自己有什么家人？"
+          },
+          "options": [
+            {
+              "en": "A brother",
+              "zh": "哥哥或弟弟"
+            },
+            {
+              "en": "A sister",
+              "zh": "姐姐或妹妹"
+            },
+            {
+              "en": "A dad",
+              "zh": "爸爸"
+            }
+          ],
+          "answer": 0,
+          "feedback": {
+            "en": "Fratello means brother.",
+            "zh": "表示哥哥或弟弟。"
+          },
+          "listening": "Ho un fratello."
+        },
+        {
+          "id": "q3",
+          "kind": "Complete / 填空",
+          "question": {
+            "en": "Complete “I have a sister.”",
+            "zh": "补全“我有个姐姐或妹妹”。"
+          },
+          "options": [
+            {
+              "it": "Sono"
+            },
+            {
+              "it": "Ho"
+            },
+            {
+              "it": "Sto"
+            }
+          ],
+          "answer": 1,
+          "feedback": {
+            "en": "Ho means “I have”.",
+            "zh": "表示我有。"
+          },
+          "context": "“___ una sorella.”"
+        },
+        {
+          "id": "q4",
+          "kind": "Match / 匹配",
+          "question": {
+            "en": "Which pair means “mum and dad”?",
+            "zh": "哪一组表示妈妈和爸爸？"
+          },
+          "options": [
+            {
+              "it": "il fratello; la sorella"
+            },
+            {
+              "it": "la mamma; la sorella"
+            },
+            {
+              "it": "la mamma; il papà"
+            }
+          ],
+          "answer": 2,
+          "feedback": {
+            "en": "Mamma and papà are parents' familiar names.",
+            "zh": "mamma 和 papà 是日常对父母的称呼。"
+          }
+        }
+      ],
+      "speakingText": "EN: Choose a real or fictional example. Say one sentence with Ho, and optionally ask E tu?  \nZH: 可以选真实或虚构的家庭，说一句以 Ho 开头的话，再选择是否问对方“你呢”。",
+      "models": [
+        "示范：Ho una sorella. E tu?（如果不愿使用真实家庭，可假装自己是 Luca。）"
+      ],
+      "speakingTasks": [],
+      "rolePlay": ""
+    },
+    {
+      "id": "07",
+      "title": "Al negozio di alimentari",
+      "topic": {
+        "en": "At the grocery shop",
+        "zh": "在食品店"
+      },
+      "level": "A1 入门",
+      "minutes": "10–15",
+      "timingNote": "",
+      "objective": {
+        "en": "I can recognize four foods, ask for an item politely and ask its price.",
+        "zh": "我能认出四种食品，礼貌地提出购买请求并询问价格。"
+      },
+      "warmUp": "",
+      "scene": "**Scene / 情景：** Ryan 走进意大利小镇一家街边食品杂货店（negozio di alimentari），由店员从柜台取货。他指着一个具体面包问价，再指着柜台的牛奶和意面选购其他食品，最后询问总价并付款。价格为虚构示例：一个面包 €2、其余商品合计 €5，总计 €7。",
+      "coverPath": "assets/italian_lesson_07.webp",
+      "readings": [
+        {
+          "id": "1",
+          "title": "",
+          "type": "dialogue",
+          "lines": [
+            {
+              "speaker": "Addetto",
+              "it": "Buongiorno!",
+              "en": "Good morning!",
+              "zh": "您好！"
+            },
+            {
+              "speaker": "Ryan",
+              "it": "Buongiorno! Vorrei quel pane, per favore. Quanto costa?",
+              "en": "Good morning! I’d like that loaf, please. How much is it?",
+              "zh": "您好！我想买那个面包。多少钱？"
+            },
+            {
+              "speaker": "Addetto",
+              "it": "Due euro. Altro?",
+              "en": "Two euros. Anything else?",
+              "zh": "两欧元。还要别的吗？"
+            },
+            {
+              "speaker": "Ryan",
+              "it": "Sì, anche il latte e la pasta, per favore.",
+              "en": "Yes, the milk and the pasta too, please.",
+              "zh": "是的，还要这份牛奶和意面，谢谢。"
+            },
+            {
+              "speaker": "Addetto",
+              "it": "Va bene.",
+              "en": "All right.",
+              "zh": "好的。"
+            },
+            {
+              "speaker": "Ryan",
+              "it": "E poi una mela, per favore.",
+              "en": "And an apple too, please.",
+              "zh": "再来一个苹果，谢谢。"
+            },
+            {
+              "speaker": "Addetto",
+              "it": "Ecco! È tutto?",
+              "en": "Here you go! Is that everything?",
+              "zh": "给您！都齐了吗？"
+            },
+            {
+              "speaker": "Ryan",
+              "it": "Sì, grazie. Quanto viene in tutto?",
+              "en": "Yes, thank you. How much is it altogether?",
+              "zh": "是的，谢谢。一共多少钱？"
+            },
+            {
+              "speaker": "Addetto",
+              "it": "Sette euro, in tutto.",
+              "en": "Seven euros in total.",
+              "zh": "一共七欧元。"
+            },
+            {
+              "speaker": "Ryan",
+              "it": "Ecco, grazie!",
+              "en": "Here you go, thank you!",
+              "zh": "给您，谢谢！"
+            },
+            {
+              "speaker": "Addetto",
+              "it": "Grazie, arrivederci!",
+              "en": "Thank you, goodbye!",
+              "zh": "谢谢，再见！"
+            }
+          ],
+          "notes": "",
+          "audioPath": "assets/italian_lesson_07_dialogue.mp3",
+          "speakerIcons": {
+            "Addetto": "🧑",
+            "Ryan": "👨🏻‍🦱"
+          }
+        }
+      ],
+      "vocabulary": [
+        {
+          "it": "il pane",
+          "en": "bread",
+          "zh": "面包",
+          "example": {
+            "it": "Vorrei il pane.",
+            "en": "I'd like the bread.",
+            "zh": "我想要这份面包。"
+          },
+          "cardId": "it-kelly-2723"
+        },
+        {
+          "it": "il latte",
+          "en": "milk",
+          "zh": "牛奶",
+          "example": {
+            "it": "Il latte, per favore.",
+            "en": "The milk, please.",
+            "zh": "请给我这份牛奶。"
+          },
+          "cardId": "it-kelly-3079"
+        },
+        {
+          "it": "la pasta",
+          "en": "pasta",
+          "zh": "意面",
+          "example": {
+            "it": "La pasta, per favore.",
+            "en": "The pasta, please.",
+            "zh": "请给我这份意面。"
+          },
+          "cardId": "it-kelly-3709"
+        },
+        {
+          "it": "la mela",
+          "en": "apple",
+          "zh": "苹果",
+          "example": {
+            "it": "Una mela, per favore.",
+            "en": "An apple, please.",
+            "zh": "请给我一个苹果。"
+          },
+          "pendingCardId": "it-classroom-l07-04"
+        },
+        {
+          "it": "vorrei",
+          "en": "I would like",
+          "zh": "我想要（礼貌请求）",
+          "example": {
+            "it": "Vorrei una mela.",
+            "en": "I'd like an apple.",
+            "zh": "我想要一个苹果。条件式的固定礼貌用法，可搭配适当冠词和商品名，本课不学变位。"
+          },
+          "pendingCardId": "it-classroom-l07-05"
+        }
+      ],
+      "reviewWords": [],
+      "vocabularyNotes": "",
+      "grammarText": "**Vorrei… — A polite request / 礼貌请求**\n\nEN: Say **Vorrei + item, per favore**. For some bread or milk, you can say del pane / del latte; when pointing to specific products, il pane / il latte / la pasta is also natural. To ask for one apple, say una mela. Learn il/la with the noun. Vorrei is a ready-to-use polite phrase; no need to study the conditional tense yet.\n\nZH: 用 **Vorrei + 商品，per favore** 提出礼貌请求。指着特定商品时，可以说 il pane、il latte、la pasta；要一个苹果则说 una mela。冠词先和名词一起记，vorrei 不展开条件式变位。买一些面包、牛奶时常说 Vorrei del pane / del latte；只理解这些完整表达，不展开部分冠词。对话中的 Quanto viene in tutto? 用于询问总价，作为补充识别；本课核心问价句仍是 L05 的 Quanto costa?。",
+      "preQuiz": "",
+      "exercises": [
+        {
+          "id": "q1",
+          "kind": "Meaning / 理解",
+          "question": {
+            "en": "Which word means milk?",
+            "zh": "哪个词表示牛奶？"
+          },
+          "options": [
+            {
+              "it": "la pasta"
+            },
+            {
+              "it": "il latte"
+            },
+            {
+              "it": "il pane"
+            }
+          ],
+          "answer": 1,
+          "feedback": {
+            "en": "Latte means milk.",
+            "zh": "latte 表示牛奶。"
+          }
+        },
+        {
+          "id": "q2",
+          "kind": "Listening / 听力",
+          "question": {
+            "en": "What does the customer ask for?",
+            "zh": "顾客想买什么？"
+          },
+          "options": [
+            {
+              "en": "Pasta",
+              "zh": "意面"
+            },
+            {
+              "en": "Bread",
+              "zh": "面包"
+            },
+            {
+              "en": "An apple",
+              "zh": "一个苹果"
+            }
+          ],
+          "answer": 2,
+          "feedback": {
+            "en": "Una mela means an apple.",
+            "zh": "一个苹果。"
+          },
+          "listening": "Vorrei una mela, per favore."
+        },
+        {
+          "id": "q3",
+          "kind": "Complete / 填空",
+          "question": {
+            "en": "Complete “I'd like the bread, please”: ___ il pane, per favore.",
+            "zh": "补全“我想要这份面包”：___ il pane, per favore."
+          },
+          "options": [
+            {
+              "it": "Vorrei"
+            },
+            {
+              "it": "Ho"
+            },
+            {
+              "it": "Quanto costa"
+            }
+          ],
+          "answer": 0,
+          "feedback": {
+            "en": "Vorrei means I would like.",
+            "zh": "我想要。"
+          }
+        },
+        {
+          "id": "q4",
+          "kind": "Match / 匹配",
+          "question": {
+            "en": "Which pair means bread and pasta?",
+            "zh": "哪一组表示面包和意面？"
+          },
+          "options": [
+            {
+              "it": "il latte; la mela"
+            },
+            {
+              "it": "il pane; la pasta"
+            },
+            {
+              "it": "la mela; il pane"
+            }
+          ],
+          "answer": 1,
+          "feedback": {
+            "en": "Pane = bread; pasta = pasta.",
+            "zh": "面包、意面。"
+          }
+        }
+      ],
+      "speakingText": "EN: Imagine pointing to a product. Ask for it and ask its price, then try another product.\n\nZH: 指着一个商品提出购买请求并问价，再换一种商品。",
+      "models": [
+        "示范：Vorrei il pane, per favore. Quanto costa? Grazie! / Vorrei una mela, per favore."
+      ],
+      "speakingTasks": [],
+      "rolePlay": ""
+    },
+    {
+      "id": "08",
+      "title": "Dov'è la stazione?",
+      "topic": {
+        "en": "Where is the station?",
+        "zh": "车站在哪里？"
+      },
+      "level": "A1 入门",
+      "minutes": "5–8",
+      "timingNote": "",
+      "objective": {
+        "en": "I can politely ask where the station is and recognize left and right.",
+        "zh": "我能礼貌询问车站在哪里，听懂左右方向。"
+      },
+      "warmUp": "",
+      "scene": "**Scene / 情景：** Ryan 在路口向路人问路。先右转，再左转。",
+      "coverPath": "assets/italian_lesson_08.webp",
+      "readings": [
+        {
+          "id": "1",
+          "title": "",
+          "type": "dialogue",
+          "lines": [
+            {
+              "speaker": "Ryan",
+              "it": "Scusi, dov'è la stazione?",
+              "en": "Excuse me, where is the station?",
+              "zh": "不好意思，请问车站在哪里？"
+            },
+            {
+              "speaker": "Passante",
+              "it": "A destra, poi a sinistra.",
+              "en": "To the right, then to the left.",
+              "zh": "向右，然后向左。"
+            },
+            {
+              "speaker": "Ryan",
+              "it": "Prima a destra?",
+              "en": "Right first?",
+              "zh": "先向右吗？"
+            },
+            {
+              "speaker": "Passante",
+              "it": "Sì. Poi a sinistra.",
+              "en": "Yes. Then left.",
+              "zh": "是的，然后向左。"
+            },
+            {
+              "speaker": "Ryan",
+              "it": "Grazie!",
+              "en": "Thank you!",
+              "zh": "谢谢！"
+            },
+            {
+              "speaker": "Passante",
+              "it": "Prego!",
+              "en": "You're welcome!",
+              "zh": "不客气！"
+            }
+          ],
+          "notes": "",
+          "audioPath": "assets/italian_lesson_08_dialogue.mp3",
+          "speakerIcons": {
+            "Ryan": "👨🏻‍🦱",
+            "Passante": "🧑"
+          }
+        }
+      ],
+      "vocabulary": [
+        {
+          "it": "Scusi.",
+          "en": "Excuse me (polite)",
+          "zh": "不好意思／请问",
+          "example": {
+            "it": "Scusi, dov'è la stazione?",
+            "en": "Excuse me, where is the station?",
+            "zh": "请问车站在哪里？"
+          },
+          "pendingCardId": "it-classroom-l08-01"
+        },
+        {
+          "it": "Dov'è…?",
+          "en": "Where is…?",
+          "zh": "……在哪里？",
+          "example": {
+            "it": "Dov'è la stazione?",
+            "en": "Where is the station?",
+            "zh": "车站在哪里？"
+          },
+          "pendingCardId": "it-classroom-l08-02"
+        },
+        {
+          "it": "la stazione",
+          "en": "the station",
+          "zh": "车站",
+          "example": {
+            "it": "Dov'è la stazione?",
+            "en": "Where is the station?",
+            "zh": "车站在哪里？"
+          },
+          "cardId": "it-A2-10"
+        },
+        {
+          "it": "a destra",
+          "en": "to the right / on the right",
+          "zh": "向右／在右边",
+          "example": {
+            "it": "A destra.",
+            "en": "To the right.",
+            "zh": "向右。"
+          },
+          "cardId": "it-kelly-1183"
+        },
+        {
+          "it": "a sinistra",
+          "en": "to the left / on the left",
+          "zh": "向左／在左边",
+          "example": {
+            "it": "A sinistra.",
+            "en": "To the left.",
+            "zh": "向左。"
+          },
+          "cardId": "it-kelly-961"
+        }
+      ],
+      "reviewWords": [],
+      "vocabularyNotes": "",
+      "grammarText": "**Scusi, dov'è…? / 礼貌问路**\n\nEN: Dov'è combines dove (where) and è (is). Learn **Scusi, dov'è + place?** as a whole useful pattern. A destra and a sinistra can be short directions. Use **Scusi** to get a stranger’s attention politely. With someone you address informally, you may hear Scusa. Only Scusi is required today; no need to learn the imperative.\n\nZH: Dov'è 由 dove（哪里）和 è（是）省略合写。把 **Scusi, dov'è + 地点？** 作为整体句型记住。简单指路时也可以直接说 a destra 或 a sinistra。**Scusi** 是向陌生人礼貌引起注意的表达（打扰一下／请问）。熟人之间也可听到 Scusa（非正式）；本课只掌握 Scusi，不展开祈使式。\n\n**教学路线图（可选，供 Work 绘制）：** 初始面向上方，先右转向东，到下一个路口再左转向北，抵达车站。标明起点、方向箭头、两个路口、车站。左右以行进方向为准。练习单独考左右，不要求掌握 prima/poi。",
+      "preQuiz": "",
+      "exercises": [
+        {
+          "id": "q1",
+          "kind": "Meaning / 理解",
+          "question": {
+            "en": "How do you ask where the station is?",
+            "zh": "如何询问车站在哪里？"
+          },
+          "options": [
+            {
+              "it": "Quanto costa?"
+            },
+            {
+              "it": "Come ti chiami?"
+            },
+            {
+              "it": "Dov'è la stazione?"
+            }
+          ],
+          "answer": 2,
+          "feedback": {
+            "en": "Dov'è asks where something is.",
+            "zh": "用来询问地点。"
+          }
+        },
+        {
+          "id": "q2",
+          "kind": "Listening / 听力",
+          "question": {
+            "en": "Listen and choose the direction.",
+            "zh": "听录音，选择方向。"
+          },
+          "options": [
+            {
+              "en": "Left",
+              "zh": "左"
+            },
+            {
+              "en": "Right",
+              "zh": "右"
+            },
+            {
+              "en": "Straight ahead",
+              "zh": "直行"
+            }
+          ],
+          "answer": 0,
+          "feedback": {
+            "en": "Sinistra means left.",
+            "zh": "左边。"
+          },
+          "listening": "A sinistra."
+        },
+        {
+          "id": "q3",
+          "kind": "Complete / 填空",
+          "question": {
+            "en": "Start a polite question: ___, dov'è la stazione?",
+            "zh": "向陌生人问路，选择礼貌开场：___, dov'è la stazione?"
+          },
+          "options": [
+            {
+              "it": "Grazie"
+            },
+            {
+              "it": "Scusi"
+            },
+            {
+              "it": "Per favore"
+            }
+          ],
+          "answer": 1,
+          "feedback": {
+            "en": "Scusi means excuse me.",
+            "zh": "不好意思，请问。"
+          }
+        },
+        {
+          "id": "q4",
+          "kind": "Meaning / 理解",
+          "question": {
+            "en": "Which means to the right?",
+            "zh": "哪个表达表示向右？"
+          },
+          "options": [
+            {
+              "it": "a sinistra"
+            },
+            {
+              "it": "a destra"
+            }
+          ],
+          "answer": 1,
+          "feedback": {
+            "en": "Destra means right.",
+            "zh": "右边。"
+          }
+        }
+      ],
+      "speakingText": "EN: Ask a passer-by where the station is, listen to A destra and say thank you.\n\nZH: 向路人询问车站位置，听到“向右”后道谢。\n\n\n可照读拓展：Scusi, dov'è il bagno? / Excuse me, where is the toilet? / 请问洗手间在哪里？",
+      "models": [
+        "示范：Scusi, dov'è la stazione? — A destra. — Grazie!"
+      ],
+      "speakingTasks": [],
+      "rolePlay": ""
+    },
+    {
+      "id": "09",
+      "title": "La mia giornata",
+      "topic": {
+        "en": "My day",
+        "zh": "我的一天"
+      },
+      "level": "A1 入门",
+      "minutes": "5–8",
+      "timingNote": "",
+      "objective": {
+        "en": "I can describe three daily activities and distinguish morning from evening.",
+        "zh": "我能用第一人称说出三项日常活动，区分早上和晚上。"
+      },
+      "warmUp": "",
+      "scene": "**Scene / 情景：** Ryan 给 Luca 发了一段简短语音消息，最后问对方的日常。内容虚构，不要求学习者现实生活与之相同。",
+      "coverPath": "assets/italian_lesson_09.webp",
+      "readings": [
+        {
+          "id": "1",
+          "title": "",
+          "type": "passage",
+          "lines": [
+            {
+              "it": "La mattina bevo un caffè.",
+              "en": "In the morning I drink an espresso.",
+              "zh": "早上我喝一杯意式浓缩。"
+            },
+            {
+              "it": "Poi lavoro.",
+              "en": "Then I work.",
+              "zh": "然后我工作。"
+            },
+            {
+              "it": "La sera mangio la pasta.",
+              "en": "In the evening I eat pasta.",
+              "zh": "晚上我吃意面。"
+            },
+            {
+              "it": "E tu?",
+              "en": "And you?",
+              "zh": "你呢？"
+            }
+          ],
+          "notes": "",
+          "audioPath": "assets/italian_lesson_09_dialogue.mp3",
+          "speakerIcons": {}
+        }
+      ],
+      "vocabulary": [
+        {
+          "it": "la mattina",
+          "en": "the morning / in the morning",
+          "zh": "早晨／早上",
+          "example": {
+            "it": "La mattina bevo un caffè.",
+            "en": "In the morning I drink an espresso.",
+            "zh": "早上我喝咖啡。"
+          },
+          "cardId": "it-kelly-1341"
+        },
+        {
+          "it": "la sera",
+          "en": "the evening / in the evening",
+          "zh": "傍晚、晚上",
+          "example": {
+            "it": "La sera mangio la pasta.",
+            "en": "In the evening I eat pasta.",
+            "zh": "晚上我吃意面。"
+          },
+          "cardId": "it-kelly-807"
+        },
+        {
+          "it": "lavoro",
+          "en": "I work",
+          "zh": "我工作",
+          "example": {
+            "it": "La mattina lavoro.",
+            "en": "I work in the morning.",
+            "zh": "我早上工作。"
+          },
+          "cardId": "it-kelly-398"
+        },
+        {
+          "it": "mangio",
+          "en": "I eat",
+          "zh": "我吃",
+          "example": {
+            "it": "Mangio il pane.",
+            "en": "I eat bread.",
+            "zh": "我吃面包。"
+          },
+          "pendingCardId": "it-classroom-l09-04"
+        },
+        {
+          "it": "bevo",
+          "en": "I drink",
+          "zh": "我喝",
+          "example": {
+            "it": "Bevo un caffè.",
+            "en": "I drink an espresso.",
+            "zh": "我喝一杯咖啡。"
+          },
+          "pendingCardId": "it-classroom-l09-05"
+        }
+      ],
+      "reviewWords": [],
+      "vocabularyNotes": "",
+      "grammarText": "**I work, I eat, I drink / 第一人称现在时**\n\nEN: Italian often leaves out io (I). In these present-tense examples, the ending **-o** goes with “I”: **lavoro** (I work), **mangio** (I eat), **bevo** (I drink). Learn these three forms as ready-made expressions, not as a rule for every verb. Use la mattina / la sera + activity for a routine.\n\nZH: 意大利语常省略 io（我）。**在这三个现在时例子中，-o 结尾表示“我”在做这件事：lavoro（我工作）、mangio（我吃）、bevo（我喝）。** 今天只记这三个现成形式，不用推导所有动词的变位。\n\n内部词卡绑定备注：原形分别为 lavorare、mangiare、bere；bevo 不套用 -are 规则。lavoro 在本课是动词第一人称“我工作”，不是名词 il lavoro（工作）；不得仅凭同形绑定词卡。",
+      "preQuiz": "",
+      "exercises": [
+        {
+          "id": "q1",
+          "kind": "Listening / 听力",
+          "question": {
+            "en": "When does Ryan drink a coffee?",
+            "zh": "Ryan 什么时候喝咖啡？"
+          },
+          "options": [
+            {
+              "en": "In the evening",
+              "zh": "晚上"
+            },
+            {
+              "en": "In the morning",
+              "zh": "早上"
+            },
+            {
+              "en": "Not specified",
+              "zh": "未提及"
+            }
+          ],
+          "answer": 1,
+          "feedback": {
+            "en": "La mattina means in the morning here.",
+            "zh": "此处表示早上。"
+          },
+          "listening": "La mattina bevo un caffè."
+        },
+        {
+          "id": "q2",
+          "kind": "Complete / 填空",
+          "question": {
+            "en": "Say I drink an espresso: ___ un caffè.",
+            "zh": "补全我喝一杯意式浓缩：___ un caffè."
+          },
+          "options": [
+            {
+              "it": "Bevo"
+            },
+            {
+              "it": "Mangio"
+            },
+            {
+              "it": "Lavoro"
+            }
+          ],
+          "answer": 0,
+          "feedback": {
+            "en": "Bevo means I drink.",
+            "zh": "我喝。"
+          }
+        },
+        {
+          "id": "q3",
+          "kind": "Meaning / 理解",
+          "question": {
+            "en": "Which sentence means I work in the morning?",
+            "zh": "哪句表示我早上工作？"
+          },
+          "options": [
+            {
+              "it": "La sera lavoro."
+            },
+            {
+              "it": "La mattina bevo un caffè."
+            },
+            {
+              "it": "La mattina lavoro."
+            }
+          ],
+          "answer": 2,
+          "feedback": {
+            "en": "La mattina + lavoro = I work in the morning.",
+            "zh": "我早上工作。"
+          }
+        },
+        {
+          "id": "q4",
+          "kind": "Complete / 填空",
+          "question": {
+            "en": "Say In the evening I eat pasta: La sera ___ la pasta.",
+            "zh": "补全晚上我吃意面：La sera ___ la pasta."
+          },
+          "options": [
+            {
+              "it": "lavoro"
+            },
+            {
+              "it": "mangio"
+            },
+            {
+              "it": "bevo"
+            }
+          ],
+          "answer": 1,
+          "feedback": {
+            "en": "Mangio means I eat.",
+            "zh": "我吃。"
+          }
+        }
+      ],
+      "speakingText": "EN: Say three sentences about your real or imaginary day, using morning or evening at least once.\n\nZH: 用三句描述真实或虚构的一天，至少使用一次早上或晚上。",
+      "models": [
+        "示范：La mattina bevo un caffè. Lavoro. La sera mangio la pasta.",
+        "替换：Bevo il latte. / Mangio il pane."
+      ],
+      "speakingTasks": [],
+      "rolePlay": ""
+    },
+    {
+      "id": "10",
+      "title": "Una giornata in Italia",
+      "topic": {
+        "en": "A day in Italy",
+        "zh": "意大利的一天"
+      },
+      "level": "A1 入门综合复习",
+      "minutes": "10–15",
+      "timingNote": "",
+      "objective": {
+        "en": "I can take part in short everyday exchanges: greet a friend, introduce myself if asked, order coffee, ask a price, buy a simple item and ask for directions.",
+        "zh": "我能参与几种简短的生活对话：问候朋友、必要时自我介绍、点咖啡、问价、购买简单商品和问路。"
+      },
+      "warmUp": "",
+      "scene": "**Scene / 情景：** Ryan 在熟悉的小镇度过一天。以下为四个可独立学习的简短场景，按时间顺序播放或阅读；学习者可先听，再打开翻译。无新词记忆要求。",
+      "coverPath": "assets/italian_lesson_10.webp",
+      "readings": [
+        {
+          "id": "1",
+          "title": "A. A friend / 遇见朋友",
+          "type": "dialogue",
+          "lines": [
+            {
+              "speaker": "Luca",
+              "it": "Ciao, Ryan! Come stai?",
+              "en": "Hi, Ryan! How are you?",
+              "zh": "你好，Ryan！你好吗？"
+            },
+            {
+              "speaker": "Ryan",
+              "it": "Sto bene, grazie. E tu?",
+              "en": "I'm fine, thanks. And you?",
+              "zh": "我很好，谢谢。你呢？"
+            },
+            {
+              "speaker": "Luca",
+              "it": "Bene!",
+              "en": "Fine!",
+              "zh": "很好！"
+            }
+          ],
+          "notes": "",
+          "audioPath": "assets/italian_lesson_10_dialogue_a.mp3",
+          "speakerIcons": {
+            "Luca": "👨",
+            "Ryan": "👨🏻‍🦱"
+          }
+        },
+        {
+          "id": "2",
+          "title": "B. At the coffee bar / 咖啡馆点单与付款",
+          "type": "dialogue",
+          "lines": [
+            {
+              "speaker": "Barista",
+              "it": "Buongiorno!",
+              "en": "Good morning!",
+              "zh": "您好！"
+            },
+            {
+              "speaker": "Ryan",
+              "it": "Buongiorno! Un caffè, per favore.",
+              "en": "Good morning! An espresso, please.",
+              "zh": "您好！请给我一杯意式浓缩。"
+            },
+            {
+              "speaker": "Barista",
+              "it": "Ecco!",
+              "en": "Here you go!",
+              "zh": "给您！"
+            },
+            {
+              "speaker": "Ryan",
+              "it": "Grazie! Quanto costa?",
+              "en": "Thank you! How much is it?",
+              "zh": "谢谢！多少钱？"
+            },
+            {
+              "speaker": "Barista",
+              "it": "Un euro.",
+              "en": "One euro.",
+              "zh": "一欧元。"
+            },
+            {
+              "speaker": "Ryan",
+              "it": "Ecco, grazie!",
+              "en": "Here you go, thank you!",
+              "zh": "给您，谢谢！"
+            },
+            {
+              "speaker": "Barista",
+              "it": "Grazie!",
+              "en": "Thank you!",
+              "zh": "谢谢！"
+            }
+          ],
+          "notes": "",
+          "audioPath": "assets/italian_lesson_10_dialogue_b.mp3",
+          "speakerIcons": {
+            "Barista": "🧑",
+            "Ryan": "👨🏻‍🦱"
+          }
+        },
+        {
+          "id": "3",
+          "title": "C. At the grocery shop / 食品店购物",
+          "type": "dialogue",
+          "lines": [
+            {
+              "speaker": "Addetto",
+              "it": "Buongiorno!",
+              "en": "Good morning!",
+              "zh": "您好！"
+            },
+            {
+              "speaker": "Ryan",
+              "it": "Buongiorno! Vorrei una mela e il pane, per favore.",
+              "en": "Good morning! I’d like an apple and the bread, please.",
+              "zh": "您好！我想买一个苹果和这份面包，谢谢。"
+            },
+            {
+              "speaker": "Addetto",
+              "it": "Va bene. Ecco!",
+              "en": "All right. Here you go!",
+              "zh": "好的，给您！"
+            },
+            {
+              "speaker": "Ryan",
+              "it": "Grazie! Quanto viene in tutto?",
+              "en": "Thank you! How much is it altogether?",
+              "zh": "谢谢！一共多少钱？"
+            },
+            {
+              "speaker": "Addetto",
+              "it": "Tre euro, in tutto.",
+              "en": "Three euros in total.",
+              "zh": "一共三欧元。"
+            },
+            {
+              "speaker": "Ryan",
+              "it": "Ecco, grazie!",
+              "en": "Here you go, thank you!",
+              "zh": "给您，谢谢！"
+            },
+            {
+              "speaker": "Addetto",
+              "it": "Grazie, arrivederci!",
+              "en": "Thank you, goodbye!",
+              "zh": "谢谢，再见！"
+            }
+          ],
+          "notes": "",
+          "audioPath": "assets/italian_lesson_10_dialogue_c.mp3",
+          "speakerIcons": {
+            "Addetto": "🧑",
+            "Ryan": "👨🏻‍🦱"
+          }
+        },
+        {
+          "id": "4",
+          "title": "D. On the street / 问路",
+          "type": "dialogue",
+          "lines": [
+            {
+              "speaker": "Ryan",
+              "it": "Scusi, dov'è la stazione?",
+              "en": "Excuse me, where is the station?",
+              "zh": "不好意思，请问车站在哪里？"
+            },
+            {
+              "speaker": "Passante",
+              "it": "A destra, poi a sinistra.",
+              "en": "Right, then left.",
+              "zh": "向右，然后向左。"
+            },
+            {
+              "speaker": "Ryan",
+              "it": "Grazie!",
+              "en": "Thank you!",
+              "zh": "谢谢！"
+            },
+            {
+              "speaker": "Passante",
+              "it": "Prego!",
+              "en": "You're welcome!",
+              "zh": "不客气！"
+            }
+          ],
+          "notes": "",
+          "audioPath": "assets/italian_lesson_10_dialogue_d.mp3",
+          "speakerIcons": {
+            "Ryan": "👨🏻‍🦱",
+            "Passante": "🧑"
+          }
+        }
+      ],
+      "vocabulary": [],
+      "reviewWords": [],
+      "vocabularyNotes": "",
+      "grammarText": "**Five useful patterns / 五种马上能用的句型**\n\n| Situation / 场景 | Italiano | English | 中文 |\n|---|---|---|---|\n| Greeting / 问候 | Ciao! Come stai? | Hi! How are you? | 你好！你好吗？ |\n| Introduction / 介绍 | Mi chiamo… Sono di… | My name is… I'm from… | 我叫……我来自…… |\n| Ordering / 点单 | Un caffè, per favore. | An espresso, please. | 请给我一杯咖啡。 |\n| Shopping / 购物 | Vorrei… Quanto costa? | I'd like… How much is it? | 我想要……多少钱？ |\n| Directions / 问路 | Scusi, dov'è…? | Excuse me, where is…? | 请问……在哪里？ |\n\nEN: You do not need to understand every word to take part in a simple exchange. Listen for familiar words and use short, polite patterns.\n\nZH: 不必理解对方说的每一个词才能完成简单交流。先听熟悉的表达，用简短礼貌的句型回应。遇到听不懂的情况，可以借助下方可照读的救急表达，不要求背诵、不计分、不新增核心词卡。\n\n| Italiano | English | 中文 |\n|---|---|---|\n| Non capisco. | I don’t understand. | 我没听懂。 |\n| Più piano, per favore. | More slowly, please. | 请说慢一点。 |",
+      "preQuiz": "",
+      "exercises": [
+        {
+          "id": "q1",
+          "kind": "Conversation / 简短聊天",
+          "question": {
+            "en": "A friend asks Come stai? Choose the reply that means I'm fine, thanks. And you?",
+            "zh": "朋友问“你好吗”，选择“我很好，谢谢。你呢？”"
+          },
+          "options": [
+            {
+              "it": "Sto male, grazie."
+            },
+            {
+              "it": "Sto bene, grazie. E tu?"
+            },
+            {
+              "it": "Così così. E tu?"
+            }
+          ],
+          "answer": 1,
+          "feedback": {
+            "en": "Sto bene answers a question about how you feel.",
+            "zh": "用来回应近况问题。"
+          }
+        },
+        {
+          "id": "q2",
+          "kind": "Real-life request / 咖啡馆点单",
+          "question": {
+            "en": "Order a cappuccino politely.",
+            "zh": "礼貌地点一杯卡布奇诺。"
+          },
+          "options": [
+            {
+              "it": "Un cappuccino, per favore."
+            },
+            {
+              "it": "Un cornetto, per favore."
+            },
+            {
+              "it": "Un caffè, per favore."
+            }
+          ],
+          "answer": 0,
+          "feedback": {
+            "en": "Use the item name and per favore.",
+            "zh": "用商品名加 per favore。"
+          }
+        },
+        {
+          "id": "q3",
+          "kind": "Listening / 听价钱",
+          "question": {
+            "en": "Listen to the price and choose the amount.",
+            "zh": "听录音，选择金额。"
+          },
+          "options": [
+            {
+              "it": "€3"
+            },
+            {
+              "it": "€1"
+            },
+            {
+              "it": "€2"
+            }
+          ],
+          "answer": 2,
+          "feedback": {
+            "en": "Due euro = €2. Un euro = €1; due euro = €2; tre euro = €3.",
+            "zh": "due euro 是两欧元；un euro = 1欧元，due euro = 2欧元，tre euro = 3欧元。"
+          },
+          "listening": "Due euro."
+        },
+        {
+          "id": "q4",
+          "kind": "Shopping / 简单购物",
+          "question": {
+            "en": "You want an apple. What do you say?",
+            "zh": "你想买一个苹果，应该怎么说？"
+          },
+          "options": [
+            {
+              "it": "Vorrei il latte."
+            },
+            {
+              "it": "Vorrei una mela, per favore."
+            },
+            {
+              "it": "Vorrei la pasta."
+            }
+          ],
+          "answer": 1,
+          "feedback": {
+            "en": "Vorrei + item is a polite request.",
+            "zh": "Vorrei 加商品名可以礼貌请求。"
+          }
+        },
+        {
+          "id": "q5",
+          "kind": "Directions / 问路",
+          "question": {
+            "en": "You need to find the station. Which is a polite question?",
+            "zh": "你想找到车站，选择礼貌问句。"
+          },
+          "options": [
+            {
+              "it": "Scusi, dov'è la stazione?"
+            },
+            {
+              "it": "Dov'è il pane?"
+            },
+            {
+              "it": "Scusi, quanto costa?"
+            }
+          ],
+          "answer": 0,
+          "feedback": {
+            "en": "Scusi gets attention politely; dov'è asks for a location.",
+            "zh": "Scusi 礼貌引起注意，dov'è 用于问地点。"
+          }
+        },
+        {
+          "id": "q6",
+          "kind": "Listening / 听问句选回答",
+          "question": {
+            "en": "Listen to a new acquaintance and choose the appropriate reply.",
+            "zh": "听新朋友的问句，选择合适的回答。"
+          },
+          "options": [
+            {
+              "it": "Mi chiamo Ryan."
+            },
+            {
+              "it": "Sono di Chengdu."
+            },
+            {
+              "it": "Sto bene."
+            }
+          ],
+          "answer": 1,
+          "feedback": {
+            "en": "Di dove sei? asks where you are from.",
+            "zh": "询问你来自哪里。"
+          },
+          "listening": "Di dove sei?"
+        },
+        {
+          "id": "q7",
+          "kind": "Family / 家人",
+          "question": {
+            "en": "Say you have a brother.",
+            "zh": "表达你有一个哥哥或弟弟。"
+          },
+          "options": [
+            {
+              "it": "Ho una sorella."
+            },
+            {
+              "it": "Ho un fratello."
+            },
+            {
+              "it": "Ho una mela."
+            }
+          ],
+          "answer": 1,
+          "feedback": {
+            "en": "Fratello = brother.",
+            "zh": "哥哥或弟弟。"
+          }
+        },
+        {
+          "id": "q8",
+          "kind": "Daily routine / 日常",
+          "question": {
+            "en": "Listen. When does the speaker eat pasta?",
+            "zh": "听录音，说话者什么时候吃意面？"
+          },
+          "options": [
+            {
+              "en": "In the morning",
+              "zh": "早上"
+            },
+            {
+              "en": "In the evening",
+              "zh": "晚上"
+            }
+          ],
+          "answer": 1,
+          "feedback": {
+            "en": "La sera = in the evening.",
+            "zh": "晚上。"
+          },
+          "listening": "La sera mangio la pasta."
+        }
+      ],
+      "speakingText": "",
+      "models": [],
+      "speakingTasks": [],
+      "rolePlay": ""
     }
   ]
 }

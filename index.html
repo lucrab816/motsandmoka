@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mots &amp; Moka · 多语单词手帐</title>
-<link rel="stylesheet" href="style.css?v=13">
+<link rel="stylesheet" href="style.css?v=19">
 <script defer src="words.js"></script>
 <script defer src="italian-a1.js"></script>
 <script defer src="french-a2.js"></script>
@@ -12,9 +12,9 @@
 <script defer src="german-c2.js"></script>
 <script defer src="german-c2-sprachgefuehl.js?v=1"></script>
 <script defer src="verbs.js?v=3"></script>
-<script defer src="lessons/classroom-vocabulary.js?v=1"></script>
-<script defer src="classroom.js?v=6"></script>
-<script defer src="app.js?v=19"></script>
+<script defer src="lessons/classroom-vocabulary.js?v=2"></script>
+<script defer src="classroom.js?v=21"></script>
+<script defer src="app.js?v=22"></script>
 <script defer src="progress-sync.js?v=8"></script>
 </head>
 <body>
@@ -25,7 +25,23 @@
       <span id="current-language" aria-hidden="true"></span><span aria-hidden="true">⌄</span>
       <select id="language-select" aria-label="切换学习语言"></select>
     </label>
-    <button type="button" id="settings" aria-haspopup="dialog" aria-controls="settings-dialog"><span class="moka-icon" aria-hidden="true"></span><span>设置</span></button>
+    <button type="button" id="settings" aria-haspopup="dialog" aria-controls="settings-dialog">
+      <svg class="moka-icon" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="32" height="32" fill="none">
+        <rect x="28" y="6" width="8" height="4" rx="2" fill="#4C3575"/>
+        <path d="M18 16L22 10H42L46 16H18Z" fill="#7E57C2"/>
+        <path d="M22 10H32V16H18L22 10Z" fill="#9575CD"/>
+        <path d="M18 16L11 19L16 25L18 16Z" fill="#5E35B1"/>
+        <path d="M18 16H46L41 34H23L18 16Z" fill="#B39DDB"/>
+        <path d="M18 16H26L28 34H23L18 16Z" fill="#D1C4E9"/>
+        <path d="M38 16H46L41 34H36L38 16Z" fill="#7E57C2"/>
+        <rect x="22" y="33" width="20" height="3" rx="1.5" fill="#4C3575"/>
+        <path d="M23 36H41L46 56H18L23 36Z" fill="#B39DDB"/>
+        <path d="M23 36H28L26 56H18L23 36Z" fill="#D1C4E9"/>
+        <path d="M36 36H41L46 56H38L36 36Z" fill="#7E57C2"/>
+        <path d="M44 21H49C53.4183 21 57 24.5817 57 29V41C57 45.4183 53.4183 49 49 49H43" stroke="#4C3575" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <span>设置</span>
+    </button>
   </div>
 </header>
 <dialog id="settings-dialog" class="app-dialog" aria-labelledby="settings-title">

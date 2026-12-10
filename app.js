@@ -331,6 +331,7 @@ function selections() {
     due: scopedCards.filter(card => isDue(state.history[card.id], day, now.getTime())),
     hasStudyCards: studyCards.length > 0,
     goalReached: remaining === 0,
+    seenToday,
     fresh: pending.slice(0, remaining).map(id => eligibleById.get(id))
   };
 }
@@ -559,6 +560,7 @@ languageSelect.innerHTML = Object.entries(languageSwitchLabels).map(([id, label]
   `<option value="${id}">${label}</option>`).join("");
 
 function render() {
+  if (page !== "classroom" || editingPlan || checkingAccount || !state.setupComplete) classroom.stopDialogue();
   const inSession = Boolean(study?.cards[study.index] || session?.queue.length);
   document.body.classList.toggle("in-session", inSession);
   languageButton.hidden = checkingAccount || !state.setupComplete || editingPlan || inSession;
@@ -575,7 +577,7 @@ function render() {
     return;
   }
 
-  const { due, studiedToday, fresh, selected, learned, hasStudyCards, goalReached } = selections();
+  const { due, studiedToday, fresh, selected, learned, hasStudyCards, goalReached, seenToday } = selections();
   navigation.hidden = inSession;
   const section = page === "classroom" ? "training" : page;
   navigation.innerHTML = Object.entries(menu).map(([key, label]) =>
@@ -636,7 +638,6 @@ function render() {
       ${state.language === "it" ? `<details class="card"><summary>课堂词汇 · ${classroomVocabularyCards.length} 张</summary>
         ${classroomVocabularyCards.length ? classroomVocabularyCards.map(card => dictionaryCard(card, state.history[card.id] ? "已学" : "未学")).join("")
           : '<p class="muted">补充词卡待审校后导入。</p>'}</details>` : ""}
-      ${state.language === "it" ? `<details class="card"><summary>KELLY 意大利语原始词库</summary>${Object.entries(kellyItalian).map(([level, rows]) => `<details><summary>${level} · ${rows.length} 条</summary><p lang="it">${rows.map(([word,pos]) => escapeHtml(word) + " (" + escapeHtml(pos) + ")").join(" · ")}</p></details>`).join("")}</details>` : ""}
       ${state.language === "fr" && state.levels.fr === "A2" ? `<details class="card"><summary>FLELex A2 原始词表（${flelexA2.length} 个词形）</summary><p>来源：François 等（2014），Pintard 与 François（2020），FLELex / Beacco，CC BY-NC-SA 4.0。已补齐释义和例句的词可用于学习。</p><p lang="fr">${flelexA2.map(escapeHtml).join(" · ")}</p></details>` : ""}
       <details class="card"><summary>添加表达</summary><form id="add-word">
       ${Object.entries({ term: "词或表达（名词可带冠词）", zh: "中文释义", en: "英文释义", sentence: "例句（用 ___ 代替完整词条，包含冠词）", exampleZh: "例句中文", exampleEn: "例句英文" }).map(([name,label]) =>
@@ -662,7 +663,7 @@ function render() {
   } else {
     view.innerHTML = `${levelButtons()}${germanCoursePicker()}
       <section class="card hero today-hero">
-        <div><h1>今日学习计划</h1><p class="muted">本级已学 ${learned.length} 张</p></div>
+        <div><h1>今日学习计划</h1><p class="muted">本级已学 ${learned.length} 张</p><p class="muted">今日进度 ${seenToday}/${state.dailyGoal}</p></div>
         <img src="assets/moka-mascot.png" alt="" width="480" height="480">
       </section>
       <div class="counts overview-counts"><div><strong>${fresh.length}</strong>今日新词剩余 <span aria-hidden="true">🌱</span></div><div><strong>${due.length}</strong>待复习 <span aria-hidden="true">⏰</span></div></div>
@@ -723,6 +724,7 @@ function speak(card, sentence, button) {
 }
 
 function speakText(text, language, button, rate) {
+  classroom.stopDialogue();
   view.querySelector(".speech-status")?.remove();
   const row = button.closest(".dictionary-card") || button.parentElement;
   let status;

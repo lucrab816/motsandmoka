@@ -1,21 +1,37 @@
 function createClassroom(view) {
   const sources = {
-    it: { title: "Italiano da zero", subtitle: "零基础迷你课堂", file: "lessons/italiano-da-zero.json?v=3" }
+    it: { title: "Italiano da zero", subtitle: "零基础迷你课堂", file: "lessons/italiano-da-zero.json?v=11" }
   };
   const ui = {
     back: "返回课程", training: "返回训练中心", completed: "Completed", available: "Start lesson",
     progress: "lessons complete", soon: "Coming soon", dialogue: "Dialogue", passage: "Reading",
     vocabulary: "Key words", grammar: "Mini grammar", quiz: "Quick practice", speaking: "Say it out loud",
     repeat: { en: "Listen, pause, then say each line aloud on your own.", zh: "先听一遍，停下来，再试着独立说出每一句。" },
-    normal: "Play", slow: "Slow", correct: "Correct", retry: "Try again", complete: "Complete Lesson",
+    normal: "Play", correct: "Correct", retry: "Try again", complete: "Complete Lesson",
     minutes: "min", failed: "The lessons could not load.", reload: "Try again", loading: "Loading lessons…"
   };
 
   const courses = new Map();
   let selectedLesson = null;
   let showCompletion = false;
+  let dialogueAudio = null;
+  let dialogueScene = "";
+  function lessonText(text = "", {subheadings = false} = {}) {
+    const inline = line => escapeHtml(line).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/\*([^*]+)\*/g, "<em>$1</em>");
+    return text.split(/\n/).filter(line => {
+      if (!line.trim() || /^\|[\s|:-]+$/.test(line)) return false;
+      return true;
+    }).map(line => {
+      const heading = subheadings && line.match(/^\*\*([^*]+)\*\*$/);
+      if (heading) return `<h3>${escapeHtml(heading[1])}</h3>`;
+      const row = line.startsWith("|") ? line.trim().slice(1,-1).split("|").map(cell => cell.trim()) : null;
+      const cells = row || [line.replace(/^(EN|ZH): /, "")];
+      return `<p>${cells.map(inline).join(" · ")}</p>`;
+    }).join("");
+  }
 
   function open() {
+    stopDialogue();
     selectedLesson = null;
     showCompletion = false;
   }
@@ -93,7 +109,7 @@ function createClassroom(view) {
       const completed = localLesson(course, lesson).completedAt;
       return `<li><button type="button" class="card lesson-link" data-classroom-lesson="${id}">
         <span><strong>Lesson ${id} — <span lang="${lang}">${escapeHtml(lesson.title)}</span></strong>
-        <small lang="en">${escapeHtml(lesson.topic.en)} · ${escapeHtml(lesson.minutes)} ${ui.minutes}</small>
+        <small lang="en">${escapeHtml(lesson.topic.en)} · ${escapeHtml(lesson.minutes)} ${ui.minutes}${escapeHtml(lesson.timingNote)}</small>
         <small lang="zh">${escapeHtml(lesson.topic.zh)}</small></span>
         <span class="lesson-status">${completed ? "✓ " + ui.completed : ui.available}</span>
       </button></li>`;
@@ -107,13 +123,75 @@ function createClassroom(view) {
     <ol class="lesson-list" aria-label="Lessons · 课程目录">${cards}</ol>`;
   }
 
-  function audioButtons(text) {
+  function audioButton(text, label = `${ui.normal}: ${text}`) {
     return `<div class="lesson-audio">
-      <button type="button" data-classroom-say="${escapeHtml(text)}" data-classroom-rate="1"
-        aria-label="${ui.normal}: ${escapeHtml(text)}" lang="en"><span aria-hidden="true">▶</span> ${ui.normal}</button>
-      <button type="button" data-classroom-say="${escapeHtml(text)}" data-classroom-rate="0.65"
-        aria-label="${ui.slow}: ${escapeHtml(text)}" lang="en">${ui.slow}</button>
+      <button type="button" class="lesson-play" data-classroom-say="${escapeHtml(text)}"
+        aria-label="${escapeHtml(label)}" lang="en"><span aria-hidden="true">▶</span> ${ui.normal}</button>
     </div>`;
+  }
+
+  function dialogueControl(scene) {
+    const playing = scene === dialogueScene && dialogueAudio && !dialogueAudio.paused && !dialogueAudio.ended;
+    return {
+      label: playing ? "暂停对话" : "播放完整对话",
+      icon: playing ? "⏸" : "▶"
+    };
+  }
+
+  function updateDialogueControl() {
+    for (const button of view.querySelectorAll("[data-classroom-dialogue]")) {
+      const { label, icon } = dialogueControl(button.dataset.classroomDialogue);
+      button.setAttribute("aria-label", label);
+      button.querySelector("span").textContent = icon;
+    }
+  }
+
+  function stopDialogue() {
+    if (!dialogueAudio) return;
+    const audio = dialogueAudio;
+    dialogueAudio = null;
+    audio.pause();
+    updateDialogueControl();
+  }
+
+  function showDialogueError(audio) {
+    if (audio !== dialogueAudio) return;
+    const header = view.querySelector(`[data-classroom-dialogue="${dialogueScene}"]`)?.parentElement;
+    if (!header || header.nextElementSibling?.matches(".speech-status")) return;
+    const status = document.createElement("p");
+    status.className = "speech-status";
+    status.setAttribute("role", "status");
+    status.textContent = "无法播放对话音频，请重试。";
+    header.after(status);
+    updateDialogueControl();
+  }
+
+  function toggleDialogue(source, scene) {
+    if (scene !== dialogueScene) stopDialogue();
+    dialogueScene = scene;
+    view.querySelector(".speech-status")?.remove();
+    if (!dialogueAudio || dialogueAudio.error) {
+      const audio = new Audio(source);
+      dialogueAudio = audio;
+      for (const event of ["play", "pause", "ended"]) {
+        audio.addEventListener(event, () => {
+          if (audio === dialogueAudio) updateDialogueControl();
+        });
+      }
+      audio.addEventListener("error", () => showDialogueError(audio));
+    }
+    const audio = dialogueAudio;
+    if (!audio.paused && !audio.ended) {
+      audio.pause();
+    } else {
+      window.speechSynthesis?.cancel();
+      if (audio.ended) audio.currentTime = 0;
+      audio.play().catch(error => {
+        if (error.name !== "AbortError") showDialogueError(audio);
+        updateDialogueControl();
+      });
+    }
+    updateDialogueControl();
   }
 
   function lines(items, language, { speakerStyle = false, speakerIcons = {}, showTranslations = true } = {}) {
@@ -122,8 +200,9 @@ function createClassroom(view) {
         ${item.speaker ? `<small class="lesson-speaker"><span aria-hidden="true">${escapeHtml(speakerIcons[item.speaker])}</span>${escapeHtml(item.speaker)}</small>` : ""}
         <p lang="${language}">${escapeHtml(item[language])}</p>
         ${showTranslations ? inlineTranslation(item) : ""}
+        ${item.source ? `<small>${escapeHtml(item.source)}</small>` : ""}
       </div>
-      ${audioButtons(item[language])}
+      ${audioButton(item[language])}
     </li>`).join("")}</ul>`;
   }
 
@@ -133,10 +212,11 @@ function createClassroom(view) {
       const correctOption = item.options[item.answer];
       const answerLanguage = correctOption[course.language] ? course.language : "en";
       return `<fieldset class="lesson-question">
-        <legend>Q${index + 1}. <span lang="en">${escapeHtml(item.question.en)}</span>
-          <span lang="zh" class="muted lesson-quiz-translation">${escapeHtml(item.question.zh)}</span>
+        <legend>Q${index + 1}. <span lang="en">${escapeHtml(item.question.en)}</span><span lang="zh" class="muted lesson-quiz-translation">${escapeHtml(item.question.zh)}</span>
         </legend>
         ${item.question[course.language] ? `<p lang="${course.language}">${escapeHtml(item.question[course.language])}</p>` : ""}
+        ${item.context ? lessonText(item.context) : ""}
+        ${item.listening ? `<div><button type="button" class="lesson-play" data-classroom-listen="${escapeHtml(item.id)}" aria-label="播放听力题">▶ Play</button></div>` : ""}
         <div class="lesson-options">${item.options.map((option, choice) => {
           const language = option[course.language] ? course.language : "en";
           const result = picked !== undefined && choice === item.answer ? "correct" : choice === picked ? "incorrect" : "";
@@ -144,64 +224,145 @@ function createClassroom(view) {
             aria-pressed="${choice === picked}" class="${result}">
             <span lang="${language}">${escapeHtml(option[language])}</span>
             ${option.en && option.zh ? `<span lang="zh" class="muted lesson-quiz-translation">${escapeHtml(option.zh)}</span>` : ""}
+
           </button>`;
         }).join("")}</div>
         ${picked === undefined ? "" : `<div class="lesson-feedback" role="status">
           <strong><span lang="en">${picked === item.answer ? ui.correct : ui.retry}</span> · <span lang="zh">${picked === item.answer ? "答对了" : "再试一次"}</span></strong>
-          ${picked === item.answer ? "" : `<p><span lang="en">Correct answer</span> · <span lang="zh">正确答案</span> <strong lang="${answerLanguage}">${escapeHtml(correctOption[answerLanguage])}</strong></p>`}
-          <p lang="en" class="lesson-translation">${escapeHtml(item.feedback.en)}</p>
-          <p lang="zh" class="muted lesson-translation">${escapeHtml(item.feedback.zh)}</p>
+          ${picked === item.answer && !item.listening ? "" : `<p><span lang="en">Correct answer</span> · <span lang="zh">正确答案</span> <strong lang="${answerLanguage}">${escapeHtml(correctOption[answerLanguage])}</strong></p>`}
+          ${item.listening ? `<p lang="${course.language}">${escapeHtml(item.listening)}</p>` : ""}
+          ${translatedLines(item.feedback)}
         </div>`}
       </fieldset>`;
     }).join("");
   }
+
+  const incompleteLessonMessage = "Answer all questions to complete the lesson. · 完成所有随堂题后即可结课。";
 
   function exercisesDone(lesson, progress) {
     return lesson.exercises.every(item => item.options[progress.answers?.[item.id]?.choice]);
   }
 
   function boundCardIds(lesson) {
-    return lesson.vocabulary.map(item => item.cardId).filter(Boolean);
+    return lesson.vocabulary.map(cardBinding).filter(Boolean);
+  }
+
+  function cardBinding(item) {
+    return item.cardId || (builtInById.has(item.pendingCardId) ? item.pendingCardId : null);
+  }
+
+  function lessonReadings(lesson) {
+    return lesson.readings || [{id:"1", ...lesson.reading}];
+  }
+
+  function readingBlock(reading, language) {
+    const isDialogue = reading.type === "dialogue";
+    const { label, icon } = dialogueControl(reading.id);
+    return `<section class="card">
+      <div class="lesson-reading-header">
+        <h2>${escapeHtml(reading.title || (isDialogue ? ui.dialogue : ui.passage))}</h2>
+        <button type="button" class="lesson-play dialogue-play" data-classroom-dialogue="${escapeHtml(reading.id)}" aria-label="${label}"><span aria-hidden="true">${icon}</span></button>
+      </div>
+      ${lines(reading.lines, language, {speakerStyle:isDialogue,speakerIcons:reading.speakerIcons})}
+      ${lessonText(reading.notes)}
+    </section>`;
+  }
+
+  function speakingBlock(lesson, language) {
+    if (!lesson.speaking && !lesson.speakingText) return "";
+    if (!lesson.speakingText) return `<section class="card"><h2>${ui.speaking}</h2>${translatedLines(ui.repeat)}
+      ${lines(lesson.speaking, language, {showTranslations:false})}</section>`;
+    return `<section class="card"><h2>${ui.speaking}</h2><div class="muted lesson-translation">${lessonText(lesson.speakingText)}</div>
+      ${lesson.models.length ? `<details><summary>Show model · 揭示示范</summary>
+        ${lines(lesson.models.map(model => ({[language]: model.slice(model.indexOf("：") + 1)})), language, {showTranslations:false})}
+      </details>` : ""}
+      ${lesson.speakingTasks.map(task => `<div class="lesson-role-task">
+        <h3>${escapeHtml(task.task)}</h3>
+        ${task.prompt.startsWith("（") ? `<p>${escapeHtml(task.prompt)}</p>` : audioButton(task.prompt, "播放搭档台词")}
+        <details><summary>Show model · 揭示示范</summary>${lines([{[language]: task.model}], language, {showTranslations:false})}</details>
+      </div>`).join("")}
+    </section>`;
+  }
+
+  function grammarSections(text) {
+    const groups = { en: [], zh: [] };
+    const shared = [];
+    let columns = null;
+    for (const raw of text.split("\n")) {
+      const row = raw.trim();
+      if (!row || row.startsWith("内部")) continue;
+      if (row.startsWith("|")) {
+        if (/^\|[\s|:-]+$/.test(row)) continue;
+        const cells = row.slice(1, -1).split("|").map(cell => cell.trim());
+        if (cells.includes("English") && cells.includes("中文")) {
+          columns = { it: cells.indexOf("Italiano"), en: cells.indexOf("English"), zh: cells.indexOf("中文") };
+          continue;
+        } else if (cells[0] === "Item") {
+          columns = null;
+        }
+        if (columns) {
+          for (const language of ["en", "zh"]) {
+            const situation = columns.it === 1 ? cells[0].split(" / ")[language === "en" ? 0 : 1] : "";
+            groups[language].push([situation, cells[columns.it], cells[columns[language]]].filter(Boolean).join(" · "));
+          }
+        } else shared.push(row);
+        continue;
+      }
+      columns = null;
+      const labelled = row.match(/^(EN|ZH): *(.*)$/);
+      const example = row.startsWith("- ") && row.slice(2).split(" / ");
+      if (labelled) groups[labelled[1].toLowerCase()].push(labelled[2]);
+      else if (example.length === 3) {
+        groups.en.push(example[0] + " · " + example[1]);
+        groups.zh.push(example[0] + " · " + example[2]);
+      } else if (row.startsWith("**") && row.endsWith("**") && row.includes(" / ")) {
+        const [english, chinese] = row.slice(2,-2).split(" / ", 2);
+        groups.en.push(`**${english}**`);
+        groups.zh.push(`**${chinese}**`);
+      } else if (/^[\u3400-\u9fff]/.test(row.replace(/^\*\*/, ""))) groups.zh.push(row);
+      else shared.push(row);
+    }
+    return `<div class="lesson-grammar-language" lang="en">${lessonText(groups.en.join("\n"), {subheadings:true})}${lessonText(shared.join("\n"))}</div>
+      <div class="lesson-grammar-language muted lesson-translation" lang="zh">${lessonText(groups.zh.join("\n"), {subheadings:true})}</div>`;
   }
 
   function lessonPage(course, lesson) {
     const progress = localLesson(course, lesson);
     const allLinked = progress.linkedCardIds && boundCardIds(lesson).every(id => progress.linkedCardIds.includes(id));
-    const canComplete = exercisesDone(lesson, progress);
     const language = escapeHtml(course.language);
     return `<article class="classroom-lesson">
       <button type="button" class="classroom-back" data-classroom-catalog>${ui.back}</button>
       <section class="card hero classroom-hero">
         <h1 tabindex="-1">Lesson ${escapeHtml(lesson.id)} — <span lang="${language}">${escapeHtml(lesson.title)}</span></h1>
-        <p class="lesson-meta"><span lang="en">${escapeHtml(lesson.topic.en)}</span> · <span lang="zh">${escapeHtml(lesson.topic.zh)}</span> · ${escapeHtml(course.level)} · ${escapeHtml(lesson.minutes)} ${ui.minutes}</p>
-        <img class="lesson-cover" src="${escapeHtml(lesson.cover)}" alt="${escapeHtml(lesson.coverAlt.en + " " + lesson.coverAlt.zh)}" width="${escapeHtml(lesson.coverWidth)}" height="${escapeHtml(lesson.coverHeight)}">
+        <p class="lesson-meta"><span lang="en">${escapeHtml(lesson.topic.en)}</span> · <span lang="zh">${escapeHtml(lesson.topic.zh)}</span> · ${escapeHtml(lesson.level || course.level)} · ${escapeHtml(lesson.minutes)} ${ui.minutes}${escapeHtml(lesson.timingNote)}</p>
+        ${lesson.cover ? `<img class="lesson-cover" src="${escapeHtml(lesson.cover)}" alt="${escapeHtml(lesson.coverAlt.en + " " + lesson.coverAlt.zh)}" ${lesson.coverWidth && lesson.coverHeight ? `width="${escapeHtml(lesson.coverWidth)}" height="${escapeHtml(lesson.coverHeight)}"` : ""}>` : ""}
+        ${lesson.objective ? `<h2>Learning objective · 学习目标</h2>${translatedLines(lesson.objective)}` : ""}
       </section>
-      <section class="card"><h2>${lesson.reading.type === "dialogue" ? ui.dialogue : ui.passage}</h2>
-        ${lines(lesson.reading.lines, language, { speakerStyle: lesson.reading.type === "dialogue", speakerIcons: lesson.reading.speakerIcons })}
-      </section>
-      <section class="card"><h2>${ui.vocabulary}</h2>${lines(lesson.vocabulary, language)}
+      ${lesson.scene ? `<section class="card">${lesson.warmUp ? `<h2>Warm-up · 热身</h2>${lessonText(lesson.warmUp)}` : ""}${lessonText(lesson.scene)}</section>` : ""}
+      ${lessonReadings(lesson).map(reading => readingBlock(reading, language)).join("")}
+      ${lesson.vocabulary.length ? `<section class="card"><h2>${ui.vocabulary}</h2>${lines(lesson.vocabulary, language)}
         ${lesson.extraExpressions?.length ? `<h3>Extra expressions · 辅助表达</h3>${lines(lesson.extraExpressions, language)}` : ""}
-      </section>
+      </section>` : ""}
       <section class="card lesson-grammar"><h2>${ui.grammar}</h2>
+        ${lesson.grammarText ? grammarSections(lesson.grammarText) : `
         <h3><span lang="en">${escapeHtml(lesson.grammar.title.en)}</span> · <span lang="zh">${escapeHtml(lesson.grammar.title.zh)}</span></h3>
         ${lesson.grammar.body.en.map(text => `<p lang="en">${escapeHtml(text)}</p>`).join("")}
-        ${lesson.grammar.body.zh.map(text => `<p lang="zh" class="muted lesson-translation">${escapeHtml(text)}</p>`).join("")}
+        ${lesson.grammar.body.zh.map(text => `<p lang="zh" class="muted lesson-translation">${escapeHtml(text)}</p>`).join("")}`}
       </section>
-      <section class="card"><h2>${ui.quiz}</h2>${exercises(lesson.exercises, course, progress)}</section>
-      <section class="card"><h2>${ui.speaking}</h2>${translatedLines(ui.repeat)}
-        ${lines(lesson.speaking, language, { showTranslations: false })}
-      </section>
+      <section class="card"><h2>${ui.quiz}</h2>${lessonText(lesson.preQuiz)}${exercises(lesson.exercises, course, progress)}</section>
+      ${speakingBlock(lesson, language)}
+      ${lesson.reviewWords?.length || lesson.vocabularyNotes ? `<section class="card"><h2>Review words · 复习核心表达</h2>
+        ${lesson.reviewWords?.length ? lines(lesson.reviewWords, language) : ""}${lessonText(lesson.vocabularyNotes)}</section>` : ""}
       ${allLinked ? `<button type="button" class="wide lesson-complete" data-classroom-complete>✓ ${ui.completed} · 查看完成结果</button>`
-        : `${canComplete ? "" : '<p class="muted lesson-translation">Answer all questions to complete the lesson. · 完成所有随堂题后即可结课。</p>'}
-          <button type="button" class="primary wide" data-classroom-complete ${canComplete ? "" : "disabled"}>${progress.linkedCardIds ? "同步本课词汇" : ui.complete}</button>`}
-      <p role="status" class="lesson-save-status" hidden></p>
+        : `<button type="button" class="primary wide" data-classroom-complete>${progress.linkedCardIds ? "同步本课词汇" : ui.complete}</button>`}
+      <p role="status" class="muted lesson-translation lesson-save-status" hidden></p>
     </article>`;
   }
 
   function completionPage(course, lesson) {
     const id = lessonKey(course, lesson);
     const status = lesson.vocabulary.map(item => {
-      const progress = state.history[item.cardId];
+      const progress = state.history[cardBinding(item)];
       return { item, learned: Boolean(progress), added: progress?.classroomIntro?.lessonId === id };
     });
     const added = status.filter(card => card.added).length;
@@ -214,7 +375,7 @@ function createClassroom(view) {
       <h2>本课核心表达</h2>
       <ul class="lesson-list lesson-results">${status.map(({ item, learned, added }) => `<li>
         <div><strong lang="${course.language}">${escapeHtml(item[course.language])}</strong>${inlineTranslation(item)}</div>
-        <span class="lesson-status">${added ? "本课新增" : learned ? "此前已学" : item.cardId ? "未学" : "待补入词库"}</span>
+        <span class="lesson-status">${added ? "本课新增" : learned ? "此前已学" : cardBinding(item) ? "未学" : "待补入词库"}</span>
       </li>`).join("")}</ul>
     </section>
     <button type="button" class="wide" data-classroom-catalog>返回课堂目录</button>
@@ -222,6 +383,7 @@ function createClassroom(view) {
   }
 
   function navigateLesson(id, completion = false) {
+    stopDialogue();
     selectedLesson = id;
     showCompletion = completion;
     window.speechSynthesis?.cancel();
@@ -233,7 +395,7 @@ function createClassroom(view) {
   view.addEventListener("click", event => {
     const button = event.target.closest("button");
     if (!button || page !== "classroom") return;
-    const { classroomLesson, classroomSay, classroomRate, classroomQuestion, classroomChoice } = button.dataset;
+    const { classroomLesson, classroomSay, classroomQuestion, classroomChoice } = button.dataset;
     const course = courses.get(state.language)?.course;
     const lesson = course?.lessons.find(item => item.id === selectedLesson);
     if (button.hasAttribute("data-classroom-reload")) {
@@ -244,10 +406,27 @@ function createClassroom(view) {
     } else if (classroomLesson && course?.lessons.some(item => item.id === classroomLesson)) {
       navigateLesson(classroomLesson);
     } else if (lesson && classroomSay) {
-      speakText(classroomSay, course.language, button, Number(classroomRate));
+      speakText(classroomSay, course.language, button, 1);
+    } else if (lesson && button.hasAttribute("data-classroom-dialogue")) {
+      const reading = lessonReadings(lesson).find(scene => scene.id === button.dataset.classroomDialogue);
+      if (reading?.audio) {
+        toggleDialogue(reading.audio, reading.id);
+      } else if (reading) {
+        const dialogue = reading.lines.map(line => line[course.language]).join(" ");
+        speakText(dialogue, course.language, button, 1);
+      }
+    } else if (lesson && button.dataset.classroomListen) {
+      const question = lesson.exercises.find(item => item.id === button.dataset.classroomListen);
+      if (question?.listening) speakText(question.listening, course.language, button, 1);
     } else if (lesson && button.hasAttribute("data-classroom-complete")) {
       const progress = localLesson(course, lesson);
-      if (!progress.linkedCardIds && !exercisesDone(lesson, progress)) return;
+      if (!progress.linkedCardIds && !exercisesDone(lesson, progress)) {
+        const status = view.querySelector(".lesson-save-status");
+        status.hidden = false;
+        status.textContent = incompleteLessonMessage;
+        status.scrollIntoView({block:"nearest"});
+        return;
+      }
       const cardIds = boundCardIds(lesson);
       const valid = new Set(cardIds).size === cardIds.length &&
         cardIds.every(id => builtInById.get(id)?.language === course.language);
@@ -276,5 +455,6 @@ function createClassroom(view) {
     }
   });
 
-  return { trainingCard, open, renderPage };
+  window.addEventListener("pagehide", stopDialogue);
+  return { trainingCard, open, renderPage, stopDialogue };
 }
