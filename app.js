@@ -156,6 +156,9 @@ function mergeStudyHistory(current, stored = {}) {
     else delete merged.introducedAt;
     if (earliest.classroomIntro) merged.classroomIntro = earliest.classroomIntro;
     else delete merged.classroomIntro;
+    if (entry.consolidatedOn === earliest.introduced || other.consolidatedOn === earliest.introduced) {
+      merged.consolidatedOn = earliest.introduced;
+    } else delete merged.consolidatedOn;
     history.set(id, merged);
   }
   return Object.fromEntries(history);
@@ -282,6 +285,10 @@ function isDue(progress, day, now) {
   return progress && progress.introduced !== day && progress.due <= now;
 }
 
+function needsConsolidation(progress, day) {
+  return progress?.introduced === day && progress.consolidatedOn !== day;
+}
+
 function canStudy(card) {
   if (card.custom) return true;
   if (card.language === "it") return card.source === "KELLY";
@@ -327,7 +334,7 @@ function selections() {
     languageCards,
     selected,
     learned: selected.filter(card => state.history[card.id]),
-    studiedToday: scopedCards.filter(card => state.history[card.id]?.introduced === day),
+    pendingConsolidation: scopedCards.filter(card => needsConsolidation(state.history[card.id], day)),
     due: scopedCards.filter(card => isDue(state.history[card.id], day, now.getTime())),
     hasStudyCards: studyCards.length > 0,
     goalReached: remaining === 0,
@@ -577,7 +584,7 @@ function render() {
     return;
   }
 
-  const { due, studiedToday, fresh, selected, learned, hasStudyCards, goalReached, seenToday } = selections();
+  const { due, pendingConsolidation, fresh, selected, learned, hasStudyCards, goalReached, seenToday } = selections();
   navigation.hidden = inSession;
   const section = page === "classroom" ? "training" : page;
   navigation.innerHTML = Object.entries(menu).map(([key, label]) =>
@@ -588,13 +595,13 @@ function render() {
     const isReview = study.mode !== "new";
     if (!card) {
       view.innerHTML = `<section class="card hero"><h1>本轮完成</h1><p>${isReview ? "复习了" : "学完"} ${study.index} 个词。</p>
-        ${!isReview ? '<button class="primary wide" data-study="review">开始复习</button>' : ""}
+        ${!isReview && (due.length || pendingConsolidation.length) ? '<button class="primary wide" data-study="review">开始复习</button>' : ""}
         <button class="wide" data-page="${page}">返回${menu[page]}</button></section>`;
     } else {
       view.innerHTML = `<section class="card learning-card" aria-label="${isReview ? "复习单词" : "学习新词"}">${sessionProgress(study.index, study.cards.length)}
         ${isReview ? "<h1>复习单词</h1>" : ""}
         ${card.picture && page === "today" ? `<div class="picture" aria-hidden="true">${card.picture}</div>` : ""}
-        ${study.revealed ? `<p role="status" class="answer-result ${study.choice === card.zh ? "answer-success" : "answer-error"}">${study.choice === card.zh ? "✓ 答对了" : '正确释义是「' + escapeHtml(card.zh) + '」'}</p>${feedback(card)}
+        ${study.revealed ? `<p role="status" tabindex="-1" data-study-feedback class="answer-result ${study.choice === card.zh ? "answer-success" : "answer-error"}">${study.choice === card.zh ? "✓ 答对了" : '正确释义是「' + escapeHtml(card.zh) + '」'}</p>${feedback(card)}
           ${card.source === "KELLY" ? '<p class="card-source"><small>词条与分级来源 <a href="https://ssharoff.github.io/kelly/it_m3.xls">KELLY</a></small></p>' : card.source === "FLELex" ? '<p class="card-source"><small>词条来源 <a href="https://cental.uclouvain.be/cefrlex/flelex/download/">FLELex · CC BY-NC-SA 4.0</a></small></p>' : ""}
           <div class="choices answered-choices">${study.options.map(choice => `<button type="button" disabled class="${choice === card.zh ? "correct" : choice === study.choice ? "incorrect" : ""}">${escapeHtml(choice)}</button>`).join("")}</div>
           <button class="primary wide" data-study-next>下一个词 <span aria-hidden="true">→</span></button>`
@@ -646,8 +653,8 @@ function render() {
       <p class="muted" id="form-message" role="status"></p><button class="primary">保存到当前等级</button></form></details>`;
   } else if (page === "review") {
     view.innerHTML = `<h1 class="review-title">复习</h1>${germanCoursePicker()}
-      <div class="counts overview-counts"><div><strong>${studiedToday.length}</strong>今日已学 <span aria-hidden="true">🌱</span></div><div><strong>${due.length}</strong>到期旧词 <span aria-hidden="true">⏰</span></div></div>
-      ${due.length || studiedToday.length ? '<button class="wide review-action" data-study="review">开始复习</button>' : ""}`;
+      <div class="counts overview-counts"><div><strong>${pendingConsolidation.length}</strong>今日待巩固 <span aria-hidden="true">🌱</span></div><div><strong>${due.length}</strong>到期旧词 <span aria-hidden="true">⏰</span></div></div>
+      ${due.length || pendingConsolidation.length ? '<button class="wide review-action" data-study="review">开始复习</button>' : ""}`;
   } else if (page === "training") {
     view.innerHTML = `<h1 class="review-title">训练中心</h1>
       <section class="card hero training-card">
@@ -666,7 +673,7 @@ function render() {
         <div><h1>今日学习计划</h1><p class="muted">本级已学 ${learned.length} 张</p><p class="muted">今日进度 ${seenToday}/${state.dailyGoal}</p></div>
         <img src="assets/moka-mascot.png" alt="" width="480" height="480">
       </section>
-      <div class="counts overview-counts"><div><strong>${fresh.length}</strong>今日新词剩余 <span aria-hidden="true">🌱</span></div><div><strong>${due.length}</strong>待复习 <span aria-hidden="true">⏰</span></div></div>
+      <div class="counts overview-counts"><div><strong>${fresh.length}</strong>今日新词剩余 <span aria-hidden="true">🌱</span></div><div><strong>${due.length + pendingConsolidation.length}</strong>待复习 <span aria-hidden="true">⏰</span></div></div>
       ${fresh.length ? '<button class="primary wide today-action" data-study="new">开始学习 <span aria-hidden="true">→</span></button>'
         : goalReached ? '<p>今天的新词目标已达成。</p>'
         : hasStudyCards ? '<p>这个等级的新词已学完。</p>' : '<p>这个等级暂时没有可学词卡。</p>'}
@@ -768,17 +775,22 @@ function speakText(text, language, button, rate) {
 
 function advanceStudy() {
   const card = study.cards[study.index];
-  const previous = state.history[card.id];
-  const now = new Date();
+  const now = new Date(study.answeredAt);
   const day = dayKey(now);
-  if (!previous) {
-    state.history[card.id] = newStudyEntry(now);
-    save();
-  } else if (study.mode === "review" && isDue(previous, day, now.getTime())) {
-    const step = study.choice === card.zh ? Math.min(previous.step + 1, intervals.length - 1) : 0;
-    state.history[card.id] = { ...previous, step, due: reviewDate(now, step), reviewedAt: now.getTime() };
-    save();
-  }
+  const updateHistory = current => {
+    const previous = current.history[card.id];
+    if (!previous && study.mode === "new") {
+      current.history[card.id] = newStudyEntry(now);
+    } else if (study.mode === "review" && needsConsolidation(previous, day)) {
+      current.history[card.id] = { ...previous, consolidatedOn: day };
+    } else if (study.mode === "review" && isDue(previous, day, now.getTime())) {
+      const step = study.choice === card.zh ? Math.min(previous.step + 1, intervals.length - 1) : 0;
+      current.history[card.id] = { ...previous, step, due: reviewDate(now, step), reviewedAt: now.getTime() };
+    }
+    return current;
+  };
+  if (persistStudyState(updateHistory)) globalThis.scheduleProgressSync?.();
+  else state = updateHistory(state);
   study.index++;
   prepareMeanings();
   study.revealed = false;
@@ -853,8 +865,8 @@ document.addEventListener("click", event => {
     }
     input.focus();
   } else if (studyMode) {
-    const { due, fresh, studiedToday } = selections();
-    const cards = studyMode === "review" ? [...due, ...studiedToday] : fresh;
+    const { due, fresh, pendingConsolidation } = selections();
+    const cards = studyMode === "review" ? [...due, ...pendingConsolidation] : fresh;
     page = studyMode === "new" ? "today" : "review";
     study = cards.length ? { cards, mode: studyMode, index: 0, revealed: false } : null;
     if (study) prepareMeanings();
@@ -862,11 +874,12 @@ document.addEventListener("click", event => {
     window.scrollTo(0, 0);
   } else if ((meaning !== undefined || button.hasAttribute("data-forgot")) && study && !study.revealed) {
     study.choice = meaning;
+    study.answeredAt = Date.now();
     const card = study.cards[study.index];
     study.revealed = true;
     render();
     speak(card, false, view.querySelector("[data-say]"));
-    view.querySelector("[data-study-next]")?.focus({ preventScroll: true });
+    view.querySelector("[data-study-feedback]")?.focus({ preventScroll: true });
   } else if (button.hasAttribute("data-study-next") && study?.revealed) {
     advanceStudy();
   } else if (start === "training") {

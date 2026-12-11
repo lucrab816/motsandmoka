@@ -4052,7 +4052,10 @@ function selections() {
     languageCards,
     selected,
     learned: selected.filter(card => state.history[card.id]),
-    studiedToday: languageCards.filter(card => state.history[card.id]?.introduced === day),
+    pendingConsolidation: languageCards.filter(card => {
+      const progress = state.history[card.id];
+      return progress?.introduced === day && progress.consolidatedOn !== day;
+    }),
     due: languageCards.filter(card => {
       const progress = state.history[card.id];
       return progress && progress.introduced !== day && progress.due <= now.getTime();
@@ -4210,7 +4213,7 @@ function render() {
     return;
   }
 
-  const { due, studiedToday, fresh, selected, learned, hasStudyCards } = selections();
+  const { due, pendingConsolidation, fresh, selected, learned, hasStudyCards } = selections();
   settings.innerHTML = '<button type="button" data-plan="edit">设置</button>';
   navigation.hidden = false;
   navigation.innerHTML = Object.entries(menu).map(([key, label]) =>
@@ -4222,13 +4225,13 @@ function render() {
     const title = isReview ? "复习单词" : "学习新词";
     if (!card) {
       view.innerHTML = `<section class="card hero"><h1>本轮完成</h1><p>${isReview ? "复习了" : "学完"} ${study.index} 个词。</p>
-        ${!isReview ? '<button class="primary wide" data-study="today">复习今日新词</button>' : ""}
+        ${!isReview && pendingConsolidation.length ? '<button class="primary wide" data-study="today">复习今日新词</button>' : ""}
         <button class="wide" data-page="${page}">返回${menu[page]}</button></section>`;
     } else {
       view.innerHTML = `<section class="card"><small>${languages[card.language]} · ${card.level} · ${study.index + 1} / ${study.cards.length}</small>
         <h1>${title}</h1>
         ${card.picture && page === "today" ? `<div class="picture" aria-hidden="true">${card.picture}</div>` : ""}
-        ${study.revealed ? `<p role="status" class="${study.choice === card.zh ? "" : "answer-error"}">${study.choice === card.zh ? "答对了" : '❌ 正确释义是「' + escapeHtml(card.zh) + '」'}</p>${feedback(card)}
+        ${study.revealed ? `<p role="status" tabindex="-1" data-study-feedback class="${study.choice === card.zh ? "" : "answer-error"}">${study.choice === card.zh ? "答对了" : '❌ 正确释义是「' + escapeHtml(card.zh) + '」'}</p>${feedback(card)}
           ${card.source === "KELLY" ? '<p><small>词条与分级来源 <a href="https://ssharoff.github.io/kelly/it_m3.xls">KELLY</a></small></p>' : card.source === "FLELex" ? '<p><small>词条来源 <a href="https://cental.uclouvain.be/cefrlex/flelex/download/">FLELex · CC BY-NC-SA 4.0</a></small></p>' : ""}
           <button class="primary wide" data-study-next>下一个</button>`
           : `<div class="flex"><p class="word" lang="${card.language}">${escapeHtml(card.term)}</p>${wordAudioButton(card)}</div>
@@ -4276,18 +4279,18 @@ function render() {
       <p class="muted" id="form-message" role="status"></p><button class="primary">保存到当前等级</button></form></details>`;
   } else if (page === "review") {
     view.innerHTML = `<section class="card hero"><h1>复习</h1>
-      <div class="counts"><div><strong>${studiedToday.length}</strong>今日已学</div><div><strong>${due.length}</strong>到期旧词</div></div>
-      ${studiedToday.length ? '<button class="primary wide" data-study="today">复习今日新词</button>' : ""}
+      <div class="counts"><div><strong>${pendingConsolidation.length}</strong>今日待巩固</div><div><strong>${due.length}</strong>到期旧词</div></div>
+      ${pendingConsolidation.length ? '<button class="primary wide" data-study="today">复习今日新词</button>' : ""}
       ${due.length ? '<button class="wide" data-study="due">复习到期旧词</button>' : ""}
-      ${!(studiedToday.length || due.length) ? '<p class="muted">学过的新词和到期的旧词会出现在这里。</p>' : ""}</section>`;
+      ${!(pendingConsolidation.length || due.length) ? '<p class="muted">今天没有待复习的词。</p>' : ""}</section>`;
   } else if (page === "training") {
     view.innerHTML = `<section class="card hero"><small>${languages[state.language]} · ${state.levels[state.language]}</small><h1>答题训练</h1><p>已学词卡 ${learned.length} 张。</p>
       ${learned.length ? '<button class="primary wide" data-start="training">开始答题</button>' : '<p class="muted">学过一张卡后，就可以来这里答题。</p>'}</section>`;
   } else {
     view.innerHTML = `<section class="card hero"><small>${languages[state.language]} · ${state.levels[state.language]} · 每天 ${state.dailyGoal} 词</small><h1>今日背单词</h1>
-      <div class="counts"><div><strong>${fresh.length}</strong>剩余新词</div><div><strong>${due.length}</strong>到期复习</div></div>
+      <div class="counts"><div><strong>${fresh.length}</strong>剩余新词</div><div><strong>${due.length + pendingConsolidation.length}</strong>待复习</div></div>
       ${fresh.length ? '<button class="primary wide" data-study="new">开始学新词</button>' : hasStudyCards ? '<p>今天可学的新词已学完。</p>' : '<p>这个等级暂时没有可学词卡。</p>'}
-      ${studiedToday.length || due.length ? '<button class="wide" data-page="review">去复习</button>' : ""}</section>`;
+      ${pendingConsolidation.length || due.length ? '<button class="wide" data-page="review">去复习</button>' : ""}</section>`;
   }
   if (storageError) view.insertAdjacentHTML("beforeend", '<p role="status">浏览器存储不可用，学习记录可能无法在关闭页面后保留。</p>');
 }
@@ -4333,14 +4336,18 @@ function speak(card, sentence, button) {
   window.speechSynthesis.speak(speech);
 }
 
-function advanceStudy(keepAudio = false) {
+function advanceStudy() {
   const card = study.cards[study.index];
   const previous = state.history[card.id];
-  const now = new Date();
+  const now = new Date(study.answeredAt);
+  const day = dayKey(now);
   if (!previous) {
-    state.history[card.id] = { step: 0, introduced: dayKey(now), due: reviewDate(now, 0) };
+    state.history[card.id] = { step: 0, introduced: day, due: reviewDate(now, 0) };
     save();
-  } else if (study.mode === "due") {
+  } else if (study.mode === "today" && previous.introduced === day && previous.consolidatedOn !== day) {
+    state.history[card.id] = { ...previous, consolidatedOn: day };
+    save();
+  } else if (study.mode !== "new" && previous.introduced !== day && previous.due <= now.getTime()) {
     const step = study.choice === card.zh ? Math.min(previous.step + 1, intervals.length - 1) : 0;
     state.history[card.id] = { ...previous, step, due: reviewDate(now, step) };
     save();
@@ -4348,7 +4355,7 @@ function advanceStudy(keepAudio = false) {
   study.index++;
   prepareMeanings();
   study.revealed = false;
-  if (!keepAudio) window.speechSynthesis?.cancel();
+  window.speechSynthesis?.cancel();
   render();
   window.scrollTo(0, 0);
 }
@@ -4409,8 +4416,8 @@ document.addEventListener("click", event => {
     }
     input.focus();
   } else if (studyMode) {
-    const { due, fresh, studiedToday } = selections();
-    const cards = studyMode === "today" ? studiedToday : studyMode === "due" ? due : fresh;
+    const { due, fresh, pendingConsolidation } = selections();
+    const cards = studyMode === "today" ? pendingConsolidation : studyMode === "due" ? due : fresh;
     page = studyMode === "new" ? "today" : "review";
     study = { cards, mode: studyMode, index: 0, revealed: false };
     prepareMeanings();
@@ -4418,17 +4425,12 @@ document.addEventListener("click", event => {
     window.scrollTo(0, 0);
   } else if ((meaning !== undefined || button.hasAttribute("data-forgot")) && study && !study.revealed) {
     study.choice = meaning;
+    study.answeredAt = Date.now();
     const card = study.cards[study.index];
-    if (study.mode !== "new" && meaning === card.zh) {
-      speak(card, false, view.querySelector("[data-say]"));
-      advanceStudy(true);
-      view.querySelector("[data-meaning]")?.focus({ preventScroll: true });
-      return;
-    }
     study.revealed = true;
     render();
     speak(card, false, view.querySelector("[data-say]"));
-    view.querySelector("[data-study-next]")?.focus({ preventScroll: true });
+    view.querySelector("[data-study-feedback]")?.focus({ preventScroll: true });
   } else if (button.hasAttribute("data-study-next") && study?.revealed) {
     advanceStudy();
   } else if (start === "training") {
