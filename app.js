@@ -53,7 +53,7 @@ function vocabularyCard(card, id, source, language) {
     pos: card.pos,
     level: card.level,
     term: card.term,
-    gender: { m: "阳性", f: "阴性", n: "中性", "m/f": "阴性或阳性" }[card.gender],
+    gender: { m: "阳性", f: "阴性", n: "中性", "m/f": "阴性或阳性", "f/m": "阴性或阳性" }[card.gender],
     ipa: card.ipa,
     zh: card.meaningZh,
     en: card.meaningEn,
@@ -66,6 +66,11 @@ function vocabularyCard(card, id, source, language) {
 }
 const vocabularyCards = [
   ...importedKellyCards.map(card => vocabularyCard(card, `it-kelly-${card.sourceRow}`, "KELLY", "it")),
+  ...importedItalianAdvancedCards.map(card => ({
+    ...vocabularyCard(card, card.id, card.source, "it"),
+    sourceLevel: card.sourceLevel ?? (card.source === "KELLY" ? card.level : ""),
+    suggestedLevel: card.suggestedLevel ?? card.level
+  })),
   ...importedFrenchA2Cards.map(card => vocabularyCard(card, `fr-flelex-${card.sourceRow}`, "FLELex", "fr")),
   ...importedGermanC2Cards.map(card => vocabularyCard(card, `de-c2-${card.sourceRow}`, "German C2", "de"))
 ];
@@ -291,7 +296,11 @@ function needsConsolidation(progress, day) {
 
 function canStudy(card) {
   if (card.custom) return true;
-  if (card.language === "it") return card.source === "KELLY";
+  if (card.language === "it") {
+    // Keep unreconciled advanced examples and their review history, but exclude them from new draws.
+    if (["C1", "C2"].includes(card.level) && !card.clozeAnswer) return false;
+    return card.source === "KELLY" || card.source === "Mots & Moka";
+  }
   if (card.language === "fr" && card.level === "A2") {
     return card.source === "FLELex" && flelexA2.includes(card.lemma ?? card.term.replace(/^(le |la |l’)/, ""));
   }
@@ -410,7 +419,7 @@ function prepareMeanings() {
   if (!card) return;
   const { languageCards } = selections();
   const choices = card.source === "KELLY"
-    ? languageCards.filter(item => item.source === "KELLY" || item.custom)
+    ? languageCards.filter(item => item.source === "KELLY" || item.source === "Mots & Moka" || item.custom)
     : languageCards;
   const others = choices.map(item => item.zh).filter(value => value !== card.zh);
   study.options = shuffle([card.zh, ...shuffle([...new Set(others)]).slice(0, 3)]);
@@ -602,7 +611,7 @@ function render() {
         ${isReview ? "<h1>复习单词</h1>" : ""}
         ${card.picture && page === "today" ? `<div class="picture" aria-hidden="true">${card.picture}</div>` : ""}
         ${study.revealed ? `<p role="status" tabindex="-1" data-study-feedback class="answer-result ${study.choice === card.zh ? "answer-success" : "answer-error"}">${study.choice === card.zh ? "✓ 答对了" : '正确释义是「' + escapeHtml(card.zh) + '」'}</p>${feedback(card)}
-          ${card.source === "KELLY" ? '<p class="card-source"><small>词条与分级来源 <a href="https://ssharoff.github.io/kelly/it_m3.xls">KELLY</a></small></p>' : card.source === "FLELex" ? '<p class="card-source"><small>词条来源 <a href="https://cental.uclouvain.be/cefrlex/flelex/download/">FLELex · CC BY-NC-SA 4.0</a></small></p>' : ""}
+          ${card.source === "KELLY" ? '<p class="card-source"><small>词条来源 <a href="https://ssharoff.github.io/kelly/">KELLY</a> · <a href="https://creativecommons.org/licenses/by-nc-sa/2.0/">CC BY-NC-SA 2.0</a></small></p>' : card.source === "FLELex" ? '<p class="card-source"><small>词条来源 <a href="https://cental.uclouvain.be/cefrlex/flelex/download/">FLELex · CC BY-NC-SA 4.0</a></small></p>' : ""}
           <div class="choices answered-choices">${study.options.map(choice => `<button type="button" disabled class="${choice === card.zh ? "correct" : choice === study.choice ? "incorrect" : ""}">${escapeHtml(choice)}</button>`).join("")}</div>
           <button class="primary wide" data-study-next>下一个词 <span aria-hidden="true">→</span></button>`
           : `<div class="flex"><p class="word" lang="${card.language}">${escapeHtml(card.term)}</p>${wordAudioButton(card)}</div>
