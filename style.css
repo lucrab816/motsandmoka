@@ -177,6 +177,7 @@ main{flex:1 0 auto;padding-top:10px}
 .lesson-options button{flex:0 1 auto;text-align:left}
 .lesson-quiz-translation{display:block;font-weight:400}
 .lesson-feedback{margin-top:10px}
+.lesson-retry{color:#ad4435}
 .lesson-feedback p{margin:2px 0}
 .lesson-complete{padding:10px 14px;border:1px solid #b5d9bb;border-radius:12px;background:#e7f4e7;color:#285135;text-align:center;font-weight:650}
 .review-action{background:#9D7BE6;border-color:#9D7BE6;color:#fff}

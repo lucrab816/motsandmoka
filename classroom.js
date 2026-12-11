@@ -1,6 +1,6 @@
 function createClassroom(view) {
   const sources = {
-    it: { title: "Italiano da zero", subtitle: "零基础迷你课堂", file: "lessons/italiano-da-zero.json?v=11" }
+    it: { title: "Italiano da zero", subtitle: "零基础迷你课堂", file: "lessons/italiano-da-zero.json?v=18" }
   };
   const ui = {
     back: "返回课程", training: "返回训练中心", completed: "Completed", available: "Start lesson",
@@ -194,16 +194,21 @@ function createClassroom(view) {
     updateDialogueControl();
   }
 
-  function lines(items, language, { speakerStyle = false, speakerIcons = {}, showTranslations = true } = {}) {
-    return `<ul class="lesson-lines">${items.map((item, index) => `<li class="lesson-line${speakerStyle && index % 2 ? " reply" : ""}">
+  function lines(items, language, { speakerStyle = false, messageStyle = false, speakerIcons = {}, showTranslations = true } = {}) {
+    return `<ul class="lesson-lines">${items.map((item, index) => {
+      const reply = messageStyle ? item.speaker !== items[0].speaker : speakerStyle && index % 2;
+      const showSpeaker = item.speaker && (!messageStyle || item.speaker !== items[index - 1]?.speaker);
+      return `<li class="lesson-line${reply ? " reply" : ""}">
       <div>
-        ${item.speaker ? `<small class="lesson-speaker"><span aria-hidden="true">${escapeHtml(speakerIcons[item.speaker])}</span>${escapeHtml(item.speaker)}</small>` : ""}
+        ${showSpeaker ? `<small class="lesson-speaker"><span aria-hidden="true">${escapeHtml(speakerIcons[item.speaker])}</span>${escapeHtml(item.speaker)}</small>` : ""}
         <p lang="${language}">${escapeHtml(item[language])}</p>
         ${showTranslations ? inlineTranslation(item) : ""}
+        ${item.label ? inlineTranslation(item.label) : ""}
         ${item.source ? `<small>${escapeHtml(item.source)}</small>` : ""}
       </div>
       ${audioButton(item[language])}
-    </li>`).join("")}</ul>`;
+    </li>`;
+    }).join("")}</ul>`;
   }
 
   function exercises(items, course, progress) {
@@ -228,7 +233,7 @@ function createClassroom(view) {
           </button>`;
         }).join("")}</div>
         ${picked === undefined ? "" : `<div class="lesson-feedback" role="status">
-          <strong><span lang="en">${picked === item.answer ? ui.correct : ui.retry}</span> · <span lang="zh">${picked === item.answer ? "答对了" : "再试一次"}</span></strong>
+          <strong${picked === item.answer ? "" : ' class="lesson-retry"'}><span lang="en">${picked === item.answer ? ui.correct : ui.retry}</span> · <span lang="zh">${picked === item.answer ? "答对了" : "再试一次"}</span></strong>
           ${picked === item.answer && !item.listening ? "" : `<p><span lang="en">Correct answer</span> · <span lang="zh">正确答案</span> <strong lang="${answerLanguage}">${escapeHtml(correctOption[answerLanguage])}</strong></p>`}
           ${item.listening ? `<p lang="${course.language}">${escapeHtml(item.listening)}</p>` : ""}
           ${translatedLines(item.feedback)}
@@ -263,7 +268,7 @@ function createClassroom(view) {
         <h2>${escapeHtml(reading.title || (isDialogue ? ui.dialogue : ui.passage))}</h2>
         <button type="button" class="lesson-play dialogue-play" data-classroom-dialogue="${escapeHtml(reading.id)}" aria-label="${label}"><span aria-hidden="true">${icon}</span></button>
       </div>
-      ${lines(reading.lines, language, {speakerStyle:isDialogue,speakerIcons:reading.speakerIcons})}
+      ${lines(reading.lines, language, {speakerStyle:isDialogue,messageStyle:reading.format === "messages",speakerIcons:reading.speakerIcons})}
       ${lessonText(reading.notes)}
     </section>`;
   }
@@ -271,10 +276,10 @@ function createClassroom(view) {
   function speakingBlock(lesson, language) {
     if (!lesson.speaking && !lesson.speakingText) return "";
     if (!lesson.speakingText) return `<section class="card"><h2>${ui.speaking}</h2>${translatedLines(ui.repeat)}
-      ${lines(lesson.speaking, language, {showTranslations:false})}</section>`;
+      ${lines(lesson.speaking, language)}</section>`;
     return `<section class="card"><h2>${ui.speaking}</h2><div class="muted lesson-translation">${lessonText(lesson.speakingText)}</div>
       ${lesson.models.length ? `<details><summary>Show model · 揭示示范</summary>
-        ${lines(lesson.models.map(model => ({[language]: model.slice(model.indexOf("：") + 1)})), language, {showTranslations:false})}
+        ${lines(lesson.models.map(model => typeof model === "string" ? {[language]: model.slice(model.indexOf("：") + 1)} : model), language)}
       </details>` : ""}
       ${lesson.speakingTasks.map(task => `<div class="lesson-role-task">
         <h3>${escapeHtml(task.task)}</h3>
@@ -295,14 +300,15 @@ function createClassroom(view) {
         if (/^\|[\s|:-]+$/.test(row)) continue;
         const cells = row.slice(1, -1).split("|").map(cell => cell.trim());
         if (cells.includes("English") && cells.includes("中文")) {
-          columns = { it: cells.indexOf("Italiano"), en: cells.indexOf("English"), zh: cells.indexOf("中文") };
+          const priceColumn = cells.indexOf("Prezzo");
+          columns = { it: priceColumn >= 0 ? priceColumn : cells.indexOf("Italiano"), en: cells.indexOf("English"), zh: cells.indexOf("中文"), price: priceColumn >= 0 };
           continue;
         } else if (cells[0] === "Item") {
           columns = null;
         }
         if (columns) {
           for (const language of ["en", "zh"]) {
-            const situation = columns.it === 1 ? cells[0].split(" / ")[language === "en" ? 0 : 1] : "";
+            const situation = columns.price ? cells[0] : columns.it === 1 ? cells[0].split(" / ")[language === "en" ? 0 : 1] : "";
             groups[language].push([situation, cells[columns.it], cells[columns[language]]].filter(Boolean).join(" · "));
           }
         } else shared.push(row);
@@ -330,6 +336,8 @@ function createClassroom(view) {
     const progress = localLesson(course, lesson);
     const allLinked = progress.linkedCardIds && boundCardIds(lesson).every(id => progress.linkedCardIds.includes(id));
     const language = escapeHtml(course.language);
+    const readings = lessonReadings(lesson);
+    const hasMessageDialogue = readings.some(reading => reading.format === "messages");
     return `<article class="classroom-lesson">
       <button type="button" class="classroom-back" data-classroom-catalog>${ui.back}</button>
       <section class="card hero classroom-hero">
@@ -337,9 +345,10 @@ function createClassroom(view) {
         <p class="lesson-meta"><span lang="en">${escapeHtml(lesson.topic.en)}</span> · <span lang="zh">${escapeHtml(lesson.topic.zh)}</span> · ${escapeHtml(lesson.level || course.level)} · ${escapeHtml(lesson.minutes)} ${ui.minutes}${escapeHtml(lesson.timingNote)}</p>
         ${lesson.cover ? `<img class="lesson-cover" src="${escapeHtml(lesson.cover)}" alt="${escapeHtml(lesson.coverAlt.en + " " + lesson.coverAlt.zh)}" ${lesson.coverWidth && lesson.coverHeight ? `width="${escapeHtml(lesson.coverWidth)}" height="${escapeHtml(lesson.coverHeight)}"` : ""}>` : ""}
         ${lesson.objective ? `<h2>Learning objective · 学习目标</h2>${translatedLines(lesson.objective)}` : ""}
+        ${hasMessageDialogue ? lessonText(lesson.scene) : ""}
       </section>
-      ${lesson.scene ? `<section class="card">${lesson.warmUp ? `<h2>Warm-up · 热身</h2>${lessonText(lesson.warmUp)}` : ""}${lessonText(lesson.scene)}</section>` : ""}
-      ${lessonReadings(lesson).map(reading => readingBlock(reading, language)).join("")}
+      ${lesson.scene && !hasMessageDialogue ? `<section class="card">${lesson.warmUp ? `<h2>Warm-up · 热身</h2>${lessonText(lesson.warmUp)}` : ""}${lessonText(lesson.scene)}</section>` : ""}
+      ${readings.map(reading => readingBlock(reading, language)).join("")}
       ${lesson.vocabulary.length ? `<section class="card"><h2>${ui.vocabulary}</h2>${lines(lesson.vocabulary, language)}
         ${lesson.extraExpressions?.length ? `<h3>Extra expressions · 辅助表达</h3>${lines(lesson.extraExpressions, language)}` : ""}
       </section>` : ""}
@@ -444,7 +453,9 @@ function createClassroom(view) {
       const question = lesson.exercises.find(item => item.id === classroomQuestion);
       const choice = Number(classroomChoice);
       if (!question?.options[choice]) return;
-      const pronunciation = question.pronunciation ?? question.options[question.answer][course.language];
+      const answer = question.options[question.answer][course.language];
+      const pronunciation = question.pronunciation ??
+        (answer?.startsWith("€") ? question.listening ?? answer : answer ?? question.listening);
       state.classroomProgress[id] = { ...previous, answers: { ...previous.answers, [question.id]: { choice, at: now } } };
       save();
       render();

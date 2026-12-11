@@ -321,6 +321,7 @@
           ],
           "notes": "",
           "audioPath": "assets/italian_lesson_02_dialogue.mp3",
+          "audio": "assets/italian_lesson_02_dialogue.mp3",
           "speakerIcons": {
             "Giulia": "👩",
             "Ryan": "👨🏻‍🦱"
@@ -392,6 +393,7 @@
         {
           "id": "q1",
           "kind": "Meaning / 理解",
+          "pronunciation": "Come ti chiami?",
           "question": {
             "en": "What does “Come ti chiami?” mean?",
             "zh": "这句话是什么意思？"
@@ -512,11 +514,11 @@
       "minutes": "5–8",
       "timingNote": "",
       "objective": {
-        "en": "I can say how I feel and recognize a polite way to ask how someone is.",
-        "zh": "我能表达很好、一般、不舒服或疲惫，并认识礼貌询问近况的方式。"
+        "en": "I can say how I feel, express a simple physical discomfort and respond kindly when a friend is not feeling well.",
+        "zh": "我能表达自己的近况、描述简单的身体不适，并在朋友不舒服时表达关心。"
       },
       "warmUp": "",
-      "scene": "**Scene / 情景**：第二天早上 Luca 看见 Ryan 有一点疲惫，主动问候。",
+      "scene": "**Scene / 情景**\nEN: Ryan meets Luca in the morning. Ryan is feeling well, but Luca has a headache. Ryan shows concern for his friend.\nZH: 早上 Ryan 遇见 Luca。Ryan 状态很好，但 Luca 有些头痛，Ryan 主动表达关心。",
       "coverPath": "assets/italian_lesson_03.webp",
       "readings": [
         {
@@ -532,25 +534,38 @@
             },
             {
               "speaker": "Ryan",
-              "it": "Così così. Sono stanco. E tu?",
-              "en": "So-so. I'm tired. And you?",
-              "zh": "一般般。我累了。你呢？"
+              "it": "Sto bene, grazie. E tu?",
+              "en": "I'm fine, thanks. And you?",
+              "zh": "我很好，谢谢。你呢？"
             },
             {
               "speaker": "Luca",
-              "it": "Sto bene, grazie.",
-              "en": "I'm fine, thanks.",
-              "zh": "我很好，谢谢。"
+              "it": "Oggi sto male. Ho mal di testa.",
+              "en": "I'm not feeling well today. I have a headache.",
+              "zh": "今天我不舒服。我头痛。"
             },
             {
               "speaker": "Ryan",
-              "it": "Bene!",
-              "en": "Good!",
-              "zh": "那就好！"
+              "it": "Oh no! Mi dispiace.",
+              "en": "Oh no! I'm sorry to hear that.",
+              "zh": "哦，天哪！听到这个消息我很难过。"
+            },
+            {
+              "speaker": "Luca",
+              "it": "Grazie, Ryan.",
+              "en": "Thanks, Ryan.",
+              "zh": "谢谢你，Ryan。"
+            },
+            {
+              "speaker": "Ryan",
+              "it": "Riposati un po'!",
+              "en": "Get some rest!",
+              "zh": "休息一下吧！"
             }
           ],
           "notes": "",
           "audioPath": "assets/italian_lesson_03_dialogue.mp3",
+          "audio": "assets/italian_lesson_03_dialogue.mp3",
           "speakerIcons": {
             "Luca": "👨",
             "Ryan": "👨🏻‍🦱"
@@ -562,168 +577,165 @@
           "it": "Sto bene.",
           "en": "I'm fine.",
           "zh": "我很好。",
-          "example": {
-            "it": "Sto bene, grazie.",
-            "en": "I'm fine, thanks.",
-            "zh": "我很好，谢谢。"
-          },
-          "pendingCardId": "it-classroom-l03-01"
+          "cardId": "it-classroom-l03-01"
         },
         {
           "it": "Sto male.",
           "en": "I'm not feeling well.",
-          "zh": "我不太舒服。",
-          "example": {
-            "it": "Come stai? — Sto male.",
-            "en": "How are you? — I'm not feeling well.",
-            "zh": "你好吗？——我不舒服。"
-          },
-          "pendingCardId": "it-classroom-l03-02"
+          "zh": "我不舒服。",
+          "cardId": "it-classroom-l03-02"
         },
         {
-          "it": "Così così.",
-          "en": "So-so.",
-          "zh": "一般般。",
-          "example": {
-            "it": "Così così. E tu?",
-            "en": "So-so. And you?",
-            "zh": "一般般。你呢？"
-          },
-          "pendingCardId": "it-classroom-l03-03"
+          "it": "Ho mal di testa.",
+          "en": "I have a headache.",
+          "zh": "我头痛。",
+          "cardId": "it-classroom-l03-06"
         },
         {
-          "it": "Sono stanco",
-          "en": "I'm tired.",
-          "zh": "我累了。",
-          "example": {
-            "it": "Sono stanco.",
-            "en": "I'm tired.",
-            "zh": "我累了。女性形式：Sono stanca.（同一学习项，注释用，不读斜杠。）"
-          },
-          "pendingCardId": "it-classroom-l03-04"
+          "it": "Mi dispiace.",
+          "en": "I'm sorry to hear that.",
+          "zh": "听到这个消息我很难过。",
+          "cardId": "it-classroom-l03-07"
         },
         {
-          "it": "Come sta?",
-          "en": "How are you? (polite)",
-          "zh": "您好吗？",
-          "example": {
-            "it": "Buongiorno, come sta?",
-            "en": "Good morning, how are you?",
-            "zh": "您好，您近来怎么样？"
-          },
-          "pendingCardId": "it-classroom-l03-05"
+          "it": "Riposati un po'!",
+          "en": "Get some rest!",
+          "zh": "休息一下吧！",
+          "cardId": "it-classroom-l03-08"
         }
       ],
-      "reviewWords": [],
-      "vocabularyNotes": "",
-      "grammarText": "**Ready-to-use phrases for feelings / 表达近况的固定句块**\n\nEN: Use **sto bene / sto male** to say how you are doing. Say **Sono stanco** (masculine) or **Sono stanca** (feminine) when tired. With a friend, say **Come stai?**. When addressing an unfamiliar adult politely, such as an older neighbour you do not know well, **Come sta?** is appropriate. Learn these as whole expressions.\n\nZH: **sto bene / sto male** 表达近况；男性形式 **Sono stanco**、女性形式 **Sono stanca** 表达疲惫。对朋友用 **Come stai?**；需要礼貌称呼不熟悉的成年人，例如刚认识的长辈时，可用 **Come sta?**。是否使用敬称取决于熟悉程度及场合，不单看年龄。这里只学常用句块，不背完整变位。Sto male 表示确实不舒服或状态很差，一般的小疲惫可说 Sono stanco 或 Così così。\n\nEN: Sto male indicates feeling genuinely unwell or bad, not just ordinary tiredness. Come va? (How’s it going? / 最近怎么样？) is another common greeting, for recognition only.",
+      "grammarText": "**How to talk about how you feel / 如何表达身体近况**\nEN: Use **sto bene** or **sto male** to describe how you are feeling. Both expressions use the verb stare.\nEN: To say that you have a headache, use **Ho mal di testa**.\nEN: When a friend is not feeling well, you can say **Mi dispiace** to show sympathy and **Riposati un po'!** to suggest getting some rest.\nZH: 使用 **sto bene** 或 **sto male** 表达自己的近况。这两个表达都使用动词 stare。\nZH: 如果想表达自己头痛，可以说 **Ho mal di testa**。Ho 表示“我有”。\nZH: 当朋友身体不舒服时，可以用 **Mi dispiace** 表达关心，并用 **Riposati un po'!** 建议对方休息一下。",
       "preQuiz": "",
       "exercises": [
         {
-          "id": "q1",
+          "id": "revised-q1",
           "kind": "Listening / 听力",
           "question": {
-            "en": "Listen. How does Ryan feel?",
-            "zh": "听录音，Ryan 感觉如何？"
+            "en": "Listen. How does Luca feel?",
+            "zh": "听录音，Luca 怎么了？"
           },
           "options": [
             {
-              "en": "Fine",
-              "zh": "很好"
+              "en": "He is feeling well.",
+              "zh": "他状态很好。"
             },
             {
-              "en": "Tired",
-              "zh": "累了"
+              "en": "He has a headache.",
+              "zh": "他头痛。"
             },
             {
-              "en": "So-so",
-              "zh": "一般般"
+              "en": "He is hungry.",
+              "zh": "他饿了。"
             }
           ],
           "answer": 1,
           "feedback": {
-            "en": "Sono stanco means “I'm tired.”",
-            "zh": "表示我累了。"
+            "en": "Ho mal di testa means “I have a headache”.",
+            "zh": "Ho mal di testa 表示“我头痛”。"
           },
-          "listening": "Sono stanco."
+          "listening": "Oggi sto male. Ho mal di testa."
         },
         {
-          "id": "q2",
-          "kind": "Meaning / 理解",
+          "id": "revised-q2",
+          "kind": "Complete / 填空",
           "question": {
-            "en": "Which means “I'm not feeling well”?",
-            "zh": "哪一句表示“我不太舒服”？"
+            "en": "Complete the sentence to say “I'm fine, thanks.”",
+            "zh": "补全句子，表达“我很好，谢谢”。",
+            "it": "___, grazie."
           },
           "options": [
             {
-              "it": "Sto male."
+              "it": "Sto male"
+            },
+            {
+              "it": "Mi dispiace"
+            },
+            {
+              "it": "Sto bene"
+            }
+          ],
+          "answer": 2,
+          "feedback": {
+            "en": "Sto bene means “I'm fine”.",
+            "zh": "Sto bene 表示“我很好”。"
+          }
+        },
+        {
+          "id": "revised-q3",
+          "kind": "Choose a reply / 选择回应",
+          "question": {
+            "en": "Your friend says “Ho mal di testa.” Which reply shows sympathy?",
+            "zh": "朋友说自己头痛，哪个回答能够表达关心？"
+          },
+          "options": [
+            {
+              "it": "Mi dispiace."
             },
             {
               "it": "Sto bene."
             },
             {
-              "it": "Così così."
+              "it": "Piacere!"
             }
           ],
           "answer": 0,
           "feedback": {
-            "en": "Male contrasts with bene.",
-            "zh": "male 与 bene 意义相反。"
+            "en": "Mi dispiace expresses sympathy when someone tells you something unfortunate.",
+            "zh": "当别人告诉你不好的消息时，可以用 Mi dispiace 表达关心。"
           }
         },
         {
-          "id": "q3",
-          "kind": "Register / 礼貌用语",
+          "id": "revised-q4",
+          "kind": "Meaning / 理解",
+          "pronunciation": "Riposati un po'!",
           "question": {
-            "en": "You have just met your friend’s grandmother and address her politely. Which question do you use?",
-            "zh": "你刚认识朋友的奶奶，想礼貌询问她的近况。选择合适的问句。"
+            "en": "What does “Riposati un po'!” mean?",
+            "zh": "Riposati un po'! 是什么意思？"
           },
           "options": [
             {
-              "it": "Come stai?"
+              "en": "See you soon!",
+              "zh": "回头见！"
             },
             {
-              "it": "E tu?"
+              "en": "Get some rest!",
+              "zh": "休息一下吧！"
             },
             {
-              "it": "Come sta?"
-            }
-          ],
-          "answer": 2,
-          "feedback": {
-            "en": "Come sta? is the polite form.",
-            "zh": "这是礼貌形式。"
-          }
-        },
-        {
-          "id": "q4",
-          "kind": "Complete / 填空",
-          "question": {
-            "en": "Say “I'm fine, thanks.”",
-            "zh": "补全“我很好，谢谢”。"
-          },
-          "options": [
-            {
-              "it": "Sono stanco"
-            },
-            {
-              "it": "Sto bene"
-            },
-            {
-              "it": "Sto male"
+              "en": "Thank you!",
+              "zh": "谢谢！"
             }
           ],
           "answer": 1,
           "feedback": {
-            "en": "Sto bene = I'm fine.",
-            "zh": "我很好。"
-          },
-          "context": "“___, grazie.”"
+            "en": "Riposati un po'! is a friendly suggestion to get some rest.",
+            "zh": "这是建议朋友休息一下的表达。"
+          }
         }
       ],
-      "speakingText": "EN: Answer “Come stai?” truthfully, then ask the other person.  \nZH: 根据自己的真实状态回答“你好吗”，再询问对方。",
+      "speakingText": "EN: Imagine a friend asks how you feel. Say that you are fine or that you have a headache. Then imagine your friend is feeling unwell and respond kindly.\nZH: 想象朋友询问你的近况，说出自己很好或者头痛。再想象朋友身体不舒服，用意大利语表达关心。",
       "models": [
-        "示范：Sto bene, grazie. E tu? / Così così. E tu? / Sono stanco. E tu?（女性可说 Sono stanca. E tu?）"
+        {
+          "label": {
+            "en": "I'm fine",
+            "zh": "我很好"
+          },
+          "it": "Sto bene, grazie. E tu?"
+        },
+        {
+          "label": {
+            "en": "I'm not feeling well",
+            "zh": "我不舒服"
+          },
+          "it": "Sto male. Ho mal di testa."
+        },
+        {
+          "label": {
+            "en": "Showing sympathy",
+            "zh": "关心朋友"
+          },
+          "it": "Mi dispiace. Riposati un po'!"
+        }
       ],
       "speakingTasks": [],
       "rolePlay": ""
@@ -796,6 +808,7 @@
           ],
           "notes": "",
           "audioPath": "assets/italian_lesson_04_dialogue.mp3",
+          "audio": "assets/italian_lesson_04_dialogue.mp3",
           "speakerIcons": {
             "Barista": "🧑",
             "Ryan": "👨🏻‍🦱"
@@ -975,82 +988,79 @@
     },
     {
       "id": "05",
-      "title": "Quanto costa?",
+      "title": "In libreria",
       "topic": {
-        "en": "How much does it cost?",
-        "zh": "多少钱？"
+        "en": "At the bookshop",
+        "zh": "在书店"
       },
-      "level": "Pre-A1 → A1 入门",
-      "minutes": "5–8",
-      "timingNote": "",
+      "level": "Pre-A1",
+      "minutes": "10–15",
       "objective": {
-        "en": "I can ask the price of one item and understand simple prices from one to three euros.",
-        "zh": "我能问一件商品的价格，听懂1至3欧元的整数价格。"
+        "en": "I can ask the price of an item, distinguish between two items, understand simple prices and say which item I want to buy.",
+        "zh": "我能询问商品价格、区分两件商品、听懂简单的价格，并表达自己的购买决定。"
       },
-      "warmUp": "",
-      "scene": "**Scene / 情景**：Ryan 在同一家咖啡馆的收银台问价、点单并付款。价格均为虚构教学示例，不表示现实市场价格。",
+      "scene": "**Scene / 情景**\nEN: Ryan visits a bookshop to buy an Italian language book. He finds two books at different prices and chooses one.\nZH: Ryan 来到一家书店，想买一本意大利语学习用书。他看到两本价格不同的书，并选择了其中一本。",
       "coverPath": "assets/italian_lesson_05.webp",
       "readings": [
         {
           "id": "1",
-          "title": "",
           "type": "dialogue",
+          "audioPath": "assets/italian_lesson_05_dialogue.mp3",
+          "audio": "assets/italian_lesson_05_dialogue.mp3",
+          "speakerIcons": {
+            "Ryan": "👨🏻‍🦱",
+            "Libraia": "👩"
+          },
           "lines": [
             {
               "speaker": "Ryan",
-              "it": "Buongiorno! Quanto costa un cappuccino?",
-              "en": "Good morning! How much does a cappuccino cost?",
-              "zh": "您好！一杯卡布奇诺多少钱？"
+              "it": "Buongiorno! Quanto costa questo libro?",
+              "en": "Good morning! How much does this book cost?",
+              "zh": "您好！这本书多少钱？"
             },
             {
-              "speaker": "Barista",
-              "it": "Due euro.",
-              "en": "Two euros.",
-              "zh": "两欧元。"
-            },
-            {
-              "speaker": "Ryan",
-              "it": "E un cornetto?",
-              "en": "And a cornetto?",
-              "zh": "那一份意式牛角甜面包呢？"
-            },
-            {
-              "speaker": "Barista",
-              "it": "Un euro.",
-              "en": "One euro.",
-              "zh": "一欧元。"
+              "speaker": "Libraia",
+              "it": "Dieci euro.",
+              "en": "Ten euros.",
+              "zh": "十欧元。"
             },
             {
               "speaker": "Ryan",
-              "it": "Un cappuccino e un cornetto, per favore.",
-              "en": "A cappuccino and a cornetto, please.",
-              "zh": "请给我一杯卡布奇诺和一份意式牛角甜面包。"
+              "it": "E quello?",
+              "en": "And that one?",
+              "zh": "那本呢？"
             },
             {
-              "speaker": "Barista",
-              "it": "Sono tre euro, in tutto.",
-              "en": "That’s three euros in total.",
-              "zh": "一共三欧元。"
+              "speaker": "Libraia",
+              "it": "Cinque euro.",
+              "en": "Five euros.",
+              "zh": "五欧元。"
             },
             {
               "speaker": "Ryan",
-              "it": "Ecco, grazie!",
-              "en": "Here you go, thank you!",
-              "zh": "给您，谢谢！"
+              "it": "È un libro di italiano?",
+              "en": "Is it an Italian language book?",
+              "zh": "这是一本意大利语学习用书吗？"
             },
             {
-              "speaker": "Barista",
-              "it": "Grazie!",
-              "en": "Thank you!",
-              "zh": "谢谢！"
+              "speaker": "Libraia",
+              "it": "Sì, è molto facile.",
+              "en": "Yes, it's very easy.",
+              "zh": "是的，很简单。"
+            },
+            {
+              "speaker": "Ryan",
+              "it": "Perfetto! Lo prendo.",
+              "en": "Perfect! I'll take it.",
+              "zh": "太好了！我要这本。"
+            },
+            {
+              "speaker": "Libraia",
+              "it": "Grazie, arrivederci!",
+              "en": "Thank you, goodbye!",
+              "zh": "谢谢，再见！"
             }
-          ],
-          "notes": "",
-          "audioPath": "assets/italian_lesson_05_dialogue.mp3",
-          "speakerIcons": {
-            "Ryan": "👨🏻‍🦱",
-            "Barista": "🧑"
-          }
+          ]
         }
       ],
       "vocabulary": [
@@ -1058,101 +1068,92 @@
           "it": "Quanto costa?",
           "en": "How much does it cost?",
           "zh": "多少钱？",
-          "example": {
-            "it": "Quanto costa un caffè?",
-            "en": "How much does an espresso cost?",
-            "zh": "一杯意式浓缩多少钱？"
-          },
-          "pendingCardId": "it-classroom-l05-01"
+          "cardId": "it-classroom-l05-01"
         },
         {
-          "it": "euro",
-          "en": "euro",
-          "zh": "欧元",
-          "example": {
-            "it": "Due euro.",
-            "en": "Two euros.",
-            "zh": "两欧元。意大利语单复数均为 euro。"
-          },
-          "cardId": "it-kelly-394"
+          "it": "il libro",
+          "en": "book",
+          "zh": "书",
+          "cardId": "it-kelly-446"
         },
         {
-          "it": "uno",
-          "en": "one",
-          "zh": "一",
-          "example": {
-            "it": "Uno, due, tre.",
-            "en": "One, two, three.",
-            "zh": "一、二、三。说一欧元时用 un euro，而非 uno euro。"
-          },
-          "cardId": "it-kelly-981"
+          "it": "questo",
+          "en": "this",
+          "zh": "这个",
+          "cardId": "it-kelly-17"
         },
         {
-          "it": "due",
-          "en": "two",
-          "zh": "二",
-          "example": {
-            "it": "Due euro.",
-            "en": "Two euros.",
-            "zh": "两欧元。"
-          },
-          "cardId": "it-kelly-39"
-        },
-        {
-          "it": "tre",
-          "en": "three",
-          "zh": "三",
-          "example": {
-            "it": "Tre euro.",
-            "en": "Three euros.",
-            "zh": "三欧元。"
-          },
-          "cardId": "it-kelly-125"
+          "it": "quello",
+          "en": "that",
+          "zh": "那个",
+          "cardId": "it-kelly-91"
         }
       ],
-      "reviewWords": [],
-      "vocabularyNotes": "",
-      "grammarText": "**Uno, due, tre — Un euro / 一、二、三欧元**\n\nEN: When counting, say **uno, due, tre**. **For one euro, say un euro, not uno euro.** Two and three stay the same: due euro, tre euro. In Italian, euro is unchanged in the plural. Ask **Quanto costa?** for one item; a price alone is a natural answer. You may also hear Costa due euro.\n\nZH: 数数时说 uno、due、tre。**一欧元要说 un euro，不说 uno euro；二、三欧元说 due euro、tre euro。** 意大利语 euro 单复数相同，不加 -s。Uno 在其他名词前也可能有不同形式，本课只记 un euro。问单件商品用 Quanto costa?，直接回答金额即可，也可能听到 Costa due euro 或 Sono tre euro（合计三欧元）。实际价格可能有零头，例如 un euro e dieci（1.10欧元），仅作认识。不同咖啡馆可能先付款或喝完再付，观察柜台流程即可。\n\nEN: Real prices can include cents, e.g. un euro e dieci (€1.10). Some bars take payment first; others take it after service. This lesson only tests €1–3.\n\n**Teaching price card / 教学价格牌（由程序准确显示，不由插画生成）**\n\n| Item | Price | Spoken price |\n|---|---:|---|\n| un caffè | €1 | un euro |\n| un cappuccino | €2 | due euro |\n| un cornetto | €1 | un euro |\n| un cappuccino + un cornetto | €3 | tre euro |",
-      "preQuiz": "",
+      "grammarText": "**Questo, quello e il prezzo / 这个、那个与价格**\nEN: Use **Quanto costa?** to ask the price of an item.\nEN: Use **questo libro** to refer to this book and **quel libro** to refer to that book. When it is clear which item you mean, you can simply say **questo** or **quello**.\nEN: When you decide to buy the book, say **Lo prendo.**\nEN: To understand prices, learn the following numbers. In Italian, euro stays the same in the plural.\nZH: 使用 **Quanto costa?** 询问一件商品的价格。\nZH: **Questo libro** 表示这本书，**quel libro** 表示那本书。当双方都知道指的是哪件商品时，可以直接说 **questo** 或 **quello**。\nZH: 决定购买这本书时，可以说 **Lo prendo.**\nZH: 以下是常见的整数价格。意大利语中的 euro 单复数形式相同。\n| Numero | Prezzo | English | 中文 |\n| --- | --- | --- | --- |\n| uno | un euro | one euro | 一欧元 |\n| due | due euro | two euros | 两欧元 |\n| tre | tre euro | three euros | 三欧元 |\n| cinque | cinque euro | five euros | 五欧元 |\n| dieci | dieci euro | ten euros | 十欧元 |\n注意：一欧元是 **un euro**，不是 uno euro。",
+      "speakingText": "EN: Imagine there are two books in front of you. Ask the price of each book, then choose one and say that you want to buy it.\nZH: 想象面前有两本书。分别询问两本书的价格，然后选择其中一本，表达购买决定。",
+      "models": [
+        {
+          "label": {
+            "en": "Asking the price",
+            "zh": "询问价格"
+          },
+          "it": "Quanto costa questo libro?"
+        },
+        {
+          "label": {
+            "en": "Asking about another item",
+            "zh": "询问另一件商品"
+          },
+          "it": "E quello?"
+        },
+        {
+          "label": {
+            "en": "Deciding to buy",
+            "zh": "决定购买"
+          },
+          "it": "Perfetto! Lo prendo. Grazie!"
+        }
+      ],
+      "speakingTasks": [],
       "exercises": [
         {
-          "id": "q1",
+          "id": "bookshop-q1",
           "kind": "Listening / 听力",
           "question": {
             "en": "Listen and choose the price.",
-            "zh": "听录音，选择价格。"
+            "zh": "听录音，选择正确的价格。"
           },
           "options": [
             {
-              "it": "€2"
+              "it": "€5"
+            },
+            {
+              "it": "€10"
             },
             {
               "it": "€3"
-            },
-            {
-              "it": "€1"
             }
           ],
           "answer": 1,
           "feedback": {
-            "en": "Tre means three.",
-            "zh": "tre 是三。"
+            "en": "Dieci means ten.",
+            "zh": "Dieci 表示十。"
           },
-          "listening": "Tre euro."
+          "listening": "Dieci euro."
         },
         {
-          "id": "q2",
+          "id": "bookshop-q2",
           "kind": "Meaning / 理解",
           "question": {
             "en": "How do you ask the price of an item?",
-            "zh": "如何询问一件商品多少钱？"
+            "zh": "如何询问一件商品的价格？"
           },
           "options": [
             {
               "it": "Come stai?"
             },
             {
-              "it": "Mi chiamo Ryan."
+              "it": "Di dove sei?"
             },
             {
               "it": "Quanto costa?"
@@ -1160,115 +1161,110 @@
           ],
           "answer": 2,
           "feedback": {
-            "en": "Quanto costa? asks about a price.",
-            "zh": "这是问价句。"
+            "en": "Quanto costa? asks how much an item costs.",
+            "zh": "Quanto costa? 用于询问商品的价格。"
           }
         },
         {
-          "id": "q3",
-          "kind": "Choose the price / 选择价格",
+          "id": "bookshop-q3",
+          "kind": "Listening / 听力",
           "question": {
-            "en": "Which phrase means €1?",
-            "zh": "哪个表达表示一欧元？"
+            "en": "Listen and choose the price.",
+            "zh": "听录音，选择正确的价格。"
           },
           "options": [
             {
-              "it": "un euro"
+              "it": "€5"
             },
             {
-              "it": "due euro"
+              "it": "€2"
             },
             {
-              "it": "tre euro"
+              "it": "€10"
             }
           ],
           "answer": 0,
           "feedback": {
-            "en": "We say un euro, not uno euro.",
-            "zh": "这里用 un euro。"
-          }
+            "en": "Cinque means five.",
+            "zh": "Cinque 表示五。"
+          },
+          "listening": "Cinque euro."
         },
         {
-          "id": "q4",
-          "kind": "Read the price card / 阅读价格牌",
+          "id": "bookshop-q4",
+          "kind": "Complete / 填空",
           "question": {
-            "en": "A cappuccino costs €2. Choose the spoken price.",
-            "zh": "卡布奇诺标价2欧元，选择对应说法。"
+            "en": "Complete the question to ask “How much does this book cost?”",
+            "zh": "补全句子，询问“这本书多少钱？”",
+            "it": "Quanto costa ___ libro?"
           },
           "options": [
             {
-              "it": "tre euro"
+              "it": "quel"
             },
             {
-              "it": "due euro"
+              "it": "questo"
             },
             {
-              "it": "un euro"
+              "it": "un"
             }
           ],
           "answer": 1,
           "feedback": {
-            "en": "Due means two.",
-            "zh": "due 是二。"
+            "en": "Questo libro means this book.",
+            "zh": "Questo libro 表示这本书。"
           }
         },
         {
-          "id": "q5",
-          "kind": "Listening / 听力",
+          "id": "bookshop-q5",
+          "kind": "Choose a reply / 选择回应",
           "question": {
-            "en": "Listen and choose the price.",
-            "zh": "听录音，选择价格。"
+            "en": "You like the book and decide to buy it. What do you say?",
+            "zh": "你喜欢这本书，并决定买下它。你应该怎么说？"
           },
           "options": [
             {
-              "it": "€3"
+              "it": "Quanto costa?"
             },
             {
-              "it": "€2"
+              "it": "Mi dispiace."
             },
             {
-              "it": "€1"
+              "it": "Lo prendo."
             }
           ],
           "answer": 2,
           "feedback": {
-            "en": "Un euro = €1.",
-            "zh": "一欧元。"
-          },
-          "listening": "Un euro."
+            "en": "Lo prendo means “I'll take it.”",
+            "zh": "Lo prendo 表示决定购买眼前这件阳性单数商品。"
+          }
         },
         {
-          "id": "q6",
+          "id": "bookshop-q6",
           "kind": "Listening / 听力",
           "question": {
             "en": "Listen and choose the price.",
-            "zh": "听录音，选择价格。"
+            "zh": "听录音，选择正确的价格。"
           },
           "options": [
             {
-              "it": "€2"
+              "it": "€3"
             },
             {
               "it": "€1"
             },
             {
-              "it": "€3"
+              "it": "€2"
             }
           ],
-          "answer": 0,
+          "answer": 2,
           "feedback": {
-            "en": "Due euro = €2.",
-            "zh": "两欧元。"
+            "en": "Due means two.",
+            "zh": "Due 表示二。"
           },
           "listening": "Due euro."
         }
-      ],
-      "speakingText": "EN: Ask the price of a coffee. Imagine the answer is €1. Then order it politely.  \nZH: 问一杯咖啡的价格，假设回答是一欧元，然后礼貌点单。",
-      "models": [
-        "示范：Quanto costa un caffè? — Un euro. — Un caffè, per favore. — Un euro. — Ecco, grazie!"
-      ],
-      "speakingTasks": [],
-      "rolePlay": ""
+      ]
     },
     {
       "id": "06",
@@ -1344,6 +1340,7 @@
           ],
           "notes": "",
           "audioPath": "assets/italian_lesson_06_dialogue.mp3",
+          "audio": "assets/italian_lesson_06_dialogue.mp3",
           "speakerIcons": {
             "Luca": "👨",
             "Ryan": "👨🏻‍🦱"
@@ -1613,6 +1610,7 @@
           ],
           "notes": "",
           "audioPath": "assets/italian_lesson_07_dialogue.mp3",
+          "audio": "assets/italian_lesson_07_dialogue.mp3",
           "speakerIcons": {
             "Addetto": "🧑",
             "Ryan": "👨🏻‍🦱"
@@ -1851,6 +1849,7 @@
           ],
           "notes": "",
           "audioPath": "assets/italian_lesson_08_dialogue.mp3",
+          "audio": "assets/italian_lesson_08_dialogue.mp3",
           "speakerIcons": {
             "Ryan": "👨🏻‍🦱",
             "Passante": "🧑"
@@ -2026,43 +2025,54 @@
     },
     {
       "id": "09",
-      "title": "La mia giornata",
+      "title": "Messaggi tra amici",
       "topic": {
-        "en": "My day",
-        "zh": "我的一天"
+        "en": "Messages between friends",
+        "zh": "朋友之间的消息"
       },
-      "level": "A1 入门",
+      "level": "Pre-A1",
       "minutes": "5–8",
       "timingNote": "",
       "objective": {
-        "en": "I can describe three daily activities and distinguish morning from evening.",
-        "zh": "我能用第一人称说出三项日常活动，区分早上和晚上。"
+        "en": "I can describe my daily routine, talk about simple activities and ask a friend about their day.",
+        "zh": "我能描述自己的日常作息、简单的生活活动，并询问朋友平时的一天是怎样的。"
       },
       "warmUp": "",
-      "scene": "**Scene / 情景：** Ryan 给 Luca 发了一段简短语音消息，最后问对方的日常。内容虚构，不要求学习者现实生活与之相同。",
+      "scene": "**Scene / 情景**\nEN: Luca and Ryan exchange messages about their daily routines. Ryan talks about his work, studies, meals and leisure activities.\nZH: Luca 和 Ryan 通过消息交流日常生活。Ryan 分享自己的工作、学习、饮食和休闲活动。",
       "coverPath": "assets/italian_lesson_09.webp",
       "readings": [
         {
           "id": "1",
-          "title": "",
-          "type": "passage",
+          "title": "Messaggi tra amici",
+          "type": "dialogue",
+          "format": "messages",
           "lines": [
             {
-              "it": "La mattina bevo un caffè.",
-              "en": "In the morning I drink an espresso.",
-              "zh": "早上我喝一杯意式浓缩。"
+              "speaker": "Luca",
+              "it": "Ciao, Ryan! Com'è la tua giornata tipo?",
+              "en": "Hi, Ryan! What's your typical day like?",
+              "zh": "你好，Ryan！你平时的一天是怎样的？"
             },
             {
-              "it": "Poi lavoro.",
-              "en": "Then I work.",
-              "zh": "然后我工作。"
+              "speaker": "Ryan",
+              "it": "Ciao, Luca! La mattina bevo un caffè e mangio un cornetto, poi lavoro.",
+              "en": "Hi, Luca! In the morning, I drink an espresso and eat a croissant, then I work.",
+              "zh": "你好，Luca！早上我喝一杯意式浓缩，吃一个牛角甜面包，然后工作。"
             },
             {
+              "speaker": "Ryan",
+              "it": "Il pomeriggio studio italiano e gioco a calcio.",
+              "en": "In the afternoon, I study Italian and play football.",
+              "zh": "下午我学习意大利语，还踢足球。"
+            },
+            {
+              "speaker": "Ryan",
               "it": "La sera mangio la pasta.",
-              "en": "In the evening I eat pasta.",
+              "en": "In the evening, I eat pasta.",
               "zh": "晚上我吃意面。"
             },
             {
+              "speaker": "Ryan",
               "it": "E tu?",
               "en": "And you?",
               "zh": "你呢？"
@@ -2070,179 +2080,189 @@
           ],
           "notes": "",
           "audioPath": "assets/italian_lesson_09_dialogue.mp3",
-          "speakerIcons": {}
+          "audio": "assets/italian_lesson_09_dialogue.mp3",
+          "speakerIcons": {
+            "Luca": "👨🏻",
+            "Ryan": "👨🏻‍🦱"
+          }
         }
       ],
       "vocabulary": [
         {
           "it": "la mattina",
-          "en": "the morning / in the morning",
-          "zh": "早晨／早上",
-          "example": {
-            "it": "La mattina bevo un caffè.",
-            "en": "In the morning I drink an espresso.",
-            "zh": "早上我喝咖啡。"
-          },
+          "en": "in the morning",
+          "zh": "早上",
           "cardId": "it-kelly-1341"
         },
         {
+          "it": "il pomeriggio",
+          "en": "in the afternoon",
+          "zh": "下午",
+          "cardId": "it-A2-12"
+        },
+        {
           "it": "la sera",
-          "en": "the evening / in the evening",
-          "zh": "傍晚、晚上",
-          "example": {
-            "it": "La sera mangio la pasta.",
-            "en": "In the evening I eat pasta.",
-            "zh": "晚上我吃意面。"
-          },
+          "en": "in the evening",
+          "zh": "晚上",
           "cardId": "it-kelly-807"
         },
         {
-          "it": "lavoro",
-          "en": "I work",
-          "zh": "我工作",
-          "example": {
-            "it": "La mattina lavoro.",
-            "en": "I work in the morning.",
-            "zh": "我早上工作。"
-          },
-          "cardId": "it-kelly-398"
+          "it": "studio",
+          "en": "I study",
+          "zh": "我学习",
+          "cardId": "it-kelly-1057"
         },
         {
-          "it": "mangio",
-          "en": "I eat",
-          "zh": "我吃",
-          "example": {
-            "it": "Mangio il pane.",
-            "en": "I eat bread.",
-            "zh": "我吃面包。"
-          },
-          "pendingCardId": "it-classroom-l09-04"
-        },
-        {
-          "it": "bevo",
-          "en": "I drink",
-          "zh": "我喝",
-          "example": {
-            "it": "Bevo un caffè.",
-            "en": "I drink an espresso.",
-            "zh": "我喝一杯咖啡。"
-          },
-          "pendingCardId": "it-classroom-l09-05"
+          "it": "gioco a calcio",
+          "en": "I play football",
+          "zh": "我踢足球",
+          "cardId": "it-classroom-l09-06"
         }
       ],
       "reviewWords": [],
       "vocabularyNotes": "",
-      "grammarText": "**I work, I eat, I drink / 第一人称现在时**\n\nEN: Italian often leaves out io (I). In these present-tense examples, the ending **-o** goes with “I”: **lavoro** (I work), **mangio** (I eat), **bevo** (I drink). Learn these three forms as ready-made expressions, not as a rule for every verb. Use la mattina / la sera + activity for a routine.\n\nZH: 意大利语常省略 io（我）。**在这三个现在时例子中，-o 结尾表示“我”在做这件事：lavoro（我工作）、mangio（我吃）、bevo（我喝）。** 今天只记这三个现成形式，不用推导所有动词的变位。\n\n内部词卡绑定备注：原形分别为 lavorare、mangiare、bere；bevo 不套用 -are 规则。lavoro 在本课是动词第一人称“我工作”，不是名词 il lavoro（工作）；不得仅凭同形绑定词卡。",
+      "grammarText": "**My daily routine / 我的日常作息**\n\nEN: Use **la mattina**, **il pomeriggio** and **la sera** to describe activities at different times of a typical day.\nEN: When talking about yourself, you can use the following verb forms without saying io.\nEN: Use **e** to connect activities and **poi** to describe what happens next.\n\nZH: 使用 **la mattina、il pomeriggio、la sera** 描述平时一天中不同时段的活动。\nZH: 描述自己的活动时，可以直接使用以下动词形式，不必加上主语 io。\nZH: 使用 **e** 连接不同的活动，使用 **poi** 表示接下来做什么。\n\n| Italiano | English | 中文 |\n| --- | --- | --- |\n| bevo | I drink | 我喝 |\n| mangio | I eat | 我吃 |\n| lavoro | I work | 我工作 |\n| studio | I study | 我学习 |\n| gioco | I play | 我玩 |\n\n**Examples / 例句**\nLa mattina bevo un caffè.\nIl pomeriggio studio italiano.\nLa sera mangio la pasta.",
       "preQuiz": "",
       "exercises": [
         {
-          "id": "q1",
+          "id": "messages-q1",
           "kind": "Listening / 听力",
           "question": {
-            "en": "When does Ryan drink a coffee?",
-            "zh": "Ryan 什么时候喝咖啡？"
+            "en": "What does Ryan do in the afternoon?",
+            "zh": "Ryan 下午做什么？"
           },
           "options": [
             {
-              "en": "In the evening",
-              "zh": "晚上"
+              "en": "He works.",
+              "zh": "他工作。"
             },
             {
-              "en": "In the morning",
-              "zh": "早上"
+              "en": "He studies Italian and plays football.",
+              "zh": "他学习意大利语并踢足球。"
             },
             {
-              "en": "Not specified",
-              "zh": "未提及"
+              "en": "He eats pasta.",
+              "zh": "他吃意面。"
             }
           ],
           "answer": 1,
           "feedback": {
-            "en": "La mattina means in the morning here.",
-            "zh": "此处表示早上。"
+            "en": "Studio italiano means “I study Italian”, and gioco a calcio means “I play football”.",
+            "zh": "Studio italiano 表示学习意大利语，gioco a calcio 表示踢足球。"
           },
-          "listening": "La mattina bevo un caffè."
+          "listening": "Il pomeriggio studio italiano e gioco a calcio."
         },
         {
-          "id": "q2",
-          "kind": "Complete / 填空",
+          "id": "messages-q2",
+          "kind": "Meaning / 理解",
           "question": {
-            "en": "Say I drink an espresso: ___ un caffè.",
-            "zh": "补全我喝一杯意式浓缩：___ un caffè."
+            "en": "Which expression means “in the evening”?",
+            "zh": "哪个表达表示“晚上”？"
           },
           "options": [
             {
-              "it": "Bevo"
+              "it": "La mattina"
+            },
+            {
+              "it": "Il pomeriggio"
+            },
+            {
+              "it": "La sera"
+            }
+          ],
+          "answer": 2,
+          "feedback": {
+            "en": "La sera means “in the evening”.",
+            "zh": "La sera 表示晚上。"
+          }
+        },
+        {
+          "id": "messages-q3",
+          "kind": "Complete / 填空",
+          "question": {
+            "en": "Complete the sentence to say “I study Italian.”",
+            "zh": "补全句子，表达“我学习意大利语”。",
+            "it": "___ italiano."
+          },
+          "options": [
+            {
+              "it": "Studio"
             },
             {
               "it": "Mangio"
             },
             {
-              "it": "Lavoro"
+              "it": "Bevo"
             }
           ],
           "answer": 0,
           "feedback": {
-            "en": "Bevo means I drink.",
-            "zh": "我喝。"
+            "en": "Studio means “I study”.",
+            "zh": "Studio 表示“我学习”。"
           }
         },
         {
-          "id": "q3",
-          "kind": "Meaning / 理解",
+          "id": "messages-q4",
+          "kind": "Listening / 听力",
           "question": {
-            "en": "Which sentence means I work in the morning?",
-            "zh": "哪句表示我早上工作？"
+            "en": "What does Ryan do after breakfast?",
+            "zh": "Ryan 吃完早餐后做什么？"
           },
           "options": [
             {
-              "it": "La sera lavoro."
+              "en": "He plays football.",
+              "zh": "他踢足球。"
             },
             {
-              "it": "La mattina bevo un caffè."
+              "en": "He works.",
+              "zh": "他工作。"
             },
             {
-              "it": "La mattina lavoro."
-            }
-          ],
-          "answer": 2,
-          "feedback": {
-            "en": "La mattina + lavoro = I work in the morning.",
-            "zh": "我早上工作。"
-          }
-        },
-        {
-          "id": "q4",
-          "kind": "Complete / 填空",
-          "question": {
-            "en": "Say In the evening I eat pasta: La sera ___ la pasta.",
-            "zh": "补全晚上我吃意面：La sera ___ la pasta."
-          },
-          "options": [
-            {
-              "it": "lavoro"
-            },
-            {
-              "it": "mangio"
-            },
-            {
-              "it": "bevo"
+              "en": "He studies Italian.",
+              "zh": "他学习意大利语。"
             }
           ],
           "answer": 1,
           "feedback": {
-            "en": "Mangio means I eat.",
-            "zh": "我吃。"
+            "en": "Poi lavoro means “then I work”.",
+            "zh": "Poi lavoro 表示“然后我工作”。"
+          },
+          "listening": "La mattina bevo un caffè e mangio un cornetto, poi lavoro."
+        }
+      ],
+      "speakingText": "EN: Describe your typical day in three short sentences. Say what you do in the morning, afternoon and evening.\n\nZH: 用三个简短的句子描述你平时的一天，分别说出早上、下午和晚上做什么。",
+      "models": [
+        {
+          "it": "La mattina bevo un caffè.",
+          "label": {
+            "en": "Morning",
+            "zh": "早上"
+          }
+        },
+        {
+          "it": "Il pomeriggio studio italiano.",
+          "label": {
+            "en": "Afternoon",
+            "zh": "下午"
+          }
+        },
+        {
+          "it": "La sera mangio la pasta.",
+          "label": {
+            "en": "Evening",
+            "zh": "晚上"
           }
         }
       ],
-      "speakingText": "EN: Say three sentences about your real or imaginary day, using morning or evening at least once.\n\nZH: 用三句描述真实或虚构的一天，至少使用一次早上或晚上。",
-      "models": [
-        "示范：La mattina bevo un caffè. Lavoro. La sera mangio la pasta.",
-        "替换：Bevo il latte. / Mangio il pane."
-      ],
       "speakingTasks": [],
-      "rolePlay": ""
+      "rolePlay": "",
+      "extraExpressions": [
+        {
+          "it": "Com'è la tua giornata tipo?",
+          "en": "What's your typical day like?",
+          "zh": "你平时的一天是怎样的？"
+        }
+      ]
     },
     {
       "id": "10",
@@ -2288,6 +2308,7 @@
           ],
           "notes": "",
           "audioPath": "assets/italian_lesson_10_dialogue_a.mp3",
+          "audio": "assets/italian_lesson_10_dialogue_a.mp3",
           "speakerIcons": {
             "Luca": "👨",
             "Ryan": "👨🏻‍🦱"
@@ -2343,6 +2364,7 @@
           ],
           "notes": "",
           "audioPath": "assets/italian_lesson_10_dialogue_b.mp3",
+          "audio": "assets/italian_lesson_10_dialogue_b.mp3",
           "speakerIcons": {
             "Barista": "🧑",
             "Ryan": "👨🏻‍🦱"
@@ -2398,6 +2420,7 @@
           ],
           "notes": "",
           "audioPath": "assets/italian_lesson_10_dialogue_c.mp3",
+          "audio": "assets/italian_lesson_10_dialogue_c.mp3",
           "speakerIcons": {
             "Addetto": "🧑",
             "Ryan": "👨🏻‍🦱"
@@ -2435,6 +2458,7 @@
           ],
           "notes": "",
           "audioPath": "assets/italian_lesson_10_dialogue_d.mp3",
+          "audio": "assets/italian_lesson_10_dialogue_d.mp3",
           "speakerIcons": {
             "Ryan": "👨🏻‍🦱",
             "Passante": "🧑"
@@ -2462,7 +2486,7 @@
               "it": "Sto bene, grazie. E tu?"
             },
             {
-              "it": "Così così. E tu?"
+              "it": "Mi dispiace."
             }
           ],
           "answer": 1,
