@@ -1,5 +1,6 @@
 function createClassroom(view) {
   const sources = {
+    fr: { title: "Français de zéro", subtitle: "法语零基础课堂" },
     it: { title: "Italiano da zero", subtitle: "零基础迷你课堂", file: "lessons/italiano-da-zero.json?v=18" }
   };
   const ui = {
@@ -11,7 +12,7 @@ function createClassroom(view) {
     minutes: "min", failed: "The lessons could not load.", reload: "Try again", loading: "Loading lessons…"
   };
 
-  const courses = new Map();
+  const courses = new Map([["fr", {course: frenchCourse}]]);
   let selectedLesson = null;
   let showCompletion = false;
   let dialogueAudio = null;
@@ -30,9 +31,9 @@ function createClassroom(view) {
     }).join("");
   }
 
-  function open() {
+  function open(id = null) {
     stopDialogue();
-    selectedLesson = null;
+    selectedLesson = id;
     showCompletion = false;
   }
 
@@ -84,6 +85,7 @@ function createClassroom(view) {
     const { course } = result;
     const lesson = course.lessons.find(item => item.id === selectedLesson);
     if (!lesson) return catalog(course);
+    if (language === "fr") return renderFrenchLesson(lesson, localLesson(course, lesson), showCompletion, audioButton);
     return showCompletion && localLesson(course, lesson).linkedCardIds
       ? completionPage(course, lesson) : lessonPage(course, lesson);
   }
