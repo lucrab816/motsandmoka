@@ -103,6 +103,13 @@ function learningQuestion(mode, card, pool, locale) {
     const value = optionText(other);
     if (!value?.trim()) continue;
     const key = learningTextKey(value);
+    if (cloze && card.language === "fr" && pos === "verb") {
+      const target = learningTextKey(answer);
+      // Keep conjugated prompts distinct from infinitive options and near-identical starts.
+      if (target !== learningTextKey(targetLemma) && normalizedPos(other.pos) === "verb" &&
+          key === learningTextKey(other.lemma || other.term)) continue;
+      if (target.length >= 5 && key.startsWith(target.slice(0, 3))) continue;
+    }
     if (twins.has(key) || (prompt && (mode === "meaningWord" || wantsMeaning) && same(value, prompt))) continue;
     twins.add(key);
     options.push(value);
@@ -199,19 +206,23 @@ function unitPercent(unit) {
 
 let feedbackAudio;
 function playResultTone(correct) {
+  playNotes(correct ? [659, 988] : [410, 260], !correct);
+}
+
+function playNotes(notes, descending = false) {
   const Audio = window.AudioContext || window.webkitAudioContext;
   if (!Audio) return;
   try {
     feedbackAudio ??= new Audio();
     const context = feedbackAudio;
     if (context.state === "suspended") context.resume().catch(() => {});
-    const notes = correct ? [659, 988] : [410, 260];
+
     notes.forEach((hz, index) => {
       const start = context.currentTime + 0.13 * index;
       const oscillator = context.createOscillator();
       const gain = context.createGain();
       oscillator.frequency.setValueAtTime(hz, start);
-      if (!correct) oscillator.frequency.exponentialRampToValueAtTime(hz * 0.73, start + 0.15);
+      if (descending) oscillator.frequency.exponentialRampToValueAtTime(hz * 0.73, start + 0.15);
       gain.gain.setValueAtTime(0.001, start);
       gain.gain.exponentialRampToValueAtTime(0.12, start + 0.012);
       gain.gain.exponentialRampToValueAtTime(0.001, start + 0.21);

@@ -520,22 +520,32 @@ function renderVerbs() {
     }).join("")}</section>`).join("")}`;
 }
 
+const nounArticles = {
+  fr: /^(?:(?:le|la|les|un|une|des) |l')/,
+  it: /^(?:(?:il|lo|la|i|gli|le|un|uno|una) |(?:l|un)')/,
+  de: /^(?:der|die|das|ein|eine) /i
+};
+
 function correctTrainingAnswer() {
-  if (session.spelling && session.queue[0]?.language === "de") {
-    if (session.cloze) {
-      return session.answer.normalize("NFC").trim().replace(/\s+/g, " ") === session.solution.normalize("NFC").trim().replace(/\s+/g, " ");
-    }
-    return session.answer.normalize("NFC") === session.solution.normalize("NFC");
-  }
-  return session.spelling
-    ? normalizeVerb(session.answer) === normalizeVerb(session.solution)
-    : session.answer === session.solution;
+  if (!session.spelling) return session.answer === session.solution;
+  const card = session.queue[0];
+  const normalize = card.language !== "de" ? normalizeVerb : value => {
+    const text = value.normalize("NFC");
+    return session.cloze ? text.trim().replace(/\s+/g, " ") : text;
+  };
+  const expected = normalize(session.solution);
+  const answer = normalize(session.answer);
+  if (answer === expected) return true;
+  if (session.cloze || !nounArticles[card.language]) return false;
+  const noun = normalizedPos(card.pos) === "noun" ||
+    (!card.pos && (card.gender || nounGenders[card.language]?.[card.term]));
+  return Boolean(noun && answer && answer === expected.replace(nounArticles[card.language], ""));
 }
 
 function renderSpelling(card, answered) {
   if (answered) return `<p>你的答案 <strong lang="${card.language}">${escapeHtml(session.answer)}</strong></p>`;
   return `<form id="spelling-answer">
-    <label class="field">${session.cloze ? "填写空格中的词或表达" : `写出${languages[card.language]}词或表达（名词按词卡写冠词）`}
+    <label class="field">${session.cloze ? "填写空格中的词或表达" : `写出${languages[card.language]}词或表达（名词可省略冠词）`}
       <input type="text" name="spelling" lang="${card.language}" required maxlength="300"
         autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
     </label>
@@ -577,7 +587,7 @@ function sessionProgress(done, total) {
   const percent = 100 * done / total;
   return `<div class="session-progress">
     <button type="button" class="exit-session" data-page="${page}" aria-label="结束本轮">×</button>
-    <div class="progress-center"><p>第 ${done + 1} / ${total} 张</p>
+    <div class="progress-center"><p>${Math.floor(percent)}%</p>
       <div class="progress-track" style="--progress:${percent}%">
         <progress max="${total}" value="${done}" aria-label="本轮已完成的词卡"></progress>
         <img src="assets/moka-mascot.png" alt="" class="progress-sticker">
@@ -622,16 +632,16 @@ function render() {
     } else {
       const answered = session.answer !== null;
       const correct = answered && correctTrainingAnswer();
-      view.innerHTML = `<section class="card learning-card">
-        ${sessionProgress(session.completed, session.total)}
-        <h1>${session.spelling ? (session.cloze ? "按例句填空" : "看中文默写") : session.listening ? "听音选词义" : session.recall ? "看中文选词" : card.picture ? "看图选词" : "选出合适的表达"}</h1>
+      view.innerHTML = `<section class="card learning-card unit-card">
+        ${sessionProgress(session.completed + Number(correct), session.total)}
+        <h1 class="unit-heading">${session.spelling ? (session.cloze ? "按例句填空" : "看中文默写") : session.listening ? "听音选词义" : session.recall ? "看中文选词" : card.picture ? "看图选词" : "选出合适的表达"}</h1>
         ${session.listening ? `<div class="play-prompt"><button type="button" class="play-button" data-say="${escapeHtml(card.id)}" aria-label="播放单词发音"><span aria-hidden="true">▶</span></button></div>` : session.recall || (session.spelling && !session.cloze) ? `<p class="prompt">${escapeHtml(card.zh)}</p>` : card.picture ? `<div class="picture" role="img" aria-label="${escapeHtml(card.zh)}">${card.picture}</div>` : `<p class="prompt" lang="${card.language}">${escapeHtml(card.sentence)}</p>`}
         ${session.targetHint && !answered ? `<p class="muted">请使用本卡的目标表达。首字母提示 <strong lang="de">${escapeHtml(session.targetHint)}</strong></p>` : ""}
         ${session.spelling ? renderSpelling(card, answered) : `<div class="choices">${session.options.map(option => {
           const highlight = answered && (option === session.solution ? "correct" : option === session.answer ? "incorrect" : "");
           return `<button lang="${session.listening ? "zh-CN" : card.language}" data-option="${escapeHtml(option)}" class="${highlight || ""}" ${answered ? "disabled" : ""}>${escapeHtml(option)}</button>`;
         }).join("")}</div>`}
-        ${answered ? `<div class="training-answer" aria-live="polite"><h2>${correct ? "答对了" : session.targetHint ? "稍后再练本卡的目标表达" : "稍后再练这张卡"}</h2>${feedback(card)}</div><button class="primary wide" data-next>继续</button>` : ""}
+        ${answered ? `<div class="training-answer" aria-live="polite"><h2 class="answer-result ${correct ? "answer-success" : "answer-error"}">${correct ? "✓ 答对了" : session.targetHint ? "稍后再练本卡的目标表达" : "稍后再练这张卡"}</h2>${feedback(card)}</div><button class="primary wide" data-next>继续</button>` : ""}
         </section>`;
     }
   } else if (page === "verbs" && verbTables[state.language]) {

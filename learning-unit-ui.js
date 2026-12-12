@@ -9,7 +9,7 @@ const unitCopy = {
   practice: ["强化练习", "Reinforcement"],
   complete: ["学习单元完成", "Unit complete"],
   wordMeaning: ["看单词，选释义", "Choose the meaning"],
-  meaningWord: ["看释义，选单词", "Choose the word"],
+  meaningWord: ["选单词", "Choose the word"],
   listenWord: ["听发音，选单词", "Listen and choose the word"],
   listenMeaning: ["听发音，选释义", "Listen and choose the meaning"],
   listenCloze: ["听例句，补全句子", "Listen and complete the sentence"],
@@ -167,6 +167,7 @@ function advanceLearningUnit(defer = false, auto = false) {
     return unit;
   });
   if (updated) {
+    if (activeLearningUnit()?.phase === "complete") playNotes([523, 659, 784, 1047, 1319]);
     view.querySelector(".unit-heading, .unit-report h1")?.focus({ preventScroll: true });
     if (!auto) window.scrollTo(0, 0);
   }
@@ -269,7 +270,7 @@ function renderLearningUnit(unit) {
       ["accuracy", accuracy], ["duration", `${minutes}:${String(seconds).padStart(2, "0")}`], ["attempts", unit.attempts]];
     view.innerHTML = `<section class="card hero unit-report"><div class="celebrate"><span aria-hidden="true">✦　★　✦</span>
       <img src="assets/moka-mascot.png" alt="" width="140" height="140">
-      <h1 tabindex="-1">${locale === "en" ? "Well done!" : "恭喜你！"}</h1>
+      <h1 tabindex="-1">Bravo!</h1>
       <p>${unit.review ? (locale === "en" ? "Review complete" : "本轮复习完成") : t("complete")} · ${percent}%</p></div>
       <dl class="unit-stats">${stats.map(([key, value]) => `<div><dt>${key === "size" && unit.review ? (locale === "en" ? "Review words" : "本轮复习") : t(key)}</dt><dd>${value}</dd></div>`).join("")}</dl>
       <h2>${t("difficult")}</h2>${difficult.length ? `<ul>${difficult.map(id => `<li>${escapeHtml(learningCardFor(id)?.term ?? id)}</li>`).join("")}</ul>`
@@ -283,15 +284,15 @@ function renderLearningUnit(unit) {
   const result = unit.feedback;
   let content;
   if (unit.phase === "cards") {
-    content = `<h1>${t("cards")} · ${unit.index + 1} / ${total}</h1>${card ? feedback(card, true, locale) + vocabularyAttribution(card) : ""}
+    content = `<h1 class="unit-intro">${t("cards")} · ${unit.index + 1} / ${total}</h1>${card ? feedback(card, true, locale) + vocabularyAttribution(card) : ""}
       ${button("next", "next", "primary")}`;
   } else if (question.unavailable) {
-    content = `<h1>${t(unit.phase)}</h1><p role="status">${t("noQuestion")}</p>${card ? feedback(card, true, locale) : ""}
+    content = `<p role="status">${t("noQuestion")}</p>${card ? feedback(card, true, locale) : ""}
       ${button("defer", "defer")}`;
   } else if (result) {
     const status = `<p role="status" tabindex="-1" data-unit-feedback class="answer-result ${result.correct ? "answer-success" : "answer-error"}">
       ${t(result.correct ? "correct" : "incorrect")}</p>`;
-    content = result.autoAt !== null ? status : `<h1>${t(unit.phase)}</h1><div class="unit-feedback">${status}
+    content = result.autoAt !== null ? status : `<div class="unit-feedback">${status}
       ${feedback(card, true, locale)}${vocabularyAttribution(card)}</div>${button("next", "next", "primary")}
       ${unit.phase === "practice" && !result.correct && unit.records[card.id].errors >= learningRules.deferAfterErrors
         ? button("defer", "defer") : ""}`;
@@ -307,7 +308,7 @@ function renderLearningUnit(unit) {
     const listening = listeningModes.has(question.mode);
     const meaningChoice = ["wordMeaning", "listenMeaning"].includes(question.mode);
     const meaningLang = locale === "en" ? "en" : "zh-CN";
-    content = `<p class="muted">${t(unit.phase)}</p><h1 class="unit-heading" tabindex="-1">${t(question.mode)}</h1>
+    content = `<h1 class="unit-heading" tabindex="-1">${t(question.mode)}</h1>
       ${question.fallback ? `<p class="muted" role="status">${t("fallback")}</p>` : ""}
       ${listening ? `<div class="play-prompt"><button type="button" class="play-button" data-unit-play aria-label="${t("play")}"><span aria-hidden="true">▶</span></button></div>`
         : `<p class="prompt" lang="${question.mode === "meaningWord" ? meaningLang : card.language}">${escapeHtml(question.prompt)}</p>`}
