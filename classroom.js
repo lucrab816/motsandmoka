@@ -1,6 +1,7 @@
 function createClassroom(view) {
   const sources = {
-    it: { title: "Italiano da zero", subtitle: "零基础迷你课堂", file: "lessons/italiano-da-zero.json?v=18" }
+    fr: { title: "Français de zéro", subtitle: "法语零基础课堂" },
+    it: { title: "Italiano da zero", subtitle: "零基础迷你课堂", file: "lessons/italiano-da-zero.json?v=19" }
   };
   const ui = {
     back: "返回课程", training: "返回训练中心", completed: "Completed", available: "Start lesson",
@@ -11,7 +12,15 @@ function createClassroom(view) {
     minutes: "min", failed: "The lessons could not load.", reload: "Try again", loading: "Loading lessons…"
   };
 
-  const courses = new Map();
+  const courses = new Map([["fr", {course: frenchCourse}]]);
+  let numberAnswers={};
+  function startNumbers(id){
+    if(id!=="10")return;
+    const course=courses.get(state.language)?.course;
+    if(!course)return;
+    numberAnswers={};
+    classroomNumbers.prepare(course.lessons.find(l=>l.id===id),course.language);
+  }
   let selectedLesson = null;
   let showCompletion = false;
   let dialogueAudio = null;
@@ -30,9 +39,10 @@ function createClassroom(view) {
     }).join("");
   }
 
-  function open() {
+  function open(id = null) {
+    startNumbers(id);
     stopDialogue();
-    selectedLesson = null;
+    selectedLesson = id;
     showCompletion = false;
   }
 
@@ -62,6 +72,7 @@ function createClassroom(view) {
       if (!response.ok) throw new Error("Course unavailable");
       return response.json();
     }).then(course => {
+      classroomNumbers.attach(course);
       courses.set(language, { course });
     }).catch(() => {
       courses.set(language, { error: true });
@@ -84,6 +95,7 @@ function createClassroom(view) {
     const { course } = result;
     const lesson = course.lessons.find(item => item.id === selectedLesson);
     if (!lesson) return catalog(course);
+    if (language === "fr") return renderFrenchLesson(lesson, localLesson(course, lesson), showCompletion, audioButton, dialogueControl, translatedLines, inlineTranslation, exercises);
     return showCompletion && localLesson(course, lesson).linkedCardIds
       ? completionPage(course, lesson) : lessonPage(course, lesson);
   }
@@ -93,7 +105,8 @@ function createClassroom(view) {
   }
 
   function localLesson(course, lesson) {
-    return state.classroomProgress[lessonKey(course, lesson)] ?? {};
+    const value=state.classroomProgress[lessonKey(course, lesson)] ?? {};
+    return lesson.id==="10" ? {...value,answers:{...value.answers,...numberAnswers}} : value;
   }
 
   function completedCount(course) {
@@ -352,6 +365,7 @@ function createClassroom(view) {
       ${lesson.vocabulary.length ? `<section class="card"><h2>${ui.vocabulary}</h2>${lines(lesson.vocabulary, language)}
         ${lesson.extraExpressions?.length ? `<h3>Extra expressions · 辅助表达</h3>${lines(lesson.extraExpressions, language)}` : ""}
       </section>` : ""}
+      ${classroomNumbers.panel(lesson,(zh,en)=>state.meaningLocale==="en"?en:zh)}
       <section class="card lesson-grammar"><h2>${ui.grammar}</h2>
         ${lesson.grammarText ? grammarSections(lesson.grammarText) : `
         <h3><span lang="en">${escapeHtml(lesson.grammar.title.en)}</span> · <span lang="zh">${escapeHtml(lesson.grammar.title.zh)}</span></h3>
@@ -392,6 +406,7 @@ function createClassroom(view) {
   }
 
   function navigateLesson(id, completion = false) {
+    if(!completion)startNumbers(id);
     stopDialogue();
     selectedLesson = id;
     showCompletion = completion;
@@ -407,6 +422,11 @@ function createClassroom(view) {
     const { classroomLesson, classroomSay, classroomQuestion, classroomChoice } = button.dataset;
     const course = courses.get(state.language)?.course;
     const lesson = course?.lessons.find(item => item.id === selectedLesson);
+    if (lesson && button.dataset.numberGroup) {
+      classroomNumbers.play(lesson,button);
+      return;
+    }
+    classroomNumbers.stop();
     if (button.hasAttribute("data-classroom-reload")) {
       courses.delete(state.language);
       render();
@@ -436,7 +456,7 @@ function createClassroom(view) {
         status.scrollIntoView({block:"nearest"});
         return;
       }
-      const cardIds = boundCardIds(lesson);
+      const cardIds = course.language === "fr" && lesson.id === "10" ? [] : boundCardIds(lesson);
       const valid = new Set(cardIds).size === cardIds.length &&
         cardIds.every(id => builtInById.get(id)?.language === course.language);
       if (valid && completeClassroomLesson(lessonKey(course, lesson), cardIds)) {
@@ -448,7 +468,6 @@ function createClassroom(view) {
       }
     } else if (lesson && classroomQuestion) {
       const id = lessonKey(course, lesson);
-      const previous = localLesson(course, lesson);
       const now = Date.now();
       const question = lesson.exercises.find(item => item.id === classroomQuestion);
       const choice = Number(classroomChoice);
@@ -456,7 +475,12 @@ function createClassroom(view) {
       const answer = question.options[question.answer][course.language];
       const pronunciation = question.pronunciation ??
         (answer?.startsWith("€") ? question.listening ?? answer : answer ?? question.listening);
-      state.classroomProgress[id] = { ...previous, answers: { ...previous.answers, [question.id]: { choice, at: now } } };
+      if(lesson.id==="10" && question.numberTask){
+        numberAnswers[question.id]={choice,at:now};
+      } else {
+        const saved=state.classroomProgress[id]??{};
+        state.classroomProgress[id]={...saved,answers:{...saved.answers,[question.id]:{choice,at:now}}};
+      }
       save();
       render();
       const selector = `[data-classroom-question="${classroomQuestion}"][data-classroom-choice="${classroomChoice}"]`;
