@@ -113,7 +113,7 @@ const germanModules = {
 const germanBaseCount = builtIn.filter(card => card.language === "de" && card.level === "C2" && !card.germanCategory).length;
 let page = "today";
 let session = null;
-let study = null;
+
 let editingPlan = false;
 let checkingAccount = true;
 let accountPlanStatus = "";
@@ -436,19 +436,6 @@ function feedback(card, showWord = true, locale = state.meaningLocale) {
     ${card.note ? `<p class="muted">${escapeHtml(card.note)}</p>` : ""}`;
 }
 
-function prepareMeanings() {
-  const card = study.cards[study.index];
-  if (!card) return;
-  const { languageCards } = selections();
-  const choices = card.source === "KELLY"
-    ? languageCards.filter(item => item.source === "KELLY" || item.source === "Mots & Moka" || item.custom)
-    : languageCards;
-  study.solution = learningMeaning(card, study.locale);
-  const others = choices.map(item => learningMeaning(item, study.locale)).filter(value => value && value !== study.solution);
-  study.options = shuffle([study.solution, ...shuffle([...new Set(others)]).slice(0, 3)]);
-  study.choice = null;
-}
-
 function levelOptions(language) {
   return courseLevels[language].map(level =>
     `<option ${level === state.levels[language] ? "selected" : ""}>${level}</option>`).join("");
@@ -604,7 +591,7 @@ languageSelect.innerHTML = Object.entries(languageSwitchLabels).map(([id, label]
 
 function render() {
   if (page !== "classroom" || editingPlan || checkingAccount || !state.setupComplete) classroom.stopDialogue();
-  const inSession = Boolean(learningOpen || study?.cards[study.index] || session?.queue.length);
+  const inSession = Boolean(learningOpen || session?.queue.length);
   document.body.classList.toggle("in-session", inSession);
   languageButton.hidden = checkingAccount || !state.setupComplete || editingPlan || inSession;
   languageSelect.value = state.language;
@@ -628,28 +615,6 @@ function render() {
 
   if (learningOpen && activeLearningUnit()) {
     renderLearningUnit(activeLearningUnit());
-  } else if (study) {
-    const card = study.cards[study.index];
-    const english = study.locale === "en";
-    if (!card) {
-      view.innerHTML = `<section class="card hero"><h1>${english ? "Review complete" : "本轮完成"}</h1>
-        <p>${english ? `${study.index} reviewed` : `复习了 ${study.index} 个词。`}</p>
-        <button class="wide" data-page="${page}">${english ? "Back to review" : "返回复习"}</button></section>`;
-    } else {
-      const correct = study.choice === study.solution;
-      const title = english ? "Review vocabulary" : "复习单词";
-      view.innerHTML = `<section class="card learning-card" aria-label="${title}">${sessionProgress(study.index, study.cards.length)}
-        <h1>${title}</h1>
-        ${study.revealed ? `<p role="status" tabindex="-1" data-study-feedback class="answer-result ${correct ? "answer-success" : "answer-error"}">
-          ${correct ? unitText("correct", study.locale) : (english ? "Correct meaning: " : "正确释义：") + escapeHtml(study.solution)}</p>
-          ${feedback(card, true, study.locale)}${vocabularyAttribution(card)}
-          <div class="choices answered-choices">${study.options.map(choice => `<button type="button" disabled class="${choice === study.solution ? "correct" : choice === study.choice ? "incorrect" : ""}">${escapeHtml(choice)}</button>`).join("")}</div>
-          <button class="primary wide" data-study-next>${english ? "Next word" : "下一个词"} <span aria-hidden="true">→</span></button>`
-          : `<div class="flex"><p class="word" lang="${card.language}">${escapeHtml(card.term)}</p>${wordAudioButton(card)}</div>
-          <div class="choices">${study.options.map(choice => `<button data-meaning="${escapeHtml(choice)}">${escapeHtml(choice)}</button>`).join("")}</div>
-          <button class="wide" data-forgot>${english ? "I forgot" : "忘了"}</button>`}
-        </section>`;
-    }
   } else if (session) {
     const card = session.queue[0];
     if (!card) {
@@ -698,7 +663,9 @@ function render() {
   } else if (page === "review") {
     view.innerHTML = `<h1 class="review-title">复习</h1>${germanCoursePicker()}
       <div class="counts overview-counts"><div><strong>${pendingConsolidation.length}</strong>今日待巩固 <span aria-hidden="true">🌱</span></div><div><strong>${due.length}</strong>到期旧词 <span aria-hidden="true">⏰</span></div></div>
-      ${due.length || pendingConsolidation.length ? '<button class="wide review-action" data-study="review">开始复习</button>' : ""}`;
+      ${activeLearningUnit() && activeLearningUnit().phase !== "complete"
+        ? '<button class="wide review-action" data-study="review">继续复习 · Resume</button>'
+        : due.length || pendingConsolidation.length ? '<button class="wide review-action" data-study="review">开始复习</button>' : ""}`;
   } else if (page === "training") {
     view.innerHTML = `<h1 class="review-title">训练中心</h1>
       <section class="card hero training-card">
@@ -764,7 +731,7 @@ function selectCourse(language, level, dailyGoal = state.dailyGoal) {
   returnWord = null;
   page = "today";
   session = null;
-  study = null;
+
   window.speechSynthesis?.cancel();
   save();
   render();
@@ -846,35 +813,12 @@ function speakText(text, language, button, rate, callbacks = {}) {
   }
 }
 
-function advanceStudy() {
-  const card = study.cards[study.index];
-  const now = new Date(study.answeredAt);
-  const day = dayKey(now);
-  const updateHistory = current => {
-    const previous = current.history[card.id];
-    if (needsConsolidation(previous, day)) {
-      current.history[card.id] = { ...previous, consolidatedOn: day };
-    } else if (isDue(previous, day, now.getTime())) {
-      const step = study.choice === study.solution ? Math.min(previous.step + 1, intervals.length - 1) : 0;
-      current.history[card.id] = { ...previous, step, due: reviewDate(now, step), reviewedAt: now.getTime() };
-    }
-    return current;
-  };
-  if (persistStudyState(updateHistory)) globalThis.scheduleProgressSync?.();
-  else state = updateHistory(state);
-  study.index++;
-  prepareMeanings();
-  study.revealed = false;
-  window.speechSynthesis?.cancel();
-  render();
-  window.scrollTo(0, 0);
-}
-
 function submitTrainingAnswer(answer) {
   if (!session?.queue.length || session.answer !== null) return;
   session.answer = answer;
   const card = session.queue[0];
   const correct = correctTrainingAnswer();
+  playResultTone(correct);
   if (!correct) session.wrong.add(card.id);
   render();
   const readSentence = session.cloze || (!session.listening && !session.recall && !session.spelling && !card.picture);
@@ -890,7 +834,7 @@ settings.addEventListener("click", () => settingsDialog.showModal());
 document.addEventListener("click", event => {
   const button = event.target.closest("button");
   if (!button) return;
-  const { level, plan, page: target, start, study: studyMode, meaning, option, say, sentence, verbCard, verbLookup, verbAudio, spellingKey } = button.dataset;
+  const { level, plan, page: target, start, study: studyMode, option, say, sentence, verbCard, verbLookup, verbAudio, spellingKey } = button.dataset;
   const { unit, unitChoice, unitSerial } = button.dataset;
   if (unit === "report" && activeLearningUnit()?.phase === "complete") {
     learningOpen = true;
@@ -924,7 +868,7 @@ document.addEventListener("click", event => {
     if (target === "classroom") classroom.open();
     page = target;
     session = null;
-    study = null;
+
     window.speechSynthesis?.cancel();
     render();
     window.scrollTo(0, 0);
@@ -961,21 +905,7 @@ document.addEventListener("click", event => {
     }
     pauseLearningUnit();
     const cards = [...due, ...pendingConsolidation];
-    page = "review";
-    study = cards.length ? { cards, locale: state.meaningLocale, index: 0, revealed: false } : null;
-    if (study) prepareMeanings();
-    render();
-    window.scrollTo(0, 0);
-  } else if ((meaning !== undefined || button.hasAttribute("data-forgot")) && study && !study.revealed) {
-    study.choice = meaning;
-    study.answeredAt = Date.now();
-    const card = study.cards[study.index];
-    study.revealed = true;
-    render();
-    speak(card, false, view.querySelector("[data-say]"));
-    view.querySelector("[data-study-feedback]")?.focus({ preventScroll: true });
-  } else if (button.hasAttribute("data-study-next") && study?.revealed) {
-    advanceStudy();
+    openLearningUnit(cards, false, true);
   } else if (start === "training") {
     const { learned } = selections();
     begin(shuffle(learned).slice(0, 10));

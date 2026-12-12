@@ -103,7 +103,7 @@
     page = "today";
     verbQuery = "";
     returnWord = null;
-    study = null;
+
     session = null;
     render();
     window.scrollTo(0, 0);
@@ -151,7 +151,7 @@
           persistStudyState();
         }
         accountPlanStatus = "";
-        if ((openingAccount || progressChanged) && !study && !session && !editingPlan) render();
+        if ((openingAccount || progressChanged) && !learningOpen && !session && !editingPlan) render();
         if (openingAccount && dialog.open) dialog.close();
         openingAccount = false;
         status.textContent = "已同步";

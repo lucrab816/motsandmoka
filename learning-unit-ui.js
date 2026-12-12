@@ -12,6 +12,7 @@ const unitCopy = {
   meaningWord: ["看释义，选单词", "Choose the word"],
   listenWord: ["听发音，选单词", "Listen and choose the word"],
   listenMeaning: ["听发音，选释义", "Listen and choose the meaning"],
+  listenCloze: ["听例句，补全句子", "Listen and complete the sentence"],
   cloze: ["选出适合例句的词", "Complete the sentence"],
   next: ["继续", "Continue"],
   exit: ["退出并保存进度", "Exit and save progress"],
@@ -44,6 +45,7 @@ function unitText(key, locale = state.meaningLocale) {
 function learningScope() {
   const language = state.language;
   const level = state.levels[language];
+  if (page === "review") return "review/" + language + (language === "de" ? "/" + state.germanModule + "/" + state.germanCategory : "");
   return language === "de" ? [language, level, state.germanModule, state.germanCategory].join("/")
     : [language, level].join("/");
 }
@@ -91,19 +93,25 @@ function mutateLearningUnit(change, expected = activeLearningUnit(), show = true
   return changed;
 }
 
-function openLearningUnit(cards, retry = false) {
+function openLearningUnit(cards, retry = false, review = false) {
+  page = review ? "review" : "today";
   const existing = activeLearningUnit();
   if (!existing && !cards.length) return;
   if (existing?.phase === "complete" && !cards.length) return;
-  page = "today";
   learningOpen = true;
   learningClock = document.hidden ? null : Date.now();
   if (existing && existing.phase !== "complete") {
     render();
   } else {
-    mutateLearningUnit(() => ({
-      ...makeLearningUnit(cards, state.meaningLocale, Date.now()), retry
-    }));
+    mutateLearningUnit(() => {
+      const unit = { ...makeLearningUnit(cards, state.meaningLocale, Date.now()), retry, review };
+      if (review) {
+        unit.phase = "first";
+        unit.queue = [...unit.ids];
+        loadNextUnitQuestion(unit);
+      }
+      return unit;
+    });
   }
   window.scrollTo(0, 0);
 }
@@ -147,7 +155,7 @@ function advanceLearningUnit(defer = false, auto = false) {
         if (!unit.current.unavailable && (unit.phase === "first" || unit.feedback?.correct ||
             record.errors < learningRules.deferAfterErrors)) return null;
         record.status = "deferred";
-        current.learningPending = { ...current.learningPending, [unit.current.cardId]: true };
+        if (!unit.review) current.learningPending = { ...current.learningPending, [unit.current.cardId]: true };
       }
       if (unit.phase === "practice" && record.status === "pending") unit.queue.push(unit.current.cardId);
       if (unit.phase === "first" && !unit.queue.length) {
@@ -171,13 +179,24 @@ function submitLearningChoice(serial, index) {
         !applyLearningAnswer(unit, unit.current.options?.[index], Date.now())) return null;
     const id = unit.current.cardId;
     if (unit.records[id].status === "passed") {
-      if (!current.history[id]) current.history = { ...current.history, [id]: newStudyEntry(new Date()) };
+      if (unit.review) {
+        const previous = current.history[id];
+        const now = new Date();
+        const day = dayKey(now);
+        if (needsConsolidation(previous, day)) {
+          current.history[id] = { ...previous, consolidatedOn: day };
+        } else if (isDue(previous, day, now.getTime())) {
+          const step = unit.records[id].errors ? 0 : Math.min(previous.step + 1, intervals.length - 1);
+          current.history[id] = { ...previous, step, due: reviewDate(now, step), reviewedAt: now.getTime() };
+        }
+      } else if (!current.history[id]) current.history = { ...current.history, [id]: newStudyEntry(new Date()) };
       if (current.learningPending[id]) current.learningPending = { ...current.learningPending, [id]: false };
       passed = true;
     }
     return unit;
   });
   if (!changed) return;
+  playResultTone(activeLearningUnit().feedback.correct);
   if (passed) globalThis.scheduleProgressSync?.();
   const unit = activeLearningUnit();
   const card = learningCardFor(unit.current.cardId);
@@ -217,7 +236,7 @@ function playLearningQuestion(button) {
       else view.querySelector("[data-unit-play]")?.focus({ preventScroll: true });
     }
   }
-  speakText(card.term, card.language, button, 0.9, {
+  speakText(question.mode === "listenCloze" ? fullSentence(card) : card.term, card.language, button, 0.9, {
     onPlayed: () => changeAudio("played"),
     onFailure: () => changeAudio("failed")
   });
@@ -230,11 +249,12 @@ function renderLearningUnit(unit) {
   const total = unit.ids.length;
   const passed = unit.ids.filter(id => unit.records[id].status === "passed").length;
   const deferred = unit.ids.filter(id => unit.records[id].status === "deferred").length;
+  const percent = unitPercent(unit);
   const progress = `<div class="session-progress">
     <button type="button" class="exit-session" data-unit="exit" aria-label="${t("exit")}">×</button>
-    <div class="progress-center"><p>${t("passed")} ${passed} / ${total}</p>
-      <div class="progress-track" style="--progress:${100 * passed / total}%">
-        <progress max="${total}" value="${passed}" aria-label="${t("passed")}"></progress>
+    <div class="progress-center"><p>${percent}%</p>
+      <div class="progress-track" style="--progress:${percent}%">
+        <progress max="100" value="${percent}" aria-label="${t("passed")}"></progress>
         <img src="assets/moka-mascot.png" alt="" class="progress-sticker">
       </div>
     </div></div>`;
@@ -247,12 +267,15 @@ function renderLearningUnit(unit) {
     const accuracy = unit.attempts ? `${Math.round(100 * unit.correct / unit.attempts)}%` : "—";
     const stats = [[unit.retry ? "retries" : "size", total], ["passed", passed], ["pending", deferred],
       ["accuracy", accuracy], ["duration", `${minutes}:${String(seconds).padStart(2, "0")}`], ["attempts", unit.attempts]];
-    view.innerHTML = `<section class="card hero unit-report"><h1 tabindex="-1">${t("complete")}</h1>
-      <dl class="unit-stats">${stats.map(([key, value]) => `<div><dt>${t(key)}</dt><dd>${value}</dd></div>`).join("")}</dl>
+    view.innerHTML = `<section class="card hero unit-report"><div class="celebrate"><span aria-hidden="true">✦　★　✦</span>
+      <img src="assets/moka-mascot.png" alt="" width="140" height="140">
+      <h1 tabindex="-1">${locale === "en" ? "Well done!" : "恭喜你！"}</h1>
+      <p>${unit.review ? (locale === "en" ? "Review complete" : "本轮复习完成") : t("complete")} · ${percent}%</p></div>
+      <dl class="unit-stats">${stats.map(([key, value]) => `<div><dt>${key === "size" && unit.review ? (locale === "en" ? "Review words" : "本轮复习") : t(key)}</dt><dd>${value}</dd></div>`).join("")}</dl>
       <h2>${t("difficult")}</h2>${difficult.length ? `<ul>${difficult.map(id => `<li>${escapeHtml(learningCardFor(id)?.term ?? id)}</li>`).join("")}</ul>`
         : `<p class="muted">${t("noDifficult")}</p>`}
-      ${passed ? `<button type="button" class="primary wide" data-study="review">${t("review")}</button>` : ""}
-      ${button("exit", "done")}</section>`;
+      ${passed && !unit.review ? `<button type="button" class="primary wide" data-study="review">${t("review")}</button>` : ""}
+      ${unit.review ? '<button class="wide" data-page="review">返回复习 · Back</button>' : button("exit", "done")}</section>`;
     return;
   }
   const card = learningCardFor(unit.phase === "cards" ? unit.ids[unit.index] : unit.current?.cardId);
@@ -288,6 +311,8 @@ function renderLearningUnit(unit) {
       ${question.fallback ? `<p class="muted" role="status">${t("fallback")}</p>` : ""}
       ${listening ? `<div class="play-prompt"><button type="button" class="play-button" data-unit-play aria-label="${t("play")}"><span aria-hidden="true">▶</span></button></div>`
         : `<p class="prompt" lang="${question.mode === "meaningWord" ? meaningLang : card.language}">${escapeHtml(question.prompt)}</p>`}
+      ${question.mode === "listenCloze" && question.played ? `<p class="prompt">${escapeHtml(question.prompt)}</p>` : ""}
+      ${["cloze", "listenCloze"].includes(question.mode) ? `<details class="unit-hint"><summary>💡 ${locale === "en" ? "Hint" : "提示"}</summary><p lang="zh-CN">${escapeHtml(card.exampleZh)}</p></details>` : ""}
       ${!listening || question.played ? `<div class="choices">${question.options.map((option, index) => `<button type="button" data-unit-choice="${index}" data-unit-serial="${question.serial}"
         lang="${meaningChoice ? meaningLang : card.language}">${escapeHtml(option)}</button>`).join("")}</div>` : ""}`;
   }

@@ -16,7 +16,7 @@ def data_url(path, media_type):
 
 def build():
     html = (ROOT / "index.html").read_text()
-    html = html.replace("<title>Mots &amp; Moka", "<title>Learning Engine 2.0 Preview | Mots &amp; Moka")
+    html = html.replace("<title>Mots &amp; Moka", "<title>Learning Engine 2.1 Preview | Mots &amp; Moka")
     css = (ROOT / "style.css").read_text()
     html = re.sub(r'<link rel="stylesheet" href="style\.css[^"]*">', lambda _: f"<style>\n{css}\n</style>", html)
     course = (ROOT / "lessons/italiano-da-zero.json").read_text()
@@ -31,7 +31,7 @@ def build():
             return '<script>checkingAccount = false; render();</script>'
         source = (ROOT / path).read_text()
         if path == "app.js":
-            source = source.replace('"parole-local-v1"', '"moka-learning-engine-2-preview-v1"')
+            source = source.replace('"parole-local-v1"', '"moka-learning-engine-21-preview-v1"')
         if path == "classroom.js":
             source = source.replace("fetch(source.file)", 'Promise.resolve({ ok: true, json: () => JSON.parse(document.getElementById("preview-course").textContent) })')
         source = source.replace("assets/moka-mascot.png", mascot)
@@ -45,7 +45,7 @@ def build():
     html = re.sub(r'<p[^>]+id="sync-notice"[\s\S]*?</p>', "", html)
     html = html.replace(
         '<div class="brand">Mots &amp; Moka</div>',
-        '<div class="brand">Mots &amp; Moka <small>2.0 体验版</small></div>'
+        '<div class="brand">Mots &amp; Moka <small>2.1 体验版</small></div>'
     )
     course_json = json.dumps(json.loads(course), ensure_ascii=False).replace("<", "\\u003c")
     return html.replace("</body>", f'<script type="application/json" id="preview-course">{course_json}</script>\n{inline}\n</body>')

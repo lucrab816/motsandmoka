@@ -232,3 +232,11 @@ body:has(nav:not([hidden]) button[aria-current="page"]:not([data-page="today"]))
 .unit-stats dt{font-size:.875rem;overflow-wrap:anywhere}
 .unit-stats dd{margin:4px 0 0;font-size:1.28rem;font-weight:650;font-variant-numeric:tabular-nums}
 .unit-report ul{padding-inline-start:22px}
+
+.celebrate{text-align:center;background:linear-gradient(155deg,#f6efff,#fff7e7);border-radius:20px;padding:20px 10px 12px}
+.celebrate span{display:block;color:#db9427;font-size:26px}
+.celebrate img{display:block;margin:auto;object-fit:contain}
+.celebrate h1{margin:0;color:#693dad}
+.unit-hint{margin:12px 0;color:#68429b}
+.unit-hint summary{cursor:pointer;min-height:40px;padding:8px 0}
+.unit-hint p{margin:4px 0 12px;overflow-wrap:anywhere}

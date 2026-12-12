@@ -86,12 +86,18 @@ for (const [language, level] of [["it", "C1"], ["fr", "A2"], ["de", "C2"]]) {
   for (const locale of ["zh", "en"]) {
     const ids = startTest(language, level, locale, learningRules.unitSize);
     flipCards(ids);
+    const variants = [];
     for (const id of ids) {
+      if (activeLearningUnit().current.mode.endsWith("loze")) {
+        variants.push(activeLearningUnit().current.mode);
+        check(view.innerHTML.includes("unit-hint"), "cloze has hint");
+      }
       check(activeLearningUnit().current.cardId === id, "first round covers all in original order");
       answer(true);
       check(activeLearningUnit().feedback.autoAt === null && view.innerHTML.includes("unit-feedback"), "first round always shows full card");
       advanceLearningUnit();
     }
+    check(variants.join() === "cloze,listenCloze,cloze,listenCloze,cloze", "alternate cloze");
     while (activeLearningUnit().phase !== "complete") {
       const serial = activeLearningUnit().current.serial;
       answer(true);
@@ -181,6 +187,23 @@ check(normalizedPos("VER:pres") === "verb" && normalizedPos("n") === "noun" &&
 check(cardMetadata({ pos: "NOM", gender: "阴性", ipa: "x", language: "fr", term: "x" }, "en") ===
   "noun (feminine) · /x/", "POS precedes IPA and gender appears once");
 check(cardMetadata({ pos: "adv", term: "la x", language: "it" }, "zh") === "副词", "no inferred noun POS");
+pauseLearningUnit();
+const reviewIds = gapIds.slice(0, 2);
+for (const id of reviewIds) state.history[id] = newStudyEntry(new Date());
+save();
+openLearningUnit(reviewIds.map(learningCardFor), false, true);
+check(activeLearningUnit().phase === "first", "review starts with questions");
+answer(false);
+advanceLearningUnit();
+answer(true);
+check(unitPercent(activeLearningUnit()) === 16, "fractional progress");
+advanceLearningUnit();
+while (activeLearningUnit().phase !== "complete") {
+  answer(true);
+  tick(500);
+}
+check(activeLearningUnit().attempts === 7 && unitPercent(activeLearningUnit()) === 100, "review repeats missed word");
+check(reviewIds.every(id => state.history[id].consolidatedOn), "consolidated once");
 print("Checkpoints, audio-failure fallback, deferred retry, retry gap, POS, and review introduction passed.");
 """
 

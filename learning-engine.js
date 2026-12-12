@@ -9,7 +9,7 @@ const learningRules = Object.freeze({
 });
 
 const learningModes = ["wordMeaning", "meaningWord", "listenWord", "listenMeaning", "cloze"];
-const listeningModes = new Set(["listenWord", "listenMeaning"]);
+const listeningModes = new Set(["listenWord", "listenMeaning", "listenCloze"]);
 const posAliases = {
   noun: "n n:sg n:pl nom nc nn noun",
   proper: "np npr proper propn",
@@ -120,11 +120,24 @@ function setLearningQuestion(unit, card, pool, hasAudio, fallback = false) {
     !record.streak.some(mode => listeningModes.has(mode));
   const rank = mode => Number(record.streak.includes(mode)) * 4 + Number(mode === record.lastMode) * 2 +
     Number(needsListening && !listeningModes.has(mode)) * 8;
+  const slot = unit.ids.indexOf(card.id) % 2;
+  if (record.streak.length !== slot && learningCloze(card) && !record.audioUnavailable) {
+    preferred.splice(preferred.indexOf("cloze"), 1);
+  }
   preferred.sort((a, b) => rank(a) - rank(b));
   if (record.audioUnavailable && !learningCloze(card) && learningRules.distinctModes > 2) return false;
+  // Reserve one of the normal three answers for a cloze, alternating its presentation.
+  if (record.streak.length === slot && learningCloze(card) && (!needsListening || unit.listenNext) &&
+      !record.streak.includes("cloze") && !record.streak.includes("listenCloze")) {
+    preferred.unshift("cloze");
+  }
   for (const mode of preferred) {
     const question = learningQuestion(mode, card, pool, unit.locale);
     if (question) {
+      if (mode === "cloze") {
+        if (unit.listenNext && !record.audioUnavailable) question.mode = "listenCloze";
+        unit.listenNext = !unit.listenNext;
+      }
       unit.current = { ...question, serial: ++unit.serial, fallback };
       return true;
     }
@@ -142,6 +155,7 @@ function applyLearningAnswer(unit, answer, now) {
   record.attempts++;
   record.lastMode = question.mode;
   if (correct) {
+    record.readyAt = 0;
     unit.correct++;
     record.streak.push(question.mode);
     if (record.streak.length >= learningRules.correctInARow &&
@@ -165,9 +179,47 @@ function applyLearningAnswer(unit, answer, now) {
 function nextLearningCard(unit) {
   if (!unit.queue.length) return null;
   if (unit.phase === "first") return unit.queue.shift();
+  const retry = unit.queue.findIndex(id => unit.records[id].readyAt > 0 && unit.records[id].readyAt <= unit.attempts);
+  if (retry >= 0) return unit.queue.splice(retry, 1)[0];
   const next = unit.queue.findIndex(id => unit.records[id].readyAt <= unit.attempts);
   // If everyone is cooling down, use the earliest eligible retry instead of stalling.
   const index = next === -1 ? unit.queue.reduce((best, id, i) =>
     unit.records[id].readyAt < unit.records[unit.queue[best]].readyAt ? i : best, 0) : next;
   return unit.queue.splice(index, 1)[0];
+}
+
+function unitPercent(unit) {
+  const target = learningRules.correctInARow;
+  const earned = unit.ids.reduce((sum, id) => {
+    const record = unit.records[id];
+    return sum + (record.status === "passed" ? target : Math.min(target - 1, record.streak.length));
+  }, 0);
+  return Math.floor(100 * earned / (target * unit.ids.length));
+}
+
+let feedbackAudio;
+function playResultTone(correct) {
+  const Audio = window.AudioContext || window.webkitAudioContext;
+  if (!Audio) return;
+  try {
+    feedbackAudio ??= new Audio();
+    const context = feedbackAudio;
+    if (context.state === "suspended") context.resume().catch(() => {});
+    const notes = correct ? [659, 988] : [410, 260];
+    notes.forEach((hz, index) => {
+      const start = context.currentTime + 0.13 * index;
+      const oscillator = context.createOscillator();
+      const gain = context.createGain();
+      oscillator.frequency.setValueAtTime(hz, start);
+      if (!correct) oscillator.frequency.exponentialRampToValueAtTime(hz * 0.73, start + 0.15);
+      gain.gain.setValueAtTime(0.001, start);
+      gain.gain.exponentialRampToValueAtTime(0.12, start + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.21);
+      oscillator.connect(gain).connect(context.destination);
+      oscillator.start(start);
+      oscillator.stop(start + 0.22);
+    });
+  } catch {
+    // Sound is optional on devices with restricted audio playback.
+  }
 }
