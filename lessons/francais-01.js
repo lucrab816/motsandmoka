@@ -126,7 +126,12 @@ const frenchCourse = {
       },
       "readings": [
         {
-          "id": "full",
+          "id": "entrance",
+          "type": "dialogue",
+          "audio": null,
+          "title": "À l'entrée",
+          "zh": "在楼门口",
+          "en": "At the entrance",
           "lines": [
             {
               "speaker": "Bernard",
@@ -169,7 +174,17 @@ const frenchCourse = {
               "fr": "Enchanté !",
               "en": "Nice to meet you!",
               "zh": "很高兴认识您！"
-            },
+            }
+          ]
+        },
+        {
+          "id": "upstairs",
+          "type": "dialogue",
+          "audio": null,
+          "title": "À l'étage",
+          "zh": "在楼上",
+          "en": "Upstairs",
+          "lines": [
             {
               "speaker": "Anna",
               "fr": "Salut, Camille !",
@@ -414,7 +429,7 @@ const frenchCourse = {
 };
 
 // Reuse classroom event delegation, history and speech controls.
-function renderFrenchLesson(lesson, progress, completed, audioButton) {
+function renderFrenchLesson(lesson, progress, completed, audioButton, dialogueControl) {
   const locale = state.meaningLocale === "en" ? "en" : "zh";
   const t = (zh, en) => locale === "en" ? en : zh;
   const tr = item => escapeHtml(item.fr || item[locale]);
@@ -433,7 +448,17 @@ function renderFrenchLesson(lesson, progress, completed, audioButton) {
       <p>${t("第一课已完成","Lesson 01 complete")} · ${linked} / 6 ${t("已加入复习","in review")}</p></section>
       ${panel(t("核心表达","Key words"),rows(words))}${back}`;
   }
-  const lines = lesson.readings[0].lines;
+  const dialogue = lesson.readings.map(scene => {
+    const {icon} = dialogueControl(scene.id);
+    const label = icon === "⏸" ? t("暂停对话","Pause dialogue") : t("播放完整对话","Play full dialogue");
+    return `<section class="card">
+      <div class="lesson-reading-header">
+        <h2><span lang="fr">${escapeHtml(scene.title)}</span> · ${tr(scene)}</h2>
+        <button type="button" class="lesson-play dialogue-play" data-classroom-dialogue="${scene.id}" aria-label="${label} · ${escapeHtml(scene.title)}"><span aria-hidden="true">${icon}</span></button>
+      </div>
+      ${rows(scene.lines)}
+    </section>`;
+  }).join("");
   const quiz = lesson.exercises.map((q,i) => {
     const choice = progress.answers?.[q.id]?.choice;
     const answered = choice !== undefined;
@@ -451,9 +476,7 @@ function renderFrenchLesson(lesson, progress, completed, audioButton) {
     <p class="lesson-meta">Français de zéro · Pre-A1 · 10–15 min</p>
     <h2>${t("学习目标","Learning objective")}</h2>${paragraph(lesson.objective)}
     <p class="muted lesson-translation">${tr(lesson.scene)}</p></section>
-    ${panel(t("对话","Dialogue"),`<button class="lesson-play" data-classroom-dialogue="full">▶ ${t("播放完整对话","Play full dialogue")}</button>
-    <h3>À l'entrée · ${t("在楼门口","At the entrance")}</h3>${rows(lines.slice(0,7))}
-    <h3>À l'étage · ${t("在楼上","Upstairs")}</h3>${rows(lines.slice(7))}`)}
+    <div role="group" aria-label="${t("对话","Dialogue")}">${dialogue}</div>
     ${panel(t("核心表达","Key words"),rows(words))}
     ${panel(t("发音小课堂","Mini phonetics"),`<h3>/ɔ̃/</h3>${paragraph(lesson.phonetics)}${rows([{fr:"bonjour"}])}`)}
     ${panel(t("微语法","Mini grammar"),`<h3>${t("正式与非正式","Formal &amp; informal")}</h3>
