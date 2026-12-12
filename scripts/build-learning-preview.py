@@ -19,7 +19,8 @@ def build():
     css = (ROOT / "style.css").read_text()
     html = re.sub(r'<link rel="stylesheet" href="style\.css[^"]*">', lambda _: f"<style>\n{css}\n</style>", html)
     course = (ROOT / "lessons/italiano-da-zero.json").read_text()
-    course = re.sub(r'assets/(italian_lesson[^"]+\.mp3)', lambda m: data_url(m.group(0), "audio/mpeg"), course)
+    # Only the playable audio field needs bytes. Keep audioPath as source metadata.
+    course = re.sub(r'("audio"\s*:\s*")(assets/italian_lesson[^"]+\.mp3)', lambda m: m[1]+data_url(m[2], "audio/mpeg"), course)
     cover = data_url("assets/italiano-da-zero-ciao.webp", "image/webp")
     course = course.replace("assets/italiano-da-zero-ciao.webp", cover)
     mascot = data_url("assets/moka-mascot.png", "image/png")
