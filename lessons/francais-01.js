@@ -121,8 +121,8 @@ const frenchCourse = {
         "zh": "我能问候邻居或朋友，用两种简单方式介绍自己，并询问、回应对方的近况。"
       },
       "scene": {
-        "en": "Anna arrives at her new apartment in Lyon. At the entrance, she meets Bernard, a neighbour who runs the local bakery. Upstairs, she meets her roommate Camille.",
-        "zh": "Anna 来到里昂的新住所。在楼门口，她遇见了经营街区面包店的邻居 Bernard。上楼后，她见到了室友 Camille。"
+        "en": "Anna arrives at her new apartment in Lyon. At the entrance, she meets her neighbour Bernard. Upstairs, she meets her roommate Camille.",
+        "zh": "Anna 来到里昂的新住所。在楼门口，她遇见了邻居 Bernard。上楼后，她见到了室友 Camille。"
       },
       "readings": [
         {
@@ -453,7 +453,10 @@ function renderFrenchLesson(lesson, progress, completed, audioButton, dialogueCo
     const label = icon === "⏸" ? t("暂停对话","Pause dialogue") : t("播放完整对话","Play full dialogue");
     return `<section class="card">
       <div class="lesson-reading-header">
-        <h2><span lang="fr">${escapeHtml(scene.title)}</span> · <span lang="en">${escapeHtml(scene.en)}</span> · <span lang="zh">${escapeHtml(scene.zh)}</span></h2>
+        <div>
+          <h2 lang="fr">${escapeHtml(scene.title)}</h2>
+          ${inlineTranslation(scene)}
+        </div>
         <button type="button" class="lesson-play dialogue-play" data-classroom-dialogue="${scene.id}" aria-label="${label} · ${escapeHtml(scene.title)}"><span aria-hidden="true">${icon}</span></button>
       </div>
       ${rows(scene.lines)}
