@@ -6,7 +6,6 @@ from pathlib import Path
 import re
 
 ROOT = Path(__file__).resolve().parents[1]
-PAGES = "https://lucrab816.github.io/motsandmoka/"
 
 
 def data_url(path, media_type):
@@ -20,7 +19,7 @@ def build():
     css = (ROOT / "style.css").read_text()
     html = re.sub(r'<link rel="stylesheet" href="style\.css[^"]*">', lambda _: f"<style>\n{css}\n</style>", html)
     course = (ROOT / "lessons/italiano-da-zero.json").read_text()
-    course = re.sub(r'assets/(italian_lesson[^"]+\.mp3)', lambda m: PAGES + m.group(0), course)
+    course = re.sub(r'assets/(italian_lesson[^"]+\.mp3)', lambda m: data_url(m.group(0), "audio/mpeg"), course)
     cover = data_url("assets/italiano-da-zero-ciao.webp", "image/webp")
     course = course.replace("assets/italiano-da-zero-ciao.webp", cover)
     mascot = data_url("assets/moka-mascot.png", "image/png")
@@ -54,8 +53,13 @@ def build():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--release", action="store_true")
     args = parser.parse_args()
-    args.output.write_text(build(), encoding="utf-8")
+    html = build()
+    if args.release:
+        html = html.replace("Learning Engine 2.1 Preview | ", "").replace(" <small>2.1 体验版</small>", "")
+        html = html.replace("moka-learning-engine-21-preview-v1", "parole-local-v1")
+    args.output.write_text(html, encoding="utf-8")
 
 
 if __name__ == "__main__":
