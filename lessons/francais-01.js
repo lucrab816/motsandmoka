@@ -128,7 +128,7 @@ const frenchCourse = {
         {
           "id": "entrance",
           "type": "dialogue",
-          "audio": null,
+          "audio": "assets/french_lesson_01_dialogue_a.mp3",
           "title": "À l'entrée",
           "zh": "在楼门口",
           "en": "At the entrance",
@@ -180,7 +180,7 @@ const frenchCourse = {
         {
           "id": "upstairs",
           "type": "dialogue",
-          "audio": null,
+          "audio": "assets/french_lesson_01_dialogue_b.mp3",
           "title": "À l'étage",
           "zh": "在楼上",
           "en": "Upstairs",

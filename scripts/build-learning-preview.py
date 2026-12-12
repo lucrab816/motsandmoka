@@ -30,6 +30,10 @@ def build():
         if path == "progress-sync.js":
             return '<script>checkingAccount = false; render();</script>'
         source = (ROOT / path).read_text()
+        if path == "lessons/francais-01.js":
+            for part in "ab":
+                audio = f"assets/french_lesson_01_dialogue_{part}.mp3"
+                source = source.replace(audio, data_url(audio, "audio/mpeg"))
         if path == "app.js":
             source = source.replace('"parole-local-v1"', '"moka-learning-engine-21-preview-v1"')
         if path == "classroom.js":
