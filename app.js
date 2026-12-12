@@ -2,10 +2,6 @@ const languages = { fr: "法语", it: "意大利语", de: "德语" };
 const levels = ["A1", "A2", "B1", "B2", "C1", "C2"];
 const courseLevels = { fr: levels, it: levels, de: ["C2"] };
 const speechLocales = { fr: "fr-FR", it: "it-IT", de: "de-DE" };
-const germanPartsOfSpeech = {
-  verb: "动词", noun: "名词", adjective: "形容词", adverb: "副词",
-  conjunction: "连词", phrase: "固定表达", pronoun: "代词"
-};
 const navigation = document.querySelector("#navigation");
 const settings = document.querySelector("#settings");
 const settingsDialog = document.querySelector("#settings-dialog");
@@ -19,7 +15,10 @@ let activeStorageKey = storageKey;
 const defaults = {
   language: "fr",
   levels: { fr: "A2", it: "A2", de: "C2" },
-  dailyGoal: 5,
+  dailyGoal: learningRules.unitSize,
+  meaningLocale: "zh",
+  learningSessions: {},
+  learningPending: {},
   germanModule: "all",
   germanCategory: "all",
   setupComplete: false,
@@ -212,6 +211,8 @@ function persistStudyState(update = current => current) {
     const stored = update({
       ...state,
       history: mergeStudyHistory(state.history, saved?.history),
+      learningSessions: { ...state.learningSessions, ...saved?.learningSessions },
+      learningPending: { ...state.learningPending, ...saved?.learningPending },
       classroomProgress: mergeClassroomProgress(state.classroomProgress, saved?.classroomProgress)
     });
     localStorage.setItem(activeStorageKey, JSON.stringify(stored));
@@ -321,7 +322,8 @@ function selections() {
   }).length;
   const selected = scopedCards.filter(card => card.level === level).sort((a, b) => Number(Boolean(b.source)) - Number(Boolean(a.source)));
   const studyCards = selected.filter(canStudy);
-  const eligible = studyCards.filter(card => !state.history[card.id]);
+  const deferred = studyCards.filter(card => state.learningPending[card.id] && !state.history[card.id]);
+  const eligible = studyCards.filter(card => !state.history[card.id] && !state.learningPending[card.id]);
   const eligibleById = new Map(eligible.map(card => [card.id, card]));
   const batchKey = [day, state.language, level].join("/");
   // Keep the existing daily draw for the whole course and stable draws for its filters.
@@ -348,6 +350,7 @@ function selections() {
     hasStudyCards: studyCards.length > 0,
     goalReached: remaining === 0,
     seenToday,
+    deferred,
     fresh: pending.slice(0, remaining).map(id => eligibleById.get(id))
   };
 }
@@ -399,18 +402,37 @@ function wordAudioButton(card) {
   return `<button type="button" data-say="${escapeHtml(card.id)}" aria-label="播放 ${escapeHtml(card.term)} 的发音">发音</button>`;
 }
 
-function feedback(card, showWord = true) {
-  const article = card.term.split(" ")[0].toLowerCase();
-  const articleGender = { fr: { le: "阳性", la: "阴性" }, it: { il: "阳性", la: "阴性", i: "阳性", le: "阴性" } };
-  const gender = card.gender || nounGenders[card.language]?.[card.term] || articleGender[card.language]?.[article] || "";
+function vocabularyAttribution(card) {
+  if (card.source === "KELLY") return '<p class="card-source"><small><a href="https://ssharoff.github.io/kelly/">KELLY</a> · <a href="https://creativecommons.org/licenses/by-nc-sa/2.0/">CC BY-NC-SA 2.0</a></small></p>';
+  if (card.source === "FLELex") return '<p class="card-source"><small><a href="https://cental.uclouvain.be/cefrlex/flelex/download/">FLELex · CC BY-NC-SA 4.0</a></small></p>';
+  return "";
+}
+
+function cardMetadata(card, locale = state.meaningLocale) {
+  const pos = normalizedPos(card.pos);
+  const bilingual = locale === "en" ? 1 : 0;
+  const genderLabels = { 阳性: "masculine", 阴性: "feminine", 中性: "neuter", 阴性或阳性: "masculine or feminine" };
+  const existingGender = (!pos || pos === "noun" || pos === "proper") &&
+    (card.gender || nounGenders[card.language]?.[card.term]);
+  const gender = existingGender && (bilingual ? genderLabels[existingGender] ?? existingGender : existingGender);
+  const part = posLabels[pos]?.[bilingual];
+  const label = part && gender ? `${part} (${gender})` : part || gender;
   const pronunciation = card.ipa || (!card.germanCategory && pronunciations[card.language]?.[card.term]);
-  const pos = card.language === "de" ? germanPartsOfSpeech[card.pos] : "";
-  const metadata = [pos, gender, pronunciation && `/${pronunciation}/`].filter(Boolean).join(" · ");
+  return [label, pronunciation && `/${pronunciation}/`].filter(Boolean).join(" · ");
+}
+
+function feedback(card, showWord = true, locale = state.meaningLocale) {
+  const metadata = cardMetadata(card, locale);
+  const english = locale === "en";
+  const zh = text => `<span lang="zh-CN">${escapeHtml(text)}</span>`;
+  const en = text => `<span lang="en">${escapeHtml(text)}</span>`;
+  const meanings = english ? [en(card.en), zh(card.zh)] : [zh(card.zh), en(card.en)];
+  const translations = english ? [en(card.exampleEn), zh(card.exampleZh)] : [zh(card.exampleZh), en(card.exampleEn)];
   return `${showWord ? `<div class="flex"><p class="word" lang="${card.language}">${escapeHtml(card.term)}</p>${wordAudioButton(card)}</div>` : ""}
     ${metadata ? `<small class="word-meta">${escapeHtml(metadata)}</small>` : ""}
-    <p class="card-meaning">${escapeHtml(card.zh)} · <span lang="en">${escapeHtml(card.en)}</span></p>
-    <div class="example"><div class="flex example-original"><p lang="${card.language}">${escapeHtml(fullSentence(card))}</p><button type="button" class="example-play" data-sentence="${escapeHtml(card.id)}" aria-label="播放例句"></button></div>
-    <p class="muted example-translation">${escapeHtml(card.exampleZh)}</p><p lang="en" class="muted example-translation">${escapeHtml(card.exampleEn)}</p></div>
+    <p class="card-meaning">${meanings.join(" · ")}</p>
+    <div class="example"><div class="flex example-original"><p lang="${card.language}">${escapeHtml(fullSentence(card))}</p><button type="button" class="example-play" data-sentence="${escapeHtml(card.id)}" aria-label="${english ? "Play example" : "播放例句"}"></button></div>
+    ${translations.map(text => `<p class="muted example-translation">${text}</p>`).join("")}</div>
     ${card.note ? `<p class="muted">${escapeHtml(card.note)}</p>` : ""}`;
 }
 
@@ -421,8 +443,9 @@ function prepareMeanings() {
   const choices = card.source === "KELLY"
     ? languageCards.filter(item => item.source === "KELLY" || item.source === "Mots & Moka" || item.custom)
     : languageCards;
-  const others = choices.map(item => item.zh).filter(value => value !== card.zh);
-  study.options = shuffle([card.zh, ...shuffle([...new Set(others)]).slice(0, 3)]);
+  study.solution = learningMeaning(card, study.locale);
+  const others = choices.map(item => learningMeaning(item, study.locale)).filter(value => value && value !== study.solution);
+  study.options = shuffle([study.solution, ...shuffle([...new Set(others)]).slice(0, 3)]);
   study.choice = null;
 }
 
@@ -446,6 +469,10 @@ function renderPlan() {
       </label>
       <label class="field">每天学几个新词
         <input type="number" name="dailyGoal" min="1" step="1" required value="${state.dailyGoal}">
+      </label>
+      <label class="field">释义语言 · Meaning language
+        <select name="meaningLocale"><option value="zh">中文</option>
+          <option value="en" ${state.meaningLocale === "en" ? "selected" : ""}>English</option></select>
       </label>
       <p class="muted" id="plan-message" role="status"></p>
       <button class="primary wide">${firstVisit ? "开始学习" : "保存设置"}</button>
@@ -577,7 +604,7 @@ languageSelect.innerHTML = Object.entries(languageSwitchLabels).map(([id, label]
 
 function render() {
   if (page !== "classroom" || editingPlan || checkingAccount || !state.setupComplete) classroom.stopDialogue();
-  const inSession = Boolean(study?.cards[study.index] || session?.queue.length);
+  const inSession = Boolean(learningOpen || study?.cards[study.index] || session?.queue.length);
   document.body.classList.toggle("in-session", inSession);
   languageButton.hidden = checkingAccount || !state.setupComplete || editingPlan || inSession;
   languageSelect.value = state.language;
@@ -593,30 +620,34 @@ function render() {
     return;
   }
 
-  const { due, pendingConsolidation, fresh, selected, learned, hasStudyCards, goalReached, seenToday } = selections();
+  const { due, pendingConsolidation, fresh, selected, learned, hasStudyCards, goalReached, seenToday, deferred } = selections();
   navigation.hidden = inSession;
   const section = page === "classroom" ? "training" : page;
   navigation.innerHTML = Object.entries(menu).map(([key, label]) =>
     `<button data-page="${key}" ${key === section ? 'aria-current="page"' : ""}><span aria-hidden="true">${menuIcons[key]}</span>${label}</button>`).join("");
 
-  if (study) {
+  if (learningOpen && activeLearningUnit()) {
+    renderLearningUnit(activeLearningUnit());
+  } else if (study) {
     const card = study.cards[study.index];
-    const isReview = study.mode !== "new";
+    const english = study.locale === "en";
     if (!card) {
-      view.innerHTML = `<section class="card hero"><h1>本轮完成</h1><p>${isReview ? "复习了" : "学完"} ${study.index} 个词。</p>
-        ${!isReview && (due.length || pendingConsolidation.length) ? '<button class="primary wide" data-study="review">开始复习</button>' : ""}
-        <button class="wide" data-page="${page}">返回${menu[page]}</button></section>`;
+      view.innerHTML = `<section class="card hero"><h1>${english ? "Review complete" : "本轮完成"}</h1>
+        <p>${english ? `${study.index} reviewed` : `复习了 ${study.index} 个词。`}</p>
+        <button class="wide" data-page="${page}">${english ? "Back to review" : "返回复习"}</button></section>`;
     } else {
-      view.innerHTML = `<section class="card learning-card" aria-label="${isReview ? "复习单词" : "学习新词"}">${sessionProgress(study.index, study.cards.length)}
-        ${isReview ? "<h1>复习单词</h1>" : ""}
-        ${card.picture && page === "today" ? `<div class="picture" aria-hidden="true">${card.picture}</div>` : ""}
-        ${study.revealed ? `<p role="status" tabindex="-1" data-study-feedback class="answer-result ${study.choice === card.zh ? "answer-success" : "answer-error"}">${study.choice === card.zh ? "✓ 答对了" : '正确释义是「' + escapeHtml(card.zh) + '」'}</p>${feedback(card)}
-          ${card.source === "KELLY" ? '<p class="card-source"><small>词条来源 <a href="https://ssharoff.github.io/kelly/">KELLY</a> · <a href="https://creativecommons.org/licenses/by-nc-sa/2.0/">CC BY-NC-SA 2.0</a></small></p>' : card.source === "FLELex" ? '<p class="card-source"><small>词条来源 <a href="https://cental.uclouvain.be/cefrlex/flelex/download/">FLELex · CC BY-NC-SA 4.0</a></small></p>' : ""}
-          <div class="choices answered-choices">${study.options.map(choice => `<button type="button" disabled class="${choice === card.zh ? "correct" : choice === study.choice ? "incorrect" : ""}">${escapeHtml(choice)}</button>`).join("")}</div>
-          <button class="primary wide" data-study-next>下一个词 <span aria-hidden="true">→</span></button>`
+      const correct = study.choice === study.solution;
+      const title = english ? "Review vocabulary" : "复习单词";
+      view.innerHTML = `<section class="card learning-card" aria-label="${title}">${sessionProgress(study.index, study.cards.length)}
+        <h1>${title}</h1>
+        ${study.revealed ? `<p role="status" tabindex="-1" data-study-feedback class="answer-result ${correct ? "answer-success" : "answer-error"}">
+          ${correct ? unitText("correct", study.locale) : (english ? "Correct meaning: " : "正确释义：") + escapeHtml(study.solution)}</p>
+          ${feedback(card, true, study.locale)}${vocabularyAttribution(card)}
+          <div class="choices answered-choices">${study.options.map(choice => `<button type="button" disabled class="${choice === study.solution ? "correct" : choice === study.choice ? "incorrect" : ""}">${escapeHtml(choice)}</button>`).join("")}</div>
+          <button class="primary wide" data-study-next>${english ? "Next word" : "下一个词"} <span aria-hidden="true">→</span></button>`
           : `<div class="flex"><p class="word" lang="${card.language}">${escapeHtml(card.term)}</p>${wordAudioButton(card)}</div>
           <div class="choices">${study.options.map(choice => `<button data-meaning="${escapeHtml(choice)}">${escapeHtml(choice)}</button>`).join("")}</div>
-          ${isReview ? '<button class="wide" data-forgot>忘了</button>' : ""}`}
+          <button class="wide" data-forgot>${english ? "I forgot" : "忘了"}</button>`}
         </section>`;
     }
   } else if (session) {
@@ -658,6 +689,10 @@ function render() {
       <details class="card"><summary>添加表达</summary><form id="add-word">
       ${Object.entries({ term: "词或表达（名词可带冠词）", zh: "中文释义", en: "英文释义", sentence: "例句（用 ___ 代替完整词条，包含冠词）", exampleZh: "例句中文", exampleEn: "例句英文" }).map(([name,label]) =>
         `<label class="field">${label}<input required name="${name}" maxlength="300"></label>`).join("")}
+      <label class="field">词性 · Part of speech
+        <select name="pos" required><option value="">请选择</option>${Object.entries(posLabels).map(([key, labels]) =>
+          `<option value="${key}">${labels[state.meaningLocale === "en" ? 1 : 0]}</option>`).join("")}</select>
+      </label>
       <label class="field">音标（IPA，可选）<input name="ipa" maxlength="160"></label>
       <p class="muted" id="form-message" role="status"></p><button class="primary">保存到当前等级</button></form></details>`;
   } else if (page === "review") {
@@ -683,9 +718,16 @@ function render() {
         <img src="assets/moka-mascot.png" alt="" width="480" height="480">
       </section>
       <div class="counts overview-counts"><div><strong>${fresh.length}</strong>今日新词剩余 <span aria-hidden="true">🌱</span></div><div><strong>${due.length + pendingConsolidation.length}</strong>待复习 <span aria-hidden="true">⏰</span></div></div>
-      ${fresh.length ? '<button class="primary wide today-action" data-study="new">开始学习 <span aria-hidden="true">→</span></button>'
+      ${activeLearningUnit() && activeLearningUnit().phase !== "complete"
+        ? `<button class="primary wide today-action" data-study="new">${unitText("resume")} <span aria-hidden="true">→</span></button>`
+        : fresh.length ? `<button class="primary wide today-action" data-study="new">${unitText("start")} <span aria-hidden="true">→</span></button>`
         : goalReached ? '<p>今天的新词目标已达成。</p>'
-        : hasStudyCards ? '<p>这个等级的新词已学完。</p>' : '<p>这个等级暂时没有可学词卡。</p>'}
+        : hasStudyCards && !deferred.length ? '<p>这个等级的新词已学完。</p>'
+        : !hasStudyCards ? '<p>这个等级暂时没有可学词卡。</p>' : ""}
+      ${deferred.length && (!activeLearningUnit() || activeLearningUnit().phase === "complete")
+        ? `<button type="button" class="wide" data-study="strengthen">${unitText("strengthen")} · ${deferred.length}</button>` : ""}
+      ${activeLearningUnit()?.phase === "complete"
+        ? `<button type="button" class="wide" data-unit="report">${unitText("complete")}</button>` : ""}
       <section class="card check-in"><h2>本周打卡 <small>规则待定</small></h2>
         <div class="check-in-week">${[..."一二三四五六日"].map(day => `<div><span aria-hidden="true">☆</span><small>周${day}</small></div>`).join("")}</div>
       </section>`;
@@ -711,6 +753,7 @@ view.addEventListener("change", event => {
 });
 
 function selectCourse(language, level, dailyGoal = state.dailyGoal) {
+  pauseLearningUnit();
   state.language = language;
   state.levels[language] = level;
   state.dailyGoal = dailyGoal;
@@ -739,7 +782,7 @@ function speak(card, sentence, button) {
   speakText(sentence ? fullSentence(card) : card.term, card.language, button, 0.9);
 }
 
-function speakText(text, language, button, rate) {
+function speakText(text, language, button, rate, callbacks = {}) {
   classroom.stopDialogue();
   view.querySelector(".speech-status")?.remove();
   const row = button.closest(".dictionary-card") || button.parentElement;
@@ -752,34 +795,55 @@ function speakText(text, language, button, rate) {
     status.textContent = message;
     row.after(status);
   }
+  function fail(message) {
+    showError(message);
+    callbacks.onFailure?.();
+  }
   if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) {
-    showError("此浏览器无法朗读，请用 Safari 或 Chrome 打开。");
+    fail("此浏览器无法朗读，请用 Safari 或 Chrome 打开。");
     return;
   }
-  const speech = new SpeechSynthesisUtterance(text);
-  speech.lang = speechLocales[language];
-  speech.rate = rate;
-  activeSpeech = speech;
-  window.speechSynthesis.cancel();
-  const timer = setTimeout(() => {
-    if (activeSpeech === speech) showError("声音未启动，请检查设备音量和系统语音后重试。");
-  }, 3000);
+  let speech;
+  let timer;
+  function timeout() {
+    if (activeSpeech !== speech) return;
+    activeSpeech = null;
+    window.speechSynthesis.cancel();
+    fail("声音未启动或播放中断，请检查设备音量和系统语音后重试。");
+  }
   function clearStatus() {
     clearTimeout(timer);
     status?.remove();
   }
-  speech.onstart = clearStatus;
-  speech.onend = clearStatus;
-  speech.onerror = event => {
+  try {
+    speech = new SpeechSynthesisUtterance(text);
+    speech.lang = speechLocales[language];
+    speech.rate = rate;
+    const voices = window.speechSynthesis.getVoices();
+    const voice = voices.find(v => v.lang === speech.lang) ?? voices.find(v => v.lang.startsWith(language));
+    if (voice) speech.voice = voice;
+    activeSpeech = speech;
+    window.speechSynthesis.cancel();
+    timer = setTimeout(timeout, 3000);
+    speech.onstart = () => {
+      clearStatus();
+      if (callbacks.onFailure) timer = setTimeout(timeout, 12000);
+    };
+    speech.onend = () => {
+      clearStatus();
+      if (activeSpeech === speech) callbacks.onPlayed?.();
+    };
+    speech.onerror = event => {
+      clearStatus();
+      if (activeSpeech === speech && event.error !== "canceled" && event.error !== "interrupted") {
+        fail("播放失败，请检查系统是否安装了对应语言的语音。");
+      }
+    };
+    window.speechSynthesis.speak(speech);
+  } catch {
     clearStatus();
-    if (activeSpeech === speech && event.error !== "canceled" && event.error !== "interrupted") {
-      showError("播放失败，请检查系统是否安装了对应语言的语音。");
-    }
-  };
-  const voices = window.speechSynthesis.getVoices();
-  const voice = voices.find(v => v.lang === speech.lang) ?? voices.find(v => v.lang.startsWith(language));
-  if (voice) speech.voice = voice;
-  window.speechSynthesis.speak(speech);
+    fail("播放失败，请检查系统是否安装了对应语言的语音。");
+  }
 }
 
 function advanceStudy() {
@@ -788,12 +852,10 @@ function advanceStudy() {
   const day = dayKey(now);
   const updateHistory = current => {
     const previous = current.history[card.id];
-    if (!previous && study.mode === "new") {
-      current.history[card.id] = newStudyEntry(now);
-    } else if (study.mode === "review" && needsConsolidation(previous, day)) {
+    if (needsConsolidation(previous, day)) {
       current.history[card.id] = { ...previous, consolidatedOn: day };
-    } else if (study.mode === "review" && isDue(previous, day, now.getTime())) {
-      const step = study.choice === card.zh ? Math.min(previous.step + 1, intervals.length - 1) : 0;
+    } else if (isDue(previous, day, now.getTime())) {
+      const step = study.choice === study.solution ? Math.min(previous.step + 1, intervals.length - 1) : 0;
       current.history[card.id] = { ...previous, step, due: reviewDate(now, step), reviewedAt: now.getTime() };
     }
     return current;
@@ -829,17 +891,35 @@ document.addEventListener("click", event => {
   const button = event.target.closest("button");
   if (!button) return;
   const { level, plan, page: target, start, study: studyMode, meaning, option, say, sentence, verbCard, verbLookup, verbAudio, spellingKey } = button.dataset;
-  if (level && level !== state.levels[state.language]) {
+  const { unit, unitChoice, unitSerial } = button.dataset;
+  if (unit === "report" && activeLearningUnit()?.phase === "complete") {
+    learningOpen = true;
+    render();
+  } else if (unit === "exit") {
+    pauseLearningUnit();
+    activeSpeech = null;
+    window.speechSynthesis?.cancel();
+    render();
+    window.scrollTo(0, 0);
+  } else if (learningOpen && (unit === "next" || unit === "defer")) {
+    advanceLearningUnit(unit === "defer");
+  } else if (learningOpen && button.hasAttribute("data-unit-play")) {
+    playLearningQuestion(button);
+  } else if (learningOpen && unitChoice !== undefined) {
+    submitLearningChoice(Number(unitSerial), Number(unitChoice));
+  } else if (level && level !== state.levels[state.language]) {
     selectCourse(state.language, level);
     view.querySelector(`[data-level="${level}"]`)?.focus({ preventScroll: true });
   } else if (plan) {
     if (settingsDialog.open) settingsDialog.close();
+    pauseLearningUnit();
     editingPlan = plan === "edit";
     window.speechSynthesis?.cancel();
     render();
     (editingPlan ? view.querySelector('[name="language"]') : settings)?.focus();
     window.scrollTo(0, 0);
   } else if (target) {
+    pauseLearningUnit();
     if (target === "verbs") verbQuery = "";
     if (target === "classroom") classroom.open();
     page = target;
@@ -874,10 +954,15 @@ document.addEventListener("click", event => {
     }
     input.focus();
   } else if (studyMode) {
-    const { due, fresh, pendingConsolidation } = selections();
-    const cards = studyMode === "review" ? [...due, ...pendingConsolidation] : fresh;
-    page = studyMode === "new" ? "today" : "review";
-    study = cards.length ? { cards, mode: studyMode, index: 0, revealed: false } : null;
+    const { due, fresh, pendingConsolidation, deferred } = selections();
+    if (studyMode === "new" || studyMode === "strengthen") {
+      openLearningUnit(studyMode === "new" ? fresh : deferred.slice(0, state.dailyGoal), studyMode === "strengthen");
+      return;
+    }
+    pauseLearningUnit();
+    const cards = [...due, ...pendingConsolidation];
+    page = "review";
+    study = cards.length ? { cards, locale: state.meaningLocale, index: 0, revealed: false } : null;
     if (study) prepareMeanings();
     render();
     window.scrollTo(0, 0);
@@ -941,6 +1026,7 @@ view.addEventListener("submit", event => {
       return;
     }
 
+    state.meaningLocale = data.get("meaningLocale") === "en" ? "en" : "zh";
     selectCourse(language, level, dailyGoal);
     return;
   }
@@ -949,7 +1035,7 @@ view.addEventListener("submit", event => {
   const data = Object.fromEntries([...new FormData(event.target)].map(([key, value]) => [key, value.trim()]));
   const message = view.querySelector("#form-message");
   const { ipa, ...requiredFields } = data;
-  if (Object.values(requiredFields).some(value => !value) || data.sentence.split("___").length !== 2) {
+  if (!normalizedPos(data.pos) || Object.values(requiredFields).some(value => !value) || data.sentence.split("___").length !== 2) {
     message.textContent = "请填好所有字段，并在例句里放一个 ___。";
     return;
   }
@@ -964,6 +1050,19 @@ view.addEventListener("submit", event => {
   render();
   view.insertAdjacentHTML("afterbegin", '<p role="status">已加入词库。</p>');
 });
+
+document.addEventListener("visibilitychange", () => {
+  if (!learningOpen || activeLearningUnit()?.phase === "complete") return;
+  if (document.hidden) {
+    clearTimeout(learningAdvanceTimer);
+    if (learningClock !== null) mutateLearningUnit(unit => unit, activeLearningUnit(), false);
+  } else {
+    learningClock = Date.now();
+    render();
+  }
+});
+window.addEventListener("pagehide", pauseLearningUnit);
+window.addEventListener("pageshow", event => { if (event.persisted) render(); });
 
 const classroom = createClassroom(view);
 render();

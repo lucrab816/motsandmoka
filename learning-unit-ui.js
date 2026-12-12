@@ -1,0 +1,295 @@
+let learningOpen = false;
+let learningClock = null;
+let learningAdvanceTimer;
+
+const unitCopy = {
+  title: ["学习新词", "Learn new words"],
+  cards: ["认识新词", "Meet the words"],
+  first: ["第一轮练习", "First round"],
+  practice: ["强化练习", "Reinforcement"],
+  complete: ["学习单元完成", "Unit complete"],
+  wordMeaning: ["看单词，选释义", "Choose the meaning"],
+  meaningWord: ["看释义，选单词", "Choose the word"],
+  listenWord: ["听发音，选单词", "Listen and choose the word"],
+  listenMeaning: ["听发音，选释义", "Listen and choose the meaning"],
+  cloze: ["选出适合例句的词", "Complete the sentence"],
+  next: ["继续", "Continue"],
+  exit: ["退出并保存进度", "Exit and save progress"],
+  play: ["播放发音", "Play pronunciation"],
+  fallback: ["声音无法播放，已换题。", "Audio unavailable. The question has changed."],
+  correct: ["✓ 答对了", "✓ Correct"],
+  incorrect: ["再练一次", "Keep practising"],
+  defer: ["暂时搁置", "Set aside for practice"],
+  size: ["本组新词", "Words in this unit"],
+  retries: ["本组待强化词", "Words revisited"],
+  passed: ["已通过", "Passed"],
+  pending: ["待强化", "Needs practice"],
+  accuracy: ["答题正确率", "Answer accuracy"],
+  duration: ["学习时长", "Study time"],
+  attempts: ["总答题次数", "Total answers"],
+  difficult: ["困难词汇", "Difficult words"],
+  noDifficult: ["这一组没有困难词。", "No difficult words in this unit."],
+  noQuestion: ["这张卡可用的题型不足，可以暂时搁置。", "This card has too few available question types. You can set it aside."],
+  resume: ["继续学习单元", "Resume learning unit"],
+  start: ["开始学习", "Start learning"],
+  strengthen: ["练习待强化词", "Practise set-aside words"],
+  done: ["返回学习首页", "Back to study"],
+  review: ["开始复习", "Start review"]
+};
+
+function unitText(key, locale = state.meaningLocale) {
+  return unitCopy[key][locale === "en" ? 1 : 0];
+}
+
+function learningScope() {
+  const language = state.language;
+  const level = state.levels[language];
+  return language === "de" ? [language, level, state.germanModule, state.germanCategory].join("/")
+    : [language, level].join("/");
+}
+
+function activeLearningUnit() {
+  return state.learningSessions[learningScope()];
+}
+
+function learningCardFor(id) {
+  return builtInById.get(id) ?? state.custom.find(card => card.id === id);
+}
+
+function learningPool() {
+  return [...builtIn, ...state.custom].filter(card => card.language === state.language && canStudy(card));
+}
+
+function resetLearningView() {
+  clearTimeout(learningAdvanceTimer);
+  learningOpen = false;
+  learningClock = null;
+}
+
+function mutateLearningUnit(change, expected = activeLearningUnit(), show = true) {
+  let changed = false;
+  let updatedState;
+  const key = learningScope();
+  const elapsed = learningClock === null ? 0 : Math.max(0, Date.now() - learningClock);
+  const update = current => {
+    const saved = current.learningSessions[key];
+    if (saved?.id !== expected?.id || saved?.revision !== expected?.revision) return current;
+    // Keep the committed state immutable if another tab has already advanced it.
+    const unit = saved ? structuredClone(saved) : null;
+    if (unit) unit.elapsedMs += elapsed;
+    const updated = change(unit, current);
+    if (!updated) return current;
+    updated.revision++;
+    current.learningSessions = { ...current.learningSessions, [key]: updated };
+    changed = true;
+    updatedState = current;
+    return current;
+  };
+  if (!persistStudyState(update)) state = updatedState ?? update(state);
+  learningClock = learningOpen && !document.hidden && activeLearningUnit()?.phase !== "complete" ? Date.now() : null;
+  if (show) render();
+  return changed;
+}
+
+function openLearningUnit(cards, retry = false) {
+  const existing = activeLearningUnit();
+  if (!existing && !cards.length) return;
+  if (existing?.phase === "complete" && !cards.length) return;
+  page = "today";
+  learningOpen = true;
+  learningClock = document.hidden ? null : Date.now();
+  if (existing && existing.phase !== "complete") {
+    render();
+  } else {
+    mutateLearningUnit(() => ({
+      ...makeLearningUnit(cards, state.meaningLocale, Date.now()), retry
+    }));
+  }
+  window.scrollTo(0, 0);
+}
+
+function pauseLearningUnit() {
+  if (learningOpen && learningClock !== null && activeLearningUnit()?.phase !== "complete") {
+    mutateLearningUnit(unit => unit, activeLearningUnit(), false);
+  }
+  resetLearningView();
+}
+
+function loadNextUnitQuestion(unit) {
+  const id = nextLearningCard(unit);
+  unit.feedback = null;
+  unit.current = null;
+  if (!id) {
+    unit.phase = "complete";
+    return;
+  }
+  const card = learningCardFor(id);
+  if (!card || !setLearningQuestion(unit, card, learningPool(), Boolean(window.speechSynthesis && window.SpeechSynthesisUtterance))) {
+    unit.current = { cardId: id, serial: ++unit.serial, unavailable: true };
+  }
+}
+
+function advanceLearningUnit(defer = false, auto = false) {
+  clearTimeout(learningAdvanceTimer);
+  activeSpeech = null;
+  window.speechSynthesis?.cancel();
+  const updated = mutateLearningUnit((unit, current) => {
+    if (!unit || unit.phase === "complete") return null;
+    if (unit.phase === "cards") {
+      if (++unit.index < unit.ids.length) return unit;
+      unit.phase = "first";
+      unit.queue = [...unit.ids];
+    } else {
+      const record = unit.records[unit.current.cardId];
+      if (!unit.feedback && !unit.current.unavailable) return null;
+      if (auto && (unit.feedback?.autoAt == null || unit.feedback.autoAt > Date.now())) return null;
+      if (defer && record.status === "pending") {
+        if (!unit.current.unavailable && (unit.phase === "first" || unit.feedback?.correct ||
+            record.errors < learningRules.deferAfterErrors)) return null;
+        record.status = "deferred";
+        current.learningPending = { ...current.learningPending, [unit.current.cardId]: true };
+      }
+      if (unit.phase === "practice" && record.status === "pending") unit.queue.push(unit.current.cardId);
+      if (unit.phase === "first" && !unit.queue.length) {
+        unit.phase = "practice";
+        unit.queue = unit.ids.filter(id => unit.records[id].status === "pending");
+      }
+    }
+    loadNextUnitQuestion(unit);
+    return unit;
+  });
+  if (updated) {
+    view.querySelector(".unit-heading, .unit-report h1")?.focus({ preventScroll: true });
+    if (!auto) window.scrollTo(0, 0);
+  }
+}
+
+function submitLearningChoice(serial, index) {
+  let passed = false;
+  const changed = mutateLearningUnit((unit, current) => {
+    if (unit?.current?.serial !== serial || !Number.isInteger(index) || index < 0 ||
+        !applyLearningAnswer(unit, unit.current.options?.[index], Date.now())) return null;
+    const id = unit.current.cardId;
+    if (unit.records[id].status === "passed") {
+      if (!current.history[id]) current.history = { ...current.history, [id]: newStudyEntry(new Date()) };
+      if (current.learningPending[id]) current.learningPending = { ...current.learningPending, [id]: false };
+      passed = true;
+    }
+    return unit;
+  });
+  if (!changed) return;
+  if (passed) globalThis.scheduleProgressSync?.();
+  const unit = activeLearningUnit();
+  const card = learningCardFor(unit.current.cardId);
+  if (unit.feedback?.autoAt === null && card) {
+    speak(card, false, view.querySelector(".unit-feedback [data-say]"));
+    view.querySelector("[data-unit-feedback]")?.focus({ preventScroll: true });
+  }
+}
+
+function playLearningQuestion(button) {
+  const before = activeLearningUnit();
+  const question = before?.current;
+  if (!question || before.feedback || !listeningModes.has(question.mode)) return;
+  const card = learningCardFor(question.cardId);
+  if (!card) return;
+  const accountKey = activeStorageKey;
+  function changeAudio(result) {
+    if (!learningOpen || accountKey !== activeStorageKey) return;
+    if (activeLearningUnit()?.id !== before.id || activeLearningUnit()?.current?.serial !== question.serial) return;
+    const changed = mutateLearningUnit(unit => {
+      if (!unit || unit.feedback) return null;
+      if (result === "played") {
+        if (unit.current.played) return null;
+        unit.current.played = true;
+      } else {
+        if (unit.current.played) return null;
+        unit.records[card.id].audioUnavailable = true;
+        if (!setLearningQuestion(unit, card, learningPool(), false, true)) {
+          unit.current = { cardId: card.id, serial: ++unit.serial, unavailable: true, fallback: true };
+        }
+      }
+      return unit;
+    }, activeLearningUnit(), false);
+    if (changed) {
+      render();
+      if (result === "failed") view.querySelector(".unit-heading")?.focus({ preventScroll: true });
+      else view.querySelector("[data-unit-play]")?.focus({ preventScroll: true });
+    }
+  }
+  speakText(card.term, card.language, button, 0.9, {
+    onPlayed: () => changeAudio("played"),
+    onFailure: () => changeAudio("failed")
+  });
+}
+
+function renderLearningUnit(unit) {
+  clearTimeout(learningAdvanceTimer);
+  const locale = unit.locale;
+  const t = key => unitText(key, locale);
+  const total = unit.ids.length;
+  const passed = unit.ids.filter(id => unit.records[id].status === "passed").length;
+  const deferred = unit.ids.filter(id => unit.records[id].status === "deferred").length;
+  const progress = `<div class="session-progress">
+    <button type="button" class="exit-session" data-unit="exit" aria-label="${t("exit")}">×</button>
+    <div class="progress-center"><p>${t("passed")} ${passed} / ${total}</p>
+      <div class="progress-track" style="--progress:${100 * passed / total}%">
+        <progress max="${total}" value="${passed}" aria-label="${t("passed")}"></progress>
+        <img src="assets/moka-mascot.png" alt="" class="progress-sticker">
+      </div>
+    </div></div>`;
+  const button = (action, label, style = "") => `<button type="button" class="wide ${style}" data-unit="${action}">${t(label)}</button>`;
+  if (unit.phase === "complete") {
+    const difficult = unit.ids.filter(id => unit.records[id].errors >= 2 || unit.records[id].status === "deferred")
+      .sort((a, b) => unit.records[b].errors - unit.records[a].errors);
+    const minutes = Math.floor(unit.elapsedMs / 60000);
+    const seconds = Math.floor(unit.elapsedMs / 1000) % 60;
+    const accuracy = unit.attempts ? `${Math.round(100 * unit.correct / unit.attempts)}%` : "—";
+    const stats = [[unit.retry ? "retries" : "size", total], ["passed", passed], ["pending", deferred],
+      ["accuracy", accuracy], ["duration", `${minutes}:${String(seconds).padStart(2, "0")}`], ["attempts", unit.attempts]];
+    view.innerHTML = `<section class="card hero unit-report"><h1 tabindex="-1">${t("complete")}</h1>
+      <dl class="unit-stats">${stats.map(([key, value]) => `<div><dt>${t(key)}</dt><dd>${value}</dd></div>`).join("")}</dl>
+      <h2>${t("difficult")}</h2>${difficult.length ? `<ul>${difficult.map(id => `<li>${escapeHtml(learningCardFor(id)?.term ?? id)}</li>`).join("")}</ul>`
+        : `<p class="muted">${t("noDifficult")}</p>`}
+      ${passed ? `<button type="button" class="primary wide" data-study="review">${t("review")}</button>` : ""}
+      ${button("exit", "done")}</section>`;
+    return;
+  }
+  const card = learningCardFor(unit.phase === "cards" ? unit.ids[unit.index] : unit.current?.cardId);
+  const question = unit.current;
+  const result = unit.feedback;
+  let content;
+  if (unit.phase === "cards") {
+    content = `<h1>${t("cards")} · ${unit.index + 1} / ${total}</h1>${card ? feedback(card, true, locale) + vocabularyAttribution(card) : ""}
+      ${button("next", "next", "primary")}`;
+  } else if (question.unavailable) {
+    content = `<h1>${t(unit.phase)}</h1><p role="status">${t("noQuestion")}</p>${card ? feedback(card, true, locale) : ""}
+      ${button("defer", "defer")}`;
+  } else if (result) {
+    const status = `<p role="status" tabindex="-1" data-unit-feedback class="answer-result ${result.correct ? "answer-success" : "answer-error"}">
+      ${t(result.correct ? "correct" : "incorrect")}</p>`;
+    content = result.autoAt !== null ? status : `<h1>${t(unit.phase)}</h1><div class="unit-feedback">${status}
+      ${feedback(card, true, locale)}${vocabularyAttribution(card)}</div>${button("next", "next", "primary")}
+      ${unit.phase === "practice" && !result.correct && unit.records[card.id].errors >= learningRules.deferAfterErrors
+        ? button("defer", "defer") : ""}`;
+    if (result.autoAt !== null && !document.hidden) {
+      const id = unit.id;
+      const serial = question.serial;
+      learningAdvanceTimer = setTimeout(() => {
+        const current = activeLearningUnit();
+        if (learningOpen && current?.id === id && current.current?.serial === serial) advanceLearningUnit(false, true);
+      }, Math.max(0, result.autoAt - Date.now()));
+    }
+  } else {
+    const listening = listeningModes.has(question.mode);
+    const meaningChoice = ["wordMeaning", "listenMeaning"].includes(question.mode);
+    const meaningLang = locale === "en" ? "en" : "zh-CN";
+    content = `<p class="muted">${t(unit.phase)}</p><h1 class="unit-heading" tabindex="-1">${t(question.mode)}</h1>
+      ${question.fallback ? `<p class="muted" role="status">${t("fallback")}</p>` : ""}
+      ${listening ? `<div class="play-prompt"><button type="button" class="play-button" data-unit-play aria-label="${t("play")}"><span aria-hidden="true">▶</span></button></div>`
+        : `<p class="prompt" lang="${question.mode === "meaningWord" ? meaningLang : card.language}">${escapeHtml(question.prompt)}</p>`}
+      ${!listening || question.played ? `<div class="choices">${question.options.map((option, index) => `<button type="button" data-unit-choice="${index}" data-unit-serial="${question.serial}"
+        lang="${meaningChoice ? meaningLang : card.language}">${escapeHtml(option)}</button>`).join("")}</div>` : ""}`;
+  }
+  view.innerHTML = `<section class="card learning-card unit-card" aria-label="${t("title")}">${progress}${content}</section>`;
+}

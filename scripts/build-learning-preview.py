@@ -1,0 +1,62 @@
+"""Bundle a separate, local Learning Engine test page with its own progress."""
+import argparse
+import base64
+import json
+from pathlib import Path
+import re
+
+ROOT = Path(__file__).resolve().parents[1]
+PAGES = "https://lucrab816.github.io/motsandmoka/"
+
+
+def data_url(path, media_type):
+    data = base64.b64encode((ROOT / path).read_bytes()).decode("ascii")
+    return f"data:{media_type};base64,{data}"
+
+
+def build():
+    html = (ROOT / "index.html").read_text()
+    html = html.replace("<title>Mots &amp; Moka", "<title>Learning Engine 2.0 Preview | Mots &amp; Moka")
+    css = (ROOT / "style.css").read_text()
+    html = re.sub(r'<link rel="stylesheet" href="style\.css[^"]*">', lambda _: f"<style>\n{css}\n</style>", html)
+    course = (ROOT / "lessons/italiano-da-zero.json").read_text()
+    course = re.sub(r'assets/(italian_lesson[^"]+\.mp3)', lambda m: PAGES + m.group(0), course)
+    cover = data_url("assets/italiano-da-zero-ciao.webp", "image/webp")
+    course = course.replace("assets/italiano-da-zero-ciao.webp", cover)
+    mascot = data_url("assets/moka-mascot.png", "image/png")
+
+    def inline_script(match):
+        path = match[1]
+        if path == "progress-sync.js":
+            return '<script>checkingAccount = false; render();</script>'
+        source = (ROOT / path).read_text()
+        if path == "app.js":
+            source = source.replace('"parole-local-v1"', '"moka-learning-engine-2-preview-v1"')
+        if path == "classroom.js":
+            source = source.replace("fetch(source.file)", 'Promise.resolve({ ok: true, json: () => JSON.parse(document.getElementById("preview-course").textContent) })')
+        source = source.replace("assets/moka-mascot.png", mascot)
+        return "<script>\n" + re.sub(r"</script", r"<\\/script", source, flags=re.IGNORECASE) + "\n</script>"
+
+    scripts = r'<script defer src="([^"?]+)(?:\?[^"]*)?"></script>'
+    # Keep the original defer order while allowing the document to be opened as a local file.
+    inline = "\n".join(inline_script(match) for match in re.finditer(scripts, html))
+    html = re.sub(scripts + "\n?", "", html)
+    html = re.sub(r'<button[^>]+id="sync-(?:open|create)"[\s\S]*?</button>', "", html)
+    html = re.sub(r'<p[^>]+id="sync-notice"[\s\S]*?</p>', "", html)
+    html = html.replace(
+        '<div class="brand">Mots &amp; Moka</div>',
+        '<div class="brand">Mots &amp; Moka <small>2.0 体验版</small></div>'
+    )
+    course_json = json.dumps(json.loads(course), ensure_ascii=False).replace("<", "\\u003c")
+    return html.replace("</body>", f'<script type="application/json" id="preview-course">{course_json}</script>\n{inline}\n</body>')
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("output", type=Path)
+    args = parser.parse_args()
+    args.output.write_text(build(), encoding="utf-8")
+
+
+if __name__ == "__main__":
+    main()

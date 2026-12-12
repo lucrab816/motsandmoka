@@ -224,3 +224,11 @@ body:has(nav:not([hidden]) button[aria-current="page"]:not([data-page="today"]))
 @media(max-width:360px){.header-inner{gap:4px}.language-switch{padding-inline:7px;font-size:13px}.brand{font-size:20px}.session-progress{gap:8px}}
 
 .lesson-role-task{margin:12px 0}
+
+.unit-card button[data-unit-choice]:disabled{opacity:.55}
+.unit-card .prompt{overflow-wrap:anywhere}
+.unit-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:18px 0}
+.unit-stats>div{background:#f1ebf8;border-radius:12px;padding:12px;min-width:0}
+.unit-stats dt{font-size:.875rem;overflow-wrap:anywhere}
+.unit-stats dd{margin:4px 0 0;font-size:1.28rem;font-weight:650;font-variant-numeric:tabular-nums}
+.unit-report ul{padding-inline-start:22px}

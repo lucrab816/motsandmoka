@@ -68,12 +68,15 @@
   }
 
   function installProgress(progress) {
+    const previousScope = learningScope();
     state = restoreStudyState({ ...state, ...progress.plan, history: progress.history, classroomProgress: progress.classroomProgress, custom: progress.custom });
+    if (learningScope() !== previousScope) resetLearningView();
   }
 
   function switchAccount(user) {
     const id = user?.id ?? null;
     if (id === account) return;
+    pauseLearningUnit();
     account = id;
     const guest = activeStorageKey === storageKey ? currentProgress() : null;
     activeStorageKey = id ? storageKey + "-account-" + id : storageKey;
@@ -82,7 +85,12 @@
       if (id && guest) {
         installProgress(mergeProgress(currentProgress(), guest));
         if (persistStudyState()) {
-          localStorage.setItem(storageKey, JSON.stringify({ ...guest.plan, history: {}, custom: [] }));
+          const guestState = JSON.parse(localStorage.getItem(storageKey)) ?? {};
+          localStorage.setItem(storageKey, JSON.stringify({
+            ...guest.plan, history: {}, custom: guestState.custom ?? [],
+            meaningLocale: guestState.meaningLocale, learningSessions: guestState.learningSessions,
+            learningPending: guestState.learningPending
+          }));
         }
       }
     } catch {
