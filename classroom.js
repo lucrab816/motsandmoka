@@ -85,7 +85,7 @@ function createClassroom(view) {
     const { course } = result;
     const lesson = course.lessons.find(item => item.id === selectedLesson);
     if (!lesson) return catalog(course);
-    if (language === "fr") return renderFrenchLesson(lesson, localLesson(course, lesson), showCompletion, audioButton, dialogueControl);
+    if (language === "fr") return renderFrenchLesson(lesson, localLesson(course, lesson), showCompletion, audioButton, dialogueControl, translatedLines, inlineTranslation, exercises);
     return showCompletion && localLesson(course, lesson).linkedCardIds
       ? completionPage(course, lesson) : lessonPage(course, lesson);
   }

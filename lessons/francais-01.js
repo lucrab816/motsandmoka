@@ -429,7 +429,7 @@ const frenchCourse = {
 };
 
 // Reuse classroom event delegation, history and speech controls.
-function renderFrenchLesson(lesson, progress, completed, audioButton, dialogueControl) {
+function renderFrenchLesson(lesson, progress, completed, audioButton, dialogueControl, translatedLines, inlineTranslation, exercises) {
   const locale = state.meaningLocale === "en" ? "en" : "zh";
   const t = (zh, en) => locale === "en" ? en : zh;
   const tr = item => escapeHtml(item.fr || item[locale]);
@@ -438,7 +438,7 @@ function renderFrenchLesson(lesson, progress, completed, audioButton, dialogueCo
   const rows = items => `<ul class="lesson-lines">${items.map(item => `<li class="lesson-line${item.speaker === "Anna" ? " reply" : ""}">
     <div>${item.speaker ? `<small class="lesson-speaker">${item.speaker}</small>` : ""}
     <p lang="fr">${escapeHtml(item.fr)}</p>
-    ${item[locale] ? `<p class="muted lesson-translation">${escapeHtml(item[locale])}</p>` : ""}</div>
+    ${inlineTranslation(item)}</div>
     ${audioButton(item.say || item.fr)}</li>`).join("")}</ul>`;
   const words = lesson.vocabulary.map((word,i) => ({...word, say: [,, "Je m'appelle Bernard.", "Je suis Anna."][i]}));
   const back = `<button class="classroom-back" data-classroom-catalog>‹ ${t("返回课程","Lessons")}</button>`;
@@ -453,37 +453,25 @@ function renderFrenchLesson(lesson, progress, completed, audioButton, dialogueCo
     const label = icon === "⏸" ? t("暂停对话","Pause dialogue") : t("播放完整对话","Play full dialogue");
     return `<section class="card">
       <div class="lesson-reading-header">
-        <h2><span lang="fr">${escapeHtml(scene.title)}</span> · ${tr(scene)}</h2>
+        <h2><span lang="fr">${escapeHtml(scene.title)}</span> · <span lang="en">${escapeHtml(scene.en)}</span> · <span lang="zh">${escapeHtml(scene.zh)}</span></h2>
         <button type="button" class="lesson-play dialogue-play" data-classroom-dialogue="${scene.id}" aria-label="${label} · ${escapeHtml(scene.title)}"><span aria-hidden="true">${icon}</span></button>
       </div>
       ${rows(scene.lines)}
     </section>`;
   }).join("");
-  const quiz = lesson.exercises.map((q,i) => {
-    const choice = progress.answers?.[q.id]?.choice;
-    const answered = choice !== undefined;
-    const ok = choice === q.answer;
-    return `<fieldset class="lesson-question"><legend>Q${i+1}. ${tr(q.question)}</legend>
-      ${q.listening ? `<button class="lesson-play" data-classroom-listen="${q.id}">▶ ${t("播放","Play")}</button>` : ""}
-      <div class="lesson-options">${q.options.map((o,j) => `<button data-classroom-question="${q.id}" data-classroom-choice="${j}" aria-pressed="${j===choice}" class="${answered && j===q.answer ? "correct" : j===choice ? "incorrect" : ""}">${tr(o)}</button>`).join("")}</div>
-      ${answered ? `<div class="lesson-feedback" role="status"><strong class="${ok ? "" : "lesson-retry"}">${ok ? t("答对了！","Correct!") : t("再试试。","Not quite.")}</strong>
-      ${ok ? "" : `<p>${t("正确答案","Correct answer")} · ${tr(q.options[q.answer])}</p>`}
-      ${q.listening ? `<p lang="fr">${escapeHtml(q.listening)}</p>` : ""}${paragraph(q.feedback)}</div>` : ""}
-    </fieldset>`;
-  }).join("");
   return `<article class="classroom-lesson">${back}
     <section class="card hero classroom-hero"><h1 tabindex="-1">Lesson 01 — Bonjour !</h1>
     <p class="lesson-meta">Français de zéro · Pre-A1 · 10–15 min</p>
-    <h2>${t("学习目标","Learning objective")}</h2>${paragraph(lesson.objective)}
-    <p class="muted lesson-translation">${tr(lesson.scene)}</p></section>
+    <h2>${t("学习目标","Learning objective")}</h2>${translatedLines(lesson.objective)}
+    ${translatedLines(lesson.scene)}</section>
     <div role="group" aria-label="${t("对话","Dialogue")}">${dialogue}</div>
     ${panel(t("核心表达","Key words"),rows(words))}
     ${panel(t("微语法","Mini grammar"),`<h3>${t("正式与非正式","Formal &amp; informal")}</h3>
       <table><thead><tr><th>${t("礼貌","Formal")}</th><th>${t("非正式","Informal")}</th></tr></thead>
       <tbody><tr><td>Bonjour !</td><td>Salut !</td></tr><tr><td>vous</td><td>tu</td></tr></tbody></table>
-      <details class="unit-hint"><summary>${t("语法说明","Grammar notes")}</summary>${paragraph(lesson.grammar)}</details>`, "fr-grammar")}
-    ${panel(t("随堂练习","Quick practice"),quiz)}
-    ${panel(t("开口说","Say it out loud"),`${paragraph(lesson.speaking[0])}<details class="unit-hint"><summary>${t("示范","Example")}</summary>
+      <details class="unit-hint"><summary>${t("语法说明","Grammar notes")}</summary>${translatedLines(lesson.grammar)}</details>`, "fr-grammar")}
+    ${panel(t("随堂练习","Quick practice"),exercises(lesson.exercises, frenchCourse, progress))}
+    ${panel(t("开口说","Say it out loud"),`${translatedLines(lesson.speaking[0])}<details class="unit-hint"><summary>${t("示范","Example")}</summary>
       ${rows(lesson.demo.map(fr => ({fr})))}${paragraph(lesson.speaking[1])}</details>`)}
     <details class="card fr-phonetics">
       <summary><h2>${t("发音小课堂","Mini phonetics")}</h2></summary>
