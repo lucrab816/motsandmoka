@@ -463,8 +463,11 @@ function renderFrenchLesson(lesson, progress, completed, audioButton, dialogueCo
     <section class="card hero classroom-hero"><h1 tabindex="-1">Lesson 01 — Bonjour !</h1>
     <p class="lesson-meta">Français de zéro · Pre-A1 · 10–15 min</p>
     <h2>${t("学习目标","Learning objective")}</h2>${translatedLines(lesson.objective)}
-    ${translatedLines(lesson.scene)}</section>
-    <div role="group" aria-label="${t("对话","Dialogue")}">${dialogue}</div>
+    </section>
+    <div role="group" aria-label="${t("对话","Dialogue")}">
+      <div class="card">${translatedLines(lesson.scene)}</div>
+      ${dialogue}
+    </div>
     ${panel(t("核心表达","Key words"),rows(words))}
     ${panel(t("微语法","Mini grammar"),`<h3>${t("正式与非正式","Formal &amp; informal")}</h3>
       <table><thead><tr><th>${t("礼貌","Formal")}</th><th>${t("非正式","Informal")}</th></tr></thead>
@@ -472,7 +475,7 @@ function renderFrenchLesson(lesson, progress, completed, audioButton, dialogueCo
       <details class="unit-hint"><summary>${t("语法说明","Grammar notes")}</summary>${translatedLines(lesson.grammar)}</details>`, "fr-grammar")}
     ${panel(t("随堂练习","Quick practice"),exercises(lesson.exercises, frenchCourse, progress))}
     ${panel(t("开口说","Say it out loud"),`${translatedLines(lesson.speaking[0])}<details class="unit-hint"><summary>${t("示范","Example")}</summary>
-      ${rows(lesson.demo.map(fr => ({fr})))}${paragraph(lesson.speaking[1])}</details>`)}
+      ${rows(lesson.demo.map(fr => ({fr})))}${paragraph(lesson.speaking[1])}</details>`, "fr-speaking")}
     <details class="card fr-phonetics">
       <summary><h2>${t("发音小课堂","Mini phonetics")}</h2></summary>
       <h3>/ɔ̃/</h3>${paragraph(lesson.phonetics)}${rows([{fr:"bonjour"}])}
