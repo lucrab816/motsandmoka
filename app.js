@@ -70,6 +70,9 @@ const vocabularyCards = [
     sourceLevel: card.sourceLevel ?? (card.source === "KELLY" ? card.level : ""),
     suggestedLevel: card.suggestedLevel ?? card.level
   })),
+  ...italianSupplement.map(card => ({
+    ...card, ...vocabularyCard(card, card.id, "KELLY", "it")
+  })),
   ...importedFrenchA2Cards.map(card => vocabularyCard(card, `fr-flelex-${card.sourceRow}`, "FLELex", "fr")),
   // La jupe already has an A2 card. Keep its level and study history.
   ...importedFrenchB1Cards.filter(card => card.sourceRow !== 7241).map(card => {
@@ -114,7 +117,7 @@ const builtIn = originalCards.map(card => {
   if (!replacement || replacedVocabularyIds.has(replacement.id)) return card;
   replacedVocabularyIds.add(replacement.id);
   return { ...card, ...replacement, id: card.id };
-}).concat(vocabularyCards.filter(card => !replacedVocabularyIds.has(card.id)), germanSprachgefuehlCards, classroomVocabularyCards);
+}).concat(vocabularyCards.filter(card => !replacedVocabularyIds.has(card.id)), germanSprachgefuehlCards, classroomVocabularyCards, frenchLessonCards);
 const builtInById = new Map(builtIn.map(card => [card.id, card]));
 const germanModules = {
   all: "全部",
@@ -611,6 +614,7 @@ languageSelect.innerHTML = Object.entries(languageSwitchLabels).map(([id, label]
   `<option value="${id}">${label}</option>`).join("");
 
 function render() {
+  classroomNumbers.stop();
   if (page !== "classroom" || editingPlan || checkingAccount || !state.setupComplete) classroom.stopDialogue();
   const inSession = Boolean(learningOpen || session?.queue.length);
   document.body.classList.toggle("in-session", inSession);
@@ -658,6 +662,7 @@ function render() {
   } else if (page === "verbs" && verbTables[state.language]) {
     renderVerbs();
   } else if (page === "words" || page === "verbs") {
+    const lessonCards = state.language === "fr" ? frenchLessonCards : classroomVocabularyCards;
     const unlearned = selected.filter(card => !state.history[card.id]);
     view.innerHTML = `<h1 class="dictionary-title">词库</h1>${germanCoursePicker()}<p class="muted dictionary-meta">${languages[state.language]} · ${state.levels[state.language]} · ${selected.length} 张卡</p>
       ${verbTables[state.language] ? '<button type="button" class="card verb-entry" data-page="verbs">查询动词变位 <span aria-hidden="true">→</span></button>' : ""}
@@ -668,8 +673,8 @@ function render() {
       <details class="card" ${unlearned.some(card => card.id === returnWord) ? "open" : ""}><summary>未学过 · ${unlearned.length} 张</summary>
         ${unlearned.length ? unlearned.map(card => dictionaryCard(card)).join("") : '<p class="muted">这个等级没有未学过的词卡。</p>'}
       </details>
-      ${state.language === "it" ? `<details class="card"><summary>课堂词汇 · ${classroomVocabularyCards.length} 张</summary>
-        ${classroomVocabularyCards.length ? classroomVocabularyCards.map(card => dictionaryCard(card, state.history[card.id] ? "已学" : "未学")).join("")
+      ${["it","fr"].includes(state.language) ? `<details class="card"><summary>课堂词汇 · ${lessonCards.length} 张</summary>
+        ${lessonCards.length ? lessonCards.map(card => dictionaryCard(card, state.history[card.id] ? "已学" : "未学")).join("")
           : '<p class="muted">补充词卡待审校后导入。</p>'}</details>` : ""}
       ${state.language === "fr" && state.levels.fr === "A2" ? `<details class="card"><summary>FLELex A2 原始词表（${flelexA2.length} 个词形）</summary><p>来源：François 等（2014），Pintard 与 François（2020），FLELex / Beacco，CC BY-NC-SA 4.0。已补齐释义和例句的词可用于学习。</p><p lang="fr">${flelexA2.map(escapeHtml).join(" · ")}</p></details>` : ""}
       <details class="card"><summary>添加表达</summary><form id="add-word">
