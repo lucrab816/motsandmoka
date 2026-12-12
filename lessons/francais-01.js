@@ -434,7 +434,7 @@ function renderFrenchLesson(lesson, progress, completed, audioButton, dialogueCo
   const t = (zh, en) => locale === "en" ? en : zh;
   const tr = item => escapeHtml(item.fr || item[locale]);
   const paragraph = item => `<p>${tr(item)}</p>`;
-  const panel = (title, body) => `<section class="card"><h2>${title}</h2>${body}</section>`;
+  const panel = (title, body, extra = "") => `<section class="card fr-panel ${extra}"><h2>${title}</h2>${body}</section>`;
   const rows = items => `<ul class="lesson-lines">${items.map(item => `<li class="lesson-line${item.speaker === "Anna" ? " reply" : ""}">
     <div>${item.speaker ? `<small class="lesson-speaker">${item.speaker}</small>` : ""}
     <p lang="fr">${escapeHtml(item.fr)}</p>
@@ -478,14 +478,17 @@ function renderFrenchLesson(lesson, progress, completed, audioButton, dialogueCo
     <p class="muted lesson-translation">${tr(lesson.scene)}</p></section>
     <div role="group" aria-label="${t("对话","Dialogue")}">${dialogue}</div>
     ${panel(t("核心表达","Key words"),rows(words))}
-    ${panel(t("发音小课堂","Mini phonetics"),`<h3>/ɔ̃/</h3>${paragraph(lesson.phonetics)}${rows([{fr:"bonjour"}])}`)}
     ${panel(t("微语法","Mini grammar"),`<h3>${t("正式与非正式","Formal &amp; informal")}</h3>
-      <table style="width:100%;text-align:left;border-spacing:0 10px"><thead><tr><th>${t("礼貌","Formal")}</th><th>${t("非正式","Informal")}</th></tr></thead>
+      <table><thead><tr><th>${t("礼貌","Formal")}</th><th>${t("非正式","Informal")}</th></tr></thead>
       <tbody><tr><td>Bonjour !</td><td>Salut !</td></tr><tr><td>vous</td><td>tu</td></tr></tbody></table>
-      <details class="unit-hint"><summary>${t("语法说明","Grammar notes")}</summary>${paragraph(lesson.grammar)}</details>`)}
+      <details class="unit-hint"><summary>${t("语法说明","Grammar notes")}</summary>${paragraph(lesson.grammar)}</details>`, "fr-grammar")}
     ${panel(t("随堂练习","Quick practice"),quiz)}
     ${panel(t("开口说","Say it out loud"),`${paragraph(lesson.speaking[0])}<details class="unit-hint"><summary>${t("示范","Example")}</summary>
       ${rows(lesson.demo.map(fr => ({fr})))}${paragraph(lesson.speaking[1])}</details>`)}
+    <details class="card fr-phonetics">
+      <summary><h2>${t("发音小课堂","Mini phonetics")}</h2></summary>
+      <h3>/ɔ̃/</h3>${paragraph(lesson.phonetics)}${rows([{fr:"bonjour"}])}
+    </details>
     <button class="primary wide" data-classroom-complete>${t("完成本课","Complete lesson")}</button>
     <p class="lesson-save-status" role="status" hidden></p></article>`;
 }
