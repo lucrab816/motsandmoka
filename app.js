@@ -71,6 +71,11 @@ const vocabularyCards = [
     suggestedLevel: card.suggestedLevel ?? card.level
   })),
   ...importedFrenchA2Cards.map(card => vocabularyCard(card, `fr-flelex-${card.sourceRow}`, "FLELex", "fr")),
+  // La jupe already has an A2 card. Keep its level and study history.
+  ...importedFrenchB1Cards.filter(card => card.sourceRow !== 7241).map(card => {
+    const { sourceRow, example } = card;
+    return { ...vocabularyCard(card, `fr-flelex-${sourceRow}`, "FLELex", "fr"), sourceRow, example };
+  }),
   ...importedGermanC2Cards.map(card => vocabularyCard(card, `de-c2-${card.sourceRow}`, "German C2", "de"))
 ];
 function vocabularyKey(card) {
@@ -95,6 +100,12 @@ const germanSprachgefuehlCards = importedGermanSprachgefuehlCards.map(card => ({
   germanCategory: Object.keys(germanCategories).find(category => card.sourceRow <= germanCategories[category].lastRow)
 }));
 const builtIn = originalCards.map(card => {
+  // The original label card and the reviewed noun share the same meaning.
+  if (card.id === "fr-B1-4") {
+    const replacement = vocabularyCards.find(candidate => candidate.id === "fr-flelex-14151");
+    replacedVocabularyIds.add(replacement.id);
+    return { ...card, ...replacement, id: card.id };
+  }
   if (!card.source) return card;
   // The original molto card teaches the adverb, which shares its spelling with the pronoun.
   const replacement = card.id === "it-A1-4"
