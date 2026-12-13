@@ -318,5 +318,5 @@ function renderLearningUnit(unit) {
       ${!listening || question.played ? `<div class="choices">${question.options.map((option, index) => `<button type="button" data-unit-choice="${index}" data-unit-serial="${question.serial}"
         lang="${meaningChoice ? meaningLang : card.language}">${escapeHtml(option)}</button>`).join("")}</div>` : ""}`;
   }
-  view.innerHTML = `<section class="card learning-card unit-card" aria-label="${t("title")}">${progress}${content}</section>`;
+  view.innerHTML = `<section class="card learning-card unit-card${unit.review ? " review-unit" : ""}" aria-label="${t("title")}">${progress}${content}</section>`;
 }

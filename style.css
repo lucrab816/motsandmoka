@@ -44,6 +44,9 @@ small,.muted{color:var(--muted)}
 .picture{display:grid;place-items:center;min-height:130px;background:#f1ebf8;border-radius:14px;font-size:72px;margin:12px 0}
 .flex{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .choices button:not(.correct):not(.incorrect){background:#f1ebf8}
+/* A stationary pointer can land on an option when a question replaces the menu. */
+.choices button[data-option]:hover:not(:disabled),
+.review-unit .choices button[data-unit-choice]:hover:not(:disabled){border-color:var(--line)}
 .correct{background:#def3e1;border-color:#729e7c}
 .incorrect{background:#f9e4dc;border-color:#ad4435}
 .word{font-size:26px;margin:0}
