@@ -118,6 +118,7 @@ const builtIn = originalCards.map(card => {
   replacedVocabularyIds.add(replacement.id);
   return { ...card, ...replacement, id: card.id };
 }).concat(vocabularyCards.filter(card => !replacedVocabularyIds.has(card.id)), germanSprachgefuehlCards, classroomVocabularyCards, frenchLessonCards);
+builtIn.push(...independentFrenchA1V4);
 const builtInById = new Map(builtIn.map(card => [card.id, card]));
 const germanModules = {
   all: "全部",
@@ -323,7 +324,8 @@ function canStudy(card) {
 }
 
 function selections() {
-  const languageCards = [...state.custom, ...builtIn].filter(card => card.language === state.language);
+  const languageCards = [...state.custom, ...builtIn].filter(card =>
+    card.language === state.language && (independentFrenchA1Enabled || !card.independentA1V4));
   const now = new Date();
   const day = dayKey(now);
   const level = state.levels[state.language];
@@ -387,7 +389,8 @@ function prepareQuestion() {
   const card = session.queue[0];
   session.answer = null;
   if (!card) return;
-  const pool = shuffle(selections().languageCards.filter(candidate => candidate.id !== card.id && candidate.term !== card.term));
+  const candidates = card.independentA1V4 ? independentFrenchA1V4 : selections().languageCards.filter(c => !c.independentA1V4);
+  const pool = shuffle(candidates.filter(candidate => candidate.id !== card.id && candidate.term !== card.term));
   const slot = session.completed % 4;
   session.listening = slot === 1 && "speechSynthesis" in window;
   session.spelling = slot === 3 || (session.total < 4 && slot === session.total - 1);
@@ -422,6 +425,12 @@ function vocabularyAttribution(card) {
   return "";
 }
 
+function independentA1GenderAttr(card) {
+  if (!card.independentA1V4) return "";
+  const label = { 阳性: "masculine", 阴性: "feminine", 阴性或阳性: "both" }[card.gender];
+  return label ? ' data-fr-a1-gender="' + label + '"' : "";
+}
+
 function cardMetadata(card, locale = state.meaningLocale) {
   const pos = normalizedPos(card.pos);
   const bilingual = locale === "en" ? 1 : 0;
@@ -429,7 +438,15 @@ function cardMetadata(card, locale = state.meaningLocale) {
   const existingGender = (!pos || pos === "noun" || pos === "proper") &&
     (card.gender || nounGenders[card.language]?.[card.term]);
   const gender = existingGender && (bilingual ? genderLabels[existingGender] ?? existingGender : existingGender);
-  const part = posLabels[pos]?.[bilingual];
+  const composite = card.independentA1V4 && {
+    determiner_or_pronoun: ["限定词／代词", "determiner / pronoun"],
+    preposition_or_pronoun: ["介词／代词", "preposition / pronoun"],
+    interjection_or_formula: ["感叹词／惯用语", "interjection / formula"],
+    ordinal_or_adjective: ["序数词／形容词", "ordinal / adjective"],
+    numeral_or_determiner: ["数词／限定词", "numeral / determiner"],
+    determiner_or_numeral: ["限定词／数词", "determiner / numeral"]
+  }[card.teachingPos];
+  const part = (composite || posLabels[pos])?.[bilingual];
   const label = part && gender ? `${part} (${gender})` : part || gender;
   const pronunciation = card.ipa || (!card.germanCategory && pronunciations[card.language]?.[card.term]);
   return [label, pronunciation && `/${pronunciation}/`].filter(Boolean).join(" · ");
@@ -443,7 +460,7 @@ function feedback(card, showWord = true, locale = state.meaningLocale) {
   const meanings = english ? [en(card.en), zh(card.zh)] : [zh(card.zh), en(card.en)];
   const translations = english ? [en(card.exampleEn), zh(card.exampleZh)] : [zh(card.exampleZh), en(card.exampleEn)];
   return `${showWord ? `<div class="flex"><p class="word" lang="${card.language}">${escapeHtml(card.term)}</p>${wordAudioButton(card)}</div>` : ""}
-    ${metadata ? `<small class="word-meta">${escapeHtml(metadata)}</small>` : ""}
+    ${metadata ? `<small class="word-meta"${independentA1GenderAttr(card)}>${escapeHtml(metadata)}</small>` : ""}
     <p class="card-meaning">${meanings.join(" · ")}</p>
     <div class="example"><div class="flex example-original"><p lang="${card.language}">${escapeHtml(fullSentence(card))}</p><button type="button" class="example-play" data-sentence="${escapeHtml(card.id)}" aria-label="${english ? "Play example" : "播放例句"}"></button></div>
     ${translations.map(text => `<p class="muted example-translation">${text}</p>`).join("")}</div>
@@ -486,7 +503,7 @@ function dictionaryCard(card, status) {
   const verbs = verbTables[card.language]?.verbs;
   const canLookUp = verbs && Object.hasOwn(verbs, normalizeVerb(card.term));
   return `<div class="card dictionary-card" id="word-${escapeHtml(card.id)}">
-        <details ${returnWord === card.id ? "open" : ""}><summary><span lang="${card.language}">${escapeHtml(card.term)}</span>
+        <details ${returnWord === card.id ? "open" : ""}><summary><span lang="${card.language}"${independentA1GenderAttr(card)}>${escapeHtml(card.term)}</span>
         ${status ? `<small class="muted classroom-word-status">${status}</small>` : ""}</summary>${feedback(card, false)}
         ${canLookUp ? `<button type="button" class="wide" data-verb-card="${escapeHtml(card.id)}">查变位</button>` : ""}</details>
         <div class="dictionary-audio">${wordAudioButton(card)}</div>
@@ -759,7 +776,7 @@ function selectCourse(language, level, dailyGoal = state.dailyGoal) {
   page = "today";
   session = null;
 
-  window.speechSynthesis?.cancel();
+  stopStudySounds();
   save();
   render();
   window.scrollTo(0, 0);
@@ -771,21 +788,37 @@ languageSelect.addEventListener("change", () => {
 });
 
 let activeSpeech;
+let removeActiveSpeechTimer;
+const studySpeechVolume = 0.75;
 const studyVoiceByLocale = new Map();
+
+function cancelStudySpeech() {
+  const removeTimer = removeActiveSpeechTimer;
+  removeActiveSpeechTimer = null;
+  activeSpeech = null;
+  removeTimer?.();
+  window.speechSynthesis?.cancel();
+}
+
+function stopStudySounds() {
+  cancelStudySpeech();
+  stopFeedbackTone();
+  classroom.stopDialogue();
+}
 
 function studyVoice(locale) {
   const language = locale.split("-")[0].toLowerCase();
-  const voices = window.speechSynthesis.getVoices().filter(voice =>
+  // Freeze the selection, including native-default fallback, for this page session.
+  // Some devices populate the voice inventory only after the first utterance.
+  if (studyVoiceByLocale.has(locale)) return studyVoiceByLocale.get(locale);
+  const voices = (window.speechSynthesis.getVoices?.() ?? []).filter(voice =>
     voice.lang.toLowerCase().split(/[-_]/)[0] === language);
-  const identity = voice => voice.voiceURI || voice.name;
-  const previous = voices.find(voice => identity(voice) === studyVoiceByLocale.get(locale));
-  if (previous) return previous;
   const exact = voice => voice.lang.toLowerCase().replace(/_/g, "-") === locale.toLowerCase();
   const voice = voices.find(voice => exact(voice) && voice.localService)
     ?? voices.find(exact)
     ?? voices.find(voice => voice.localService)
     ?? voices[0];
-  if (voice) studyVoiceByLocale.set(locale, identity(voice));
+  studyVoiceByLocale.set(locale, voice);
   return voice;
 }
 
@@ -795,8 +828,7 @@ function speak(card, sentence, button) {
 }
 
 function speakText(text, language, button, rate, callbacks = {}) {
-  stopFeedbackTone();
-  classroom.stopDialogue();
+  stopStudySounds();
   view.querySelector(".speech-status")?.remove();
   const row = button.closest(".dictionary-card") || button.parentElement;
   let status;
@@ -820,8 +852,7 @@ function speakText(text, language, button, rate, callbacks = {}) {
   let timer;
   function timeout() {
     if (activeSpeech !== speech) return;
-    activeSpeech = null;
-    window.speechSynthesis.cancel();
+    cancelStudySpeech();
     fail("声音未启动或播放中断，请检查设备音量和系统语音后重试。");
   }
   function clearStatus() {
@@ -832,28 +863,29 @@ function speakText(text, language, button, rate, callbacks = {}) {
     speech = new SpeechSynthesisUtterance(text);
     speech.lang = speechLocales[language];
     speech.rate = rate;
-    speech.volume = 1;
+    speech.volume = studySpeechVolume;
     const voice = studyVoice(speech.lang);
     if (voice) speech.voice = voice;
-    // Make canceled callbacks stale before invoking the browser.
-    activeSpeech = null;
-    window.speechSynthesis.cancel();
     activeSpeech = speech;
+    removeActiveSpeechTimer = clearStatus;
     timer = setTimeout(timeout, 3000);
     speech.onstart = () => {
+      if (activeSpeech !== speech) return;
       clearStatus();
       if (callbacks.onFailure) timer = setTimeout(timeout, 12000);
     };
     speech.onend = () => {
-      clearStatus();
       if (activeSpeech !== speech) return;
+      clearStatus();
       activeSpeech = null;
+      removeActiveSpeechTimer = null;
       callbacks.onPlayed?.();
     };
     speech.onerror = event => {
-      clearStatus();
       if (activeSpeech !== speech) return;
+      clearStatus();
       activeSpeech = null;
+      removeActiveSpeechTimer = null;
       if (event.error !== "canceled" && event.error !== "interrupted") {
         fail("播放失败，请检查系统是否安装了对应语言的语音。");
       }
@@ -861,7 +893,10 @@ function speakText(text, language, button, rate, callbacks = {}) {
     window.speechSynthesis.speak(speech);
   } catch {
     clearStatus();
-    if (activeSpeech === speech) activeSpeech = null;
+    if (activeSpeech === speech) {
+      activeSpeech = null;
+      removeActiveSpeechTimer = null;
+    }
     fail("播放失败，请检查系统是否安装了对应语言的语音。");
   }
 }
@@ -894,8 +929,7 @@ document.addEventListener("click", event => {
     render();
   } else if (unit === "exit") {
     pauseLearningUnit();
-    activeSpeech = null;
-    window.speechSynthesis?.cancel();
+    stopStudySounds();
     render();
     window.scrollTo(0, 0);
   } else if (learningOpen && (unit === "next" || unit === "defer")) {
@@ -911,7 +945,7 @@ document.addEventListener("click", event => {
     if (settingsDialog.open) settingsDialog.close();
     pauseLearningUnit();
     editingPlan = plan === "edit";
-    window.speechSynthesis?.cancel();
+    stopStudySounds();
     render();
     (editingPlan ? view.querySelector('[name="language"]') : settings)?.focus();
     window.scrollTo(0, 0);
@@ -922,7 +956,7 @@ document.addEventListener("click", event => {
     page = target;
     session = null;
 
-    window.speechSynthesis?.cancel();
+    stopStudySounds();
     render();
     window.scrollTo(0, 0);
     if (target === "words" && returnWord) {
@@ -967,7 +1001,7 @@ document.addEventListener("click", event => {
   } else if (option !== undefined) {
     submitTrainingAnswer(option);
   } else if (button.hasAttribute("data-next") && session && session.answer !== null) {
-    window.speechSynthesis?.cancel();
+    stopStudySounds();
     const correct = correctTrainingAnswer();
     const card = session.queue.shift();
     if (correct) session.completed++;
@@ -1035,6 +1069,7 @@ view.addEventListener("submit", event => {
 });
 
 document.addEventListener("visibilitychange", () => {
+  if (document.hidden) stopStudySounds();
   if (!learningOpen || activeLearningUnit()?.phase === "complete") return;
   if (document.hidden) {
     clearTimeout(learningAdvanceTimer);
@@ -1044,7 +1079,10 @@ document.addEventListener("visibilitychange", () => {
     render();
   }
 });
-window.addEventListener("pagehide", pauseLearningUnit);
+window.addEventListener("pagehide", () => {
+  stopStudySounds();
+  pauseLearningUnit();
+});
 window.addEventListener("pageshow", event => { if (event.persisted) render(); });
 
 const classroom = createClassroom(view);

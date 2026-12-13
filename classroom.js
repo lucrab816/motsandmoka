@@ -207,7 +207,8 @@ function createClassroom(view) {
     if (!audio.paused && !audio.ended) {
       audio.pause();
     } else {
-      window.speechSynthesis?.cancel();
+      cancelStudySpeech();
+      stopFeedbackTone();
       if (audio.ended) audio.currentTime = 0;
       audio.play().catch(error => {
         if (error.name !== "AbortError") showDialogueError(audio);
@@ -420,7 +421,8 @@ function createClassroom(view) {
     stopDialogue();
     selectedLesson = id;
     showCompletion = completion;
-    window.speechSynthesis?.cancel();
+    cancelStudySpeech();
+    stopFeedbackTone();
     render();
     view.querySelector("h1")?.focus({ preventScroll: true });
     window.scrollTo(0, 0);

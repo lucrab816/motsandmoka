@@ -94,6 +94,7 @@ function mutateLearningUnit(change, expected = activeLearningUnit(), show = true
 }
 
 function openLearningUnit(cards, retry = false, review = false) {
+  stopStudySounds();
   page = review ? "review" : "today";
   const existing = activeLearningUnit();
   if (!existing && !cards.length) return;
@@ -139,8 +140,7 @@ function loadNextUnitQuestion(unit) {
 
 function advanceLearningUnit(defer = false, auto = false) {
   clearTimeout(learningAdvanceTimer);
-  activeSpeech = null;
-  window.speechSynthesis?.cancel();
+  stopStudySounds();
   const updated = mutateLearningUnit((unit, current) => {
     if (!unit || unit.phase === "complete") return null;
     if (unit.phase === "cards") {

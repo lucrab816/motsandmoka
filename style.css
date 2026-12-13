@@ -61,6 +61,9 @@ progress{width:100%;accent-color:var(--primary)}
 @media(max-width:420px){header,main,nav{padding-left:14px;padding-right:14px}.choices{grid-template-columns:1fr}}
 .answer-error{color:#aa2828;font-weight:700}
 .word-meta{display:block;margin:4px 0}
+[data-fr-a1-gender="masculine"]{color:#245084}
+[data-fr-a1-gender="feminine"]{color:#982f5d}
+[data-fr-a1-gender="both"]{color:#624b79}
 .dictionary-meta{font-size:15px}
 .dictionary-card{position:relative;padding-block:0}
 .dictionary-card:has(>details[open]){padding-bottom:clamp(17px,4vw,27px)}

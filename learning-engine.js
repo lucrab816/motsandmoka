@@ -86,7 +86,8 @@ function learningQuestion(mode, card, pool, locale) {
     return distance + (pos && normalizedPos(item.pos) !== pos ? levels.length : 0);
   };
   const same = (left, right) => learningTextKey(left || "") === learningTextKey(right || "");
-  const rows = shuffle(pool).sort((a, b) => rank(a) - rank(b));
+  const rows = shuffle(pool.filter(item => Boolean(item.independentA1V4) === Boolean(card.independentA1V4)))
+    .sort((a, b) => rank(a) - rank(b));
   const options = [answer];
   const prompt = mode === "wordMeaning" ? card.term : mode === "meaningWord" ? meaning(card) : cloze?.prompt ?? "";
   // Homographs and matching glosses can make another option defensible.
@@ -217,6 +218,8 @@ function playResultTone(correct) {
 }
 
 function playNotes(notes, descending = false) {
+  // Retain the original effect level, but never start an effect over system speech.
+  if (activeSpeech) return;
   const Audio = window.AudioContext || window.webkitAudioContext;
   if (!Audio) return;
   try {

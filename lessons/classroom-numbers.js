@@ -88,7 +88,7 @@ const classroomNumbers = (() => {
     button.textContent=label;
     button.setAttribute("aria-pressed","false");
     row?.classList.remove("reading-number");
-    window.speechSynthesis?.cancel();
+    cancelStudySpeech();
   }
   function play(l,button){
     const names=l.numberLanguage==="it"?italian:french;
