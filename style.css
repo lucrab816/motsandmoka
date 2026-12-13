@@ -95,6 +95,15 @@ progress{width:100%;accent-color:var(--primary)}
 .app-dialog{width:min(420px,calc(100% - 32px));color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:22px}
 .app-dialog::backdrop{background:#251c3066}
 .app-dialog input{border:1px solid var(--line);border-radius:10px;padding:6px 10px}
+#settings-dialog .settings-rights-link{
+  display:flex;align-items:center;justify-content:center;gap:7px;
+  min-height:48px;width:100%;margin-top:10px;padding:8px 13px;
+  border:1px solid var(--line);border-radius:11px;background:#f5f0fa;
+  color:var(--ink);text-decoration:none;font-weight:600;
+}
+#settings-dialog .settings-rights-link:hover{background:#eee6f7}
+#settings-dialog .settings-rights-link:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+#settings-dialog .settings-rights-link span{font-size:.875em;color:var(--muted)}
 #sync-notice{max-width:680px;margin:0 auto;padding:16px 20px 0}
 #sync-notice p{margin:0 0 8px;color:var(--muted)}
 body:has(nav:not([hidden]) button[aria-current="page"]:not([data-page="today"])) #sync-notice{display:none}
@@ -144,6 +153,8 @@ main{flex:1 0 auto;padding-top:10px}
 .training-card h2{margin-bottom:4px}
 .training-card p{margin:0 0 6px}
 .training-card button:disabled{opacity:.55}
+.training-result-title{font-family:system-ui,sans-serif}
+button[data-start="training-next"]:disabled{opacity:.5;cursor:default}
 .lesson-link strong,.lesson-link small{display:block}
 .classroom-hero h1{font-family:system-ui,sans-serif;font-size:clamp(24px,6vw,32px);font-weight:650;margin-bottom:8px}
 .classroom-back{margin-bottom:10px}

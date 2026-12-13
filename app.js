@@ -391,8 +391,18 @@ function germanCardInScope(card) {
   return true;
 }
 
+const trainingRoundSize = 10;
+
+function trainingCandidates(learned, excluded = new Set()) {
+  return learned.filter(card => !excluded.has(card.id));
+}
+
 function begin(cards) {
-  session = { queue: [...cards], total: cards.length, completed: 0, answer: null, wrong: new Set() };
+  if (!cards.length) return;
+  stopStudySounds();
+  // Wrong answers may rejoin the queue; immutable round membership excludes them too.
+  session = { queue: [...cards], roundIds: new Set(cards.map(card => card.id)), total: cards.length,
+    completed: 0, answer: null, wrong: new Set() };
   prepareQuestion();
   render();
 }
@@ -669,7 +679,14 @@ function render() {
   } else if (session) {
     const card = session.queue[0];
     if (!card) {
-      view.innerHTML = `<section class="card hero"><h1>本轮完成</h1><p>练完 ${session.completed} 张卡，${session.wrong.size} 张答错后重练。</p><button class="primary wide" data-page="${page}">返回${menu[page]}</button></section>`;
+      const remaining = trainingCandidates(learned, session.roundIds).length;
+      const hint = remaining === 0 ? '<p class="muted">没有不重复的已学词卡了。</p>' :
+        remaining < trainingRoundSize ? `<p class="muted">下一轮有 ${remaining} 张不重复词卡。</p>` : "";
+      view.innerHTML = `<section class="card hero"><h1 class="training-result-title" tabindex="-1">本轮完成</h1>
+        <p>练完 ${session.completed} 张卡，${session.wrong.size} 张答错后重练。</p>${hint}
+        <button type="button" class="primary wide" data-start="training-next" ${remaining ? "" : "disabled"}>继续训练</button>
+        <button type="button" class="wide" data-page="training">返回训练首页</button>
+      </section>`;
     } else {
       const answered = session.answer !== null;
       const correct = answered && correctTrainingAnswer();
@@ -1003,9 +1020,11 @@ document.addEventListener("click", event => {
     pauseLearningUnit();
     const cards = [...due, ...pendingConsolidation];
     openLearningUnit(cards, false, true);
-  } else if (start === "training") {
+  } else if (start === "training" || start === "training-next") {
+    if (page !== "training" || (start === "training-next" && (!session || session.queue.length))) return;
     const { learned } = selections();
-    begin(shuffle(learned).slice(0, 10));
+    const available = trainingCandidates(learned, start === "training-next" ? session.roundIds : undefined);
+    begin(shuffle(available).slice(0, trainingRoundSize));
   } else if (say || sentence) {
     speak([...builtIn, ...state.custom].find(card => card.id === (say || sentence)), Boolean(sentence), button);
   } else if (option !== undefined) {
@@ -1018,6 +1037,7 @@ document.addEventListener("click", event => {
     else session.queue.splice(2, 0, card);
     prepareQuestion();
     render();
+    view.querySelector(".training-result-title")?.focus({ preventScroll: true });
     window.scrollTo(0, 0);
   }
 });
