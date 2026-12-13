@@ -1,1 +1,1 @@
-const independentFrenchA1Enabled = false;
+const independentFrenchA1Enabled = true;
