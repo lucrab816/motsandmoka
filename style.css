@@ -271,3 +271,25 @@ body:has(nav:not([hidden]) button[aria-current="page"]:not([data-page="today"]))
 .number-panel .reading-number [lang]{font-weight:700}
 .number-panel [aria-pressed=true]{background:#e5d6fd}
 .number-panel .muted{line-height:1.65}
+
+/* Keep the French catalogue's lesson numbers, labels and actions on shared tracks. */
+.fr-catalog .lesson-link{display:grid;grid-template-columns:4em minmax(0,1fr) 7rem;gap:3px 10px;align-items:start}
+.fr-catalog-number{color:var(--muted);font-size:.875em;font-variant-numeric:tabular-nums}
+.fr-catalog-title{min-width:0;overflow-wrap:anywhere;line-height:1.35}
+.fr-catalog .lesson-status{white-space:nowrap;line-height:1.65}
+.fr-catalog-meta{grid-column:2/-1;min-width:0;color:var(--muted);overflow-wrap:anywhere}
+.fr-catalog-meta [lang="zh"]{display:block}
+@media (max-width:480px){
+  .fr-catalog .lesson-link{grid-template-columns:minmax(0,1fr) max-content;gap:3px 8px}
+  .fr-catalog-title{grid-column:1;grid-row:2}
+  .fr-catalog .lesson-status{grid-column:2;grid-row:1}
+  .fr-catalog-meta{grid-column:1/-1}
+}
+
+/* Keep time, the spoken phrase and its single listen action on each row. */
+.time-panel .time-row{display:grid;grid-template-columns:5ch minmax(0,1fr) 44px;gap:12px;align-items:center;padding:5px 0}
+.time-panel .time-row+.time-row{border-top:1px solid var(--line)}
+.time-panel .time-clock{color:var(--ink);font-weight:750;font-size:1.04em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.time-panel .time-phrase{min-width:0;line-height:1.4}
+.time-panel .time-play{width:44px;min-height:44px;justify-self:end;padding-inline:0;text-align:center}
+@media (max-width:380px){.time-panel .time-row{gap:7px}}

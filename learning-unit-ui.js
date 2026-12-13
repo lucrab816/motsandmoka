@@ -197,14 +197,15 @@ function submitLearningChoice(serial, index) {
     return unit;
   });
   if (!changed) return;
-  playResultTone(activeLearningUnit().feedback.correct);
   if (passed) globalThis.scheduleProgressSync?.();
   const unit = activeLearningUnit();
   const card = learningCardFor(unit.current.cardId);
-  if (unit.feedback?.autoAt === null && card) {
-    speak(card, false, view.querySelector(".unit-feedback [data-say]"));
+  const audioButton = unit.feedback?.autoAt === null && card
+    ? view.querySelector(".unit-feedback [data-say]") : null;
+  if (audioButton) {
+    speak(card, false, audioButton);
     view.querySelector("[data-unit-feedback]")?.focus({ preventScroll: true });
-  }
+  } else playResultTone(unit.feedback.correct);
 }
 
 function playLearningQuestion(button) {

@@ -205,6 +205,13 @@ function unitPercent(unit) {
 }
 
 let feedbackAudio;
+const feedbackToneGains = new Set();
+
+function stopFeedbackTone() {
+  for (const gain of feedbackToneGains) gain.disconnect();
+  feedbackToneGains.clear();
+}
+
 function playResultTone(correct) {
   playNotes(correct ? [659, 988] : [410, 260], !correct);
 }
@@ -213,6 +220,7 @@ function playNotes(notes, descending = false) {
   const Audio = window.AudioContext || window.webkitAudioContext;
   if (!Audio) return;
   try {
+    stopFeedbackTone();
     feedbackAudio ??= new Audio();
     const context = feedbackAudio;
     if (context.state === "suspended") context.resume().catch(() => {});
@@ -227,6 +235,10 @@ function playNotes(notes, descending = false) {
       gain.gain.exponentialRampToValueAtTime(0.12, start + 0.012);
       gain.gain.exponentialRampToValueAtTime(0.001, start + 0.21);
       oscillator.connect(gain).connect(context.destination);
+      feedbackToneGains.add(gain);
+      oscillator.onended = () => {
+        if (feedbackToneGains.delete(gain)) gain.disconnect();
+      };
       oscillator.start(start);
       oscillator.stop(start + 0.22);
     });

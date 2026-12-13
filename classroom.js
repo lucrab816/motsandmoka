@@ -120,6 +120,16 @@ function createClassroom(view) {
       const lesson = course.lessons.find(item => item.id === id);
       if (!lesson) return `<li class="lesson-soon"><span>Lesson ${id}</span><small>${ui.soon}</small></li>`;
       const completed = localLesson(course, lesson).completedAt;
+      if (lang === "fr") {
+        const status = completed ? "Complete" : "Start Lesson";
+        return `<li><button type="button" class="card lesson-link" data-classroom-lesson="${id}">
+          <span class="fr-catalog-number">Lesson ${id}</span>
+          <strong class="fr-catalog-title" lang="fr">${escapeHtml(lesson.title)}</strong>
+          <span class="lesson-status" lang="en">${completed ? "✓ " : ""}${status}</span>
+          <small class="fr-catalog-meta"><span lang="en">${escapeHtml(lesson.topic.en)}</span> · ${escapeHtml(lesson.minutes)} ${ui.minutes}${escapeHtml(lesson.timingNote)}
+            <span lang="zh">${escapeHtml(lesson.topic.zh)}</span></small>
+        </button></li>`;
+      }
       return `<li><button type="button" class="card lesson-link" data-classroom-lesson="${id}">
         <span><strong>Lesson ${id} — <span lang="${lang}">${escapeHtml(lesson.title)}</span></strong>
         <small lang="en">${escapeHtml(lesson.topic.en)} · ${escapeHtml(lesson.minutes)} ${ui.minutes}${escapeHtml(lesson.timingNote)}</small>
@@ -133,7 +143,7 @@ function createClassroom(view) {
       <p><span lang="en">${escapeHtml(course.title.en)}</span> · <span lang="zh">${escapeHtml(course.title.zh)}</span> · ${escapeHtml(course.level)}</p>
       <p class="muted">${completedCount(course)} / ${course.totalLessons} ${ui.progress}</p>
     </section>
-    <ol class="lesson-list" aria-label="Lessons · 课程目录">${cards}</ol>`;
+    <ol class="lesson-list${lang === "fr" ? " fr-catalog" : ""}" aria-label="Lessons · 课程目录">${cards}</ol>`;
   }
 
   function audioButton(text, label = `${ui.normal}: ${text}`) {

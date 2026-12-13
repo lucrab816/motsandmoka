@@ -770,12 +770,31 @@ languageSelect.addEventListener("change", () => {
 });
 
 let activeSpeech;
+const studyVoiceByLocale = new Map();
+
+function studyVoice(locale) {
+  const language = locale.split("-")[0].toLowerCase();
+  const voices = window.speechSynthesis.getVoices().filter(voice =>
+    voice.lang.toLowerCase().split(/[-_]/)[0] === language);
+  const identity = voice => voice.voiceURI || voice.name;
+  const previous = voices.find(voice => identity(voice) === studyVoiceByLocale.get(locale));
+  if (previous) return previous;
+  const exact = voice => voice.lang.toLowerCase().replace(/_/g, "-") === locale.toLowerCase();
+  const voice = voices.find(voice => exact(voice) && voice.localService)
+    ?? voices.find(exact)
+    ?? voices.find(voice => voice.localService)
+    ?? voices[0];
+  if (voice) studyVoiceByLocale.set(locale, identity(voice));
+  return voice;
+}
+
 function speak(card, sentence, button) {
   if (!card || !button) return;
   speakText(sentence ? fullSentence(card) : card.term, card.language, button, 0.9);
 }
 
 function speakText(text, language, button, rate, callbacks = {}) {
+  stopFeedbackTone();
   classroom.stopDialogue();
   view.querySelector(".speech-status")?.remove();
   const row = button.closest(".dictionary-card") || button.parentElement;
@@ -812,11 +831,13 @@ function speakText(text, language, button, rate, callbacks = {}) {
     speech = new SpeechSynthesisUtterance(text);
     speech.lang = speechLocales[language];
     speech.rate = rate;
-    const voices = window.speechSynthesis.getVoices();
-    const voice = voices.find(v => v.lang === speech.lang) ?? voices.find(v => v.lang.startsWith(language));
+    speech.volume = 1;
+    const voice = studyVoice(speech.lang);
     if (voice) speech.voice = voice;
-    activeSpeech = speech;
+    // Make canceled callbacks stale before invoking the browser.
+    activeSpeech = null;
     window.speechSynthesis.cancel();
+    activeSpeech = speech;
     timer = setTimeout(timeout, 3000);
     speech.onstart = () => {
       clearStatus();
@@ -824,17 +845,22 @@ function speakText(text, language, button, rate, callbacks = {}) {
     };
     speech.onend = () => {
       clearStatus();
-      if (activeSpeech === speech) callbacks.onPlayed?.();
+      if (activeSpeech !== speech) return;
+      activeSpeech = null;
+      callbacks.onPlayed?.();
     };
     speech.onerror = event => {
       clearStatus();
-      if (activeSpeech === speech && event.error !== "canceled" && event.error !== "interrupted") {
+      if (activeSpeech !== speech) return;
+      activeSpeech = null;
+      if (event.error !== "canceled" && event.error !== "interrupted") {
         fail("播放失败，请检查系统是否安装了对应语言的语音。");
       }
     };
     window.speechSynthesis.speak(speech);
   } catch {
     clearStatus();
+    if (activeSpeech === speech) activeSpeech = null;
     fail("播放失败，请检查系统是否安装了对应语言的语音。");
   }
 }
@@ -844,12 +870,12 @@ function submitTrainingAnswer(answer) {
   session.answer = answer;
   const card = session.queue[0];
   const correct = correctTrainingAnswer();
-  playResultTone(correct);
   if (!correct) session.wrong.add(card.id);
   render();
   const readSentence = session.cloze || (!session.listening && !session.recall && !session.spelling && !card.picture);
   const audioButton = view.querySelector(readSentence ? ".training-answer [data-sentence]" : ".training-answer [data-say]");
-  speak(card, readSentence, audioButton);
+  if (audioButton) speak(card, readSentence, audioButton);
+  else playResultTone(correct);
   const next = view.querySelector("[data-next]");
   next?.focus({ preventScroll: true });
   if (correct) next?.scrollIntoView({ block: "center" });
