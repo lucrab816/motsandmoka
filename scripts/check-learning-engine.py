@@ -83,7 +83,8 @@ function answer(correct) {
   submitLearningChoice(q.serial, i);
 }
 for (const [language, level] of [["it", "C1"], ["fr", "A2"], ["de", "C2"]]) {
-  for (const locale of ["zh", "en"]) {
+  // The app now uses Chinese prompts; English remains on card details.
+  for (const locale of ["zh"]) {
     const ids = startTest(language, level, locale, learningRules.unitSize);
     flipCards(ids);
     const variants = [];

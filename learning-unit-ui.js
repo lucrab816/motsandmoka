@@ -93,6 +93,29 @@ function mutateLearningUnit(change, expected = activeLearningUnit(), show = true
   return changed;
 }
 
+function chineseLearningUnit() {
+  // An old checkpoint may still contain an English prompt/options. Rebuild only
+  // the unanswered meaning question. Leave answers, SRS and the remaining unit intact.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const saved = activeLearningUnit();
+    if (!saved || saved.locale === "zh") return saved;
+    if (mutateLearningUnit(unit => {
+      unit.locale = "zh";
+      const question = unit.current;
+      if (!question || question.unavailable || unit.feedback ||
+          !["wordMeaning", "meaningWord", "listenMeaning"].includes(question.mode)) return unit;
+      const card = learningCardFor(question.cardId);
+      const translated = card && learningQuestion(question.mode, card, learningPool(), "zh");
+      unit.serial = Math.max(unit.serial ?? 0, question.serial ?? 0) + 1;
+      unit.current = translated
+        ? { ...translated, serial: unit.serial, played: question.played, fallback: question.fallback }
+        : { cardId: question.cardId, serial: unit.serial, unavailable: true };
+      return unit;
+    }, saved, false)) break;
+  }
+  return activeLearningUnit();
+}
+
 function openLearningUnit(cards, retry = false, review = false) {
   stopStudySounds();
   page = review ? "review" : "today";
@@ -105,7 +128,7 @@ function openLearningUnit(cards, retry = false, review = false) {
     render();
   } else {
     mutateLearningUnit(() => {
-      const unit = { ...makeLearningUnit(cards, state.meaningLocale, Date.now()), retry, review };
+      const unit = { ...makeLearningUnit(cards, "zh", Date.now()), retry, review };
       if (review) {
         unit.phase = "first";
         unit.queue = [...unit.ids];
@@ -176,7 +199,7 @@ function advanceLearningUnit(defer = false, auto = false) {
 function submitLearningChoice(serial, index) {
   let passed = false;
   const changed = mutateLearningUnit((unit, current) => {
-    if (unit?.current?.serial !== serial || !Number.isInteger(index) || index < 0 ||
+    if (unit?.locale !== "zh" || unit?.current?.serial !== serial || !Number.isInteger(index) || index < 0 ||
         !applyLearningAnswer(unit, unit.current.options?.[index], Date.now())) return null;
     const id = unit.current.cardId;
     if (unit.records[id].status === "passed") {
@@ -266,7 +289,7 @@ function frenchTextCue(card, locale) {
 
 function renderLearningUnit(unit) {
   clearTimeout(learningAdvanceTimer);
-  const locale = unit.locale;
+  const locale = "zh";
   const t = key => unitText(key, locale);
   const total = unit.ids.length;
   const passed = unit.ids.filter(id => unit.records[id].status === "passed").length;

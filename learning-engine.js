@@ -59,7 +59,7 @@ function makeLearningUnit(cards, locale, now) {
 }
 
 function learningMeaning(card, locale) {
-  return (locale === "en" ? card.en : card.zh) || (locale === "en" ? card.zh : card.en) || "";
+  return (locale === "en" ? card.en || card.zh : card.zh) || "";
 }
 
 function learningCloze(card) {
@@ -86,7 +86,8 @@ function learningQuestion(mode, card, pool, locale) {
     return distance + (pos && normalizedPos(item.pos) !== pos ? levels.length : 0);
   };
   const same = (left, right) => learningTextKey(left || "") === learningTextKey(right || "");
-  const rows = shuffle(pool.filter(item => Boolean(item.independentA1V4) === Boolean(card.independentA1V4)))
+  const rows = shuffle(pool.filter(item => Boolean(item.independentA1V4) === Boolean(card.independentA1V4) &&
+      Boolean(item.independentA2V03) === Boolean(card.independentA2V03)))
     .sort((a, b) => rank(a) - rank(b));
   const options = [answer];
   const prompt = mode === "wordMeaning" ? card.term : mode === "meaningWord" ? meaning(card) : cloze?.prompt ?? "";

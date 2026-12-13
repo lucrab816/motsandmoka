@@ -29,7 +29,7 @@ const defaults = {
 let storageError = false;
 let state = structuredClone(defaults);
 function restoreStudyState(saved) {
-  return { ...structuredClone(defaults), ...saved, levels: { ...defaults.levels, ...saved?.levels } };
+  return { ...structuredClone(defaults), ...saved, meaningLocale: "zh", levels: { ...defaults.levels, ...saved?.levels } };
 }
 try {
   state = restoreStudyState(JSON.parse(localStorage.getItem(storageKey)));
@@ -118,7 +118,7 @@ const builtIn = originalCards.map(card => {
   replacedVocabularyIds.add(replacement.id);
   return { ...card, ...replacement, id: card.id };
 }).concat(vocabularyCards.filter(card => !replacedVocabularyIds.has(card.id)), germanSprachgefuehlCards, classroomVocabularyCards, frenchLessonCards);
-builtIn.push(...independentFrenchA1V4);
+builtIn.push(...independentFrenchA1V4, ...independentFrenchA2V03);
 const builtInById = new Map(builtIn.map(card => [card.id, card]));
 const germanModules = {
   all: "全部",
@@ -317,15 +317,23 @@ function canStudy(card) {
     if (["C1", "C2"].includes(card.level) && !card.clozeAnswer) return false;
     return card.source === "KELLY" || card.source === "Mots & Moka";
   }
+  if (card.independentA2V03) return true;
   if (card.language === "fr" && card.level === "A2") {
     return card.source === "FLELex" && flelexA2.includes(card.lemma ?? card.term.replace(/^(le |la |l’)/, ""));
   }
   return true;
 }
 
+// Keep old French A2 IDs resolvable. v0.3 aliases were not verified for sense equivalence.
+function legacyFrenchA2(card) {
+  return card.language === "fr" && card.level === "A2" &&
+    !card.custom && !card.independentA2V03 && card.source !== "课堂词汇" && !card.id.startsWith("fr-classroom-");
+}
+
 function selections() {
   const languageCards = [...state.custom, ...builtIn].filter(card =>
-    card.language === state.language && (independentFrenchA1Enabled || !card.independentA1V4));
+    card.language === state.language && (independentFrenchA1Enabled || !card.independentA1V4) &&
+    (independentFrenchA2Enabled || !card.independentA2V03 || state.history[card.id] || state.learningPending[card.id]));
   const now = new Date();
   const day = dayKey(now);
   const level = state.levels[state.language];
@@ -336,12 +344,16 @@ function selections() {
     const progress = state.history[card.id];
     return progress?.introduced === day && (card.level === level || progress.classroomIntro);
   }).length;
-  const selected = scopedCards.filter(card => card.level === level).sort((a, b) => Number(Boolean(b.source)) - Number(Boolean(a.source)));
+  const selected = scopedCards.filter(card => card.level === level &&
+    (!independentFrenchA2Enabled || !legacyFrenchA2(card) || state.history[card.id] || state.learningPending[card.id])).sort((a, b) => Number(Boolean(b.source)) - Number(Boolean(a.source)));
   const studyCards = selected.filter(canStudy);
-  const deferred = studyCards.filter(card => state.learningPending[card.id] && !state.history[card.id]);
-  const eligible = studyCards.filter(card => !state.history[card.id] && !state.learningPending[card.id]);
+  const deferred = selected.filter(card => state.learningPending[card.id] && !state.history[card.id] &&
+    (canStudy(card) || (independentFrenchA2Enabled && legacyFrenchA2(card))));
+  const eligible = studyCards.filter(card => !state.history[card.id] && !state.learningPending[card.id] &&
+    (independentFrenchA2Enabled ? !legacyFrenchA2(card) : !card.independentA2V03));
   const eligibleById = new Map(eligible.map(card => [card.id, card]));
-  const batchKey = [day, state.language, level].join("/");
+  const batchKey = [day, state.language, level].join("/") +
+    (independentFrenchA2Enabled && state.language === "fr" && level === "A2" ? "/v03" : "");
   // Keep the existing daily draw for the whole course and stable draws for its filters.
   const drawKey = state.language !== "de" || state.germanModule === "all" ? batchKey
     : `${batchKey}/${state.germanModule}/${state.germanModule === "sprachgefuehl" ? state.germanCategory : "all"}`;
@@ -389,7 +401,8 @@ function prepareQuestion() {
   const card = session.queue[0];
   session.answer = null;
   if (!card) return;
-  const candidates = card.independentA1V4 ? independentFrenchA1V4 : selections().languageCards.filter(c => !c.independentA1V4);
+  const candidates = card.independentA2V03 ? independentFrenchA2V03 :
+    card.independentA1V4 ? independentFrenchA1V4 : selections().languageCards.filter(c => !c.independentA1V4 && !c.independentA2V03);
   const pool = shuffle(candidates.filter(candidate => candidate.id !== card.id && candidate.term !== card.term));
   const slot = session.completed % 4;
   session.listening = slot === 1 && "speechSynthesis" in window;
@@ -426,7 +439,7 @@ function vocabularyAttribution(card) {
 }
 
 function independentA1GenderAttr(card) {
-  if (!card.independentA1V4) return "";
+  if (!card.independentA1V4 && !card.independentA2V03) return "";
   const label = { 阳性: "masculine", 阴性: "feminine", 阴性或阳性: "both" }[card.gender];
   return label ? ' data-fr-a1-gender="' + label + '"' : "";
 }
@@ -438,7 +451,7 @@ function cardMetadata(card, locale = state.meaningLocale) {
   const existingGender = (!pos || pos === "noun" || pos === "proper") &&
     (card.gender || nounGenders[card.language]?.[card.term]);
   const gender = existingGender && (bilingual ? genderLabels[existingGender] ?? existingGender : existingGender);
-  const composite = card.independentA1V4 && {
+  const composite = (card.independentA1V4 || card.independentA2V03) && {
     determiner_or_pronoun: ["限定词／代词", "determiner / pronoun"],
     preposition_or_pronoun: ["介词／代词", "preposition / pronoun"],
     interjection_or_formula: ["感叹词／惯用语", "interjection / formula"],
@@ -487,10 +500,6 @@ function renderPlan() {
       </label>
       <label class="field">每天学几个新词
         <input type="number" name="dailyGoal" min="1" step="1" required value="${state.dailyGoal}">
-      </label>
-      <label class="field">释义语言 · Meaning language
-        <select name="meaningLocale"><option value="zh">中文</option>
-          <option value="en" ${state.meaningLocale === "en" ? "selected" : ""}>English</option></select>
       </label>
       <p class="muted" id="plan-message" role="status"></p>
       <button class="primary wide">${firstVisit ? "开始学习" : "保存设置"}</button>
@@ -656,7 +665,7 @@ function render() {
     `<button data-page="${key}" ${key === section ? 'aria-current="page"' : ""}><span aria-hidden="true">${menuIcons[key]}</span>${label}</button>`).join("");
 
   if (learningOpen && activeLearningUnit()) {
-    renderLearningUnit(activeLearningUnit());
+    renderLearningUnit(chineseLearningUnit());
   } else if (session) {
     const card = session.queue[0];
     if (!card) {
@@ -682,7 +691,8 @@ function render() {
   } else if (page === "words" || page === "verbs") {
     const lessonCards = state.language === "fr" ? frenchLessonCards : classroomVocabularyCards;
     const unlearned = selected.filter(card => !state.history[card.id]);
-    view.innerHTML = `<h1 class="dictionary-title">词库</h1>${germanCoursePicker()}<p class="muted dictionary-meta">${languages[state.language]} · ${state.levels[state.language]} · ${selected.length} 张卡</p>
+    const reviewedFrenchA2 = independentFrenchA2Enabled && state.language === "fr" && state.levels.fr === "A2";
+    view.innerHTML = `<h1 class="dictionary-title">词库</h1>${germanCoursePicker()}<p class="muted dictionary-meta">${languages[state.language]} · ${state.levels[state.language]} · ${reviewedFrenchA2 ? independentFrenchA2V03.length : selected.length} 张卡${reviewedFrenchA2 ? " · 自主词库" : ""}</p>
       ${verbTables[state.language] ? '<button type="button" class="card verb-entry" data-page="verbs">查询动词变位 <span aria-hidden="true">→</span></button>' : ""}
       <section aria-label="已学过的词">
         <h2>已学过 · ${learned.length} 张</h2>
@@ -694,7 +704,7 @@ function render() {
       ${["it","fr"].includes(state.language) ? `<details class="card"><summary>课堂词汇 · ${lessonCards.length} 张</summary>
         ${lessonCards.length ? lessonCards.map(card => dictionaryCard(card, state.history[card.id] ? "已学" : "未学")).join("")
           : '<p class="muted">补充词卡待审校后导入。</p>'}</details>` : ""}
-      ${state.language === "fr" && state.levels.fr === "A2" ? `<details class="card"><summary>FLELex A2 原始词表（${flelexA2.length} 个词形）</summary><p>来源：François 等（2014），Pintard 与 François（2020），FLELex / Beacco，CC BY-NC-SA 4.0。已补齐释义和例句的词可用于学习。</p><p lang="fr">${flelexA2.map(escapeHtml).join(" · ")}</p></details>` : ""}
+      ${state.language === "fr" && state.levels.fr === "A2" && !independentFrenchA2Enabled ? `<details class="card"><summary>FLELex A2 原始词表（${flelexA2.length} 个词形）</summary><p>来源：François 等（2014），Pintard 与 François（2020），FLELex / Beacco，CC BY-NC-SA 4.0。已补齐释义和例句的词可用于学习。</p><p lang="fr">${flelexA2.map(escapeHtml).join(" · ")}</p></details>` : ""}
       <details class="card"><summary>添加表达</summary><form id="add-word">
       ${Object.entries({ term: "词或表达（名词可带冠词）", zh: "中文释义", en: "英文释义", sentence: "例句（用 ___ 代替完整词条，包含冠词）", exampleZh: "例句中文", exampleEn: "例句英文" }).map(([name,label]) =>
         `<label class="field">${label}<input required name="${name}" maxlength="300"></label>`).join("")}
@@ -1043,7 +1053,6 @@ view.addEventListener("submit", event => {
       return;
     }
 
-    state.meaningLocale = data.get("meaningLocale") === "en" ? "en" : "zh";
     selectCourse(language, level, dailyGoal);
     return;
   }
