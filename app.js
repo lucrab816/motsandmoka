@@ -647,10 +647,11 @@ function render() {
     } else {
       const answered = session.answer !== null;
       const correct = answered && correctTrainingAnswer();
+      const cue = session.cloze && !session.spelling && frenchTextCue(card, state.meaningLocale);
       view.innerHTML = `<section class="card learning-card unit-card">
         ${sessionProgress(session.completed + Number(correct), session.total)}
-        <h1 class="unit-heading">${session.spelling ? (session.cloze ? "按例句填空" : "看中文默写") : session.listening ? "听音选词义" : session.recall ? "看中文选词" : card.picture ? "看图选词" : "选出合适的表达"}</h1>
-        ${session.listening ? `<div class="play-prompt"><button type="button" class="play-button" data-say="${escapeHtml(card.id)}" aria-label="播放单词发音"><span aria-hidden="true">▶</span></button></div>` : session.recall || (session.spelling && !session.cloze) ? `<p class="prompt">${escapeHtml(card.zh)}</p>` : card.picture ? `<div class="picture" role="img" aria-label="${escapeHtml(card.zh)}">${card.picture}</div>` : `<p class="prompt" lang="${card.language}">${escapeHtml(card.sentence)}</p>`}
+        <h1 class="unit-heading">${cue ? cue.title : session.spelling ? (session.cloze ? "按例句填空" : "看中文默写") : session.listening ? "听音选词义" : session.recall ? "看中文选词" : card.picture ? "看图选词" : "选出合适的表达"}</h1>
+        ${cue ? cue.html : session.listening ? `<div class="play-prompt"><button type="button" class="play-button" data-say="${escapeHtml(card.id)}" aria-label="播放单词发音"><span aria-hidden="true">▶</span></button></div>` : session.recall || (session.spelling && !session.cloze) ? `<p class="prompt">${escapeHtml(card.zh)}</p>` : card.picture ? `<div class="picture" role="img" aria-label="${escapeHtml(card.zh)}">${card.picture}</div>` : `<p class="prompt" lang="${card.language}">${escapeHtml(card.sentence)}</p>`}
         ${session.targetHint && !answered ? `<p class="muted">请使用本卡的目标表达。首字母提示 <strong lang="de">${escapeHtml(session.targetHint)}</strong></p>` : ""}
         ${session.spelling ? renderSpelling(card, answered) : `<div class="choices">${session.options.map(option => {
           const highlight = answered && (option === session.solution ? "correct" : option === session.answer ? "incorrect" : "");

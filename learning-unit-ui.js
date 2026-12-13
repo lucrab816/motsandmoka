@@ -238,10 +238,30 @@ function playLearningQuestion(button) {
       else view.querySelector("[data-unit-play]")?.focus({ preventScroll: true });
     }
   }
-  speakText(question.mode === "listenCloze" ? fullSentence(card) : card.term, card.language, button, 0.9, {
+  speakText(question.mode === "listenCloze" ? (card.language === "fr" ? stripFrenchSpeaker(fullSentence(card)) : fullSentence(card)) : card.term, card.language, button, 0.9, {
     onPlayed: () => changeAudio("played"),
     onFailure: () => changeAudio("failed")
   });
+}
+
+// A speaker label alone gives no clue. Keep the saved answer and scoring intact.
+function stripFrenchSpeaker(text) {
+  return text.replace(/^\s*Anna\s*[:：]\s*/iu, "");
+}
+
+function frenchTextCue(card, locale) {
+  if (card.language !== "fr") return null;
+  const en = locale === "en";
+  const translation = en ? card.exampleEn || card.en : card.exampleZh || card.zh;
+  if (!translation) return null;
+  const whole = /^(?:[\p{L} .’-]+[:：]\s*)?___[.!?… ]*$/u.test(card.sentence.trim());
+  const title = whole
+    ? (en ? "Choose the French expression" : "根据意思选出法语表达")
+    : (en ? "Use the translation to fill the gap" : "根据句意补全法语句子");
+  const lang = en ? "en" : "zh-CN";
+  const html = '<p class="prompt" lang="' + lang + '">' + escapeHtml(stripFrenchSpeaker(translation)) + '</p>'
+    + (whole ? "" : '<p class="prompt" lang="fr">' + escapeHtml(stripFrenchSpeaker(card.sentence)) + '</p>');
+  return { title, html };
 }
 
 function renderLearningUnit(unit) {
@@ -306,15 +326,17 @@ function renderLearningUnit(unit) {
       }, Math.max(0, result.autoAt - Date.now()));
     }
   } else {
+    const cue = question.mode === "cloze" && frenchTextCue(card, locale);
+    const audioGap = question.mode === "listenCloze" && question.played ? (card.language === "fr" ? stripFrenchSpeaker(question.prompt) : question.prompt) : "";
     const listening = listeningModes.has(question.mode);
     const meaningChoice = ["wordMeaning", "listenMeaning"].includes(question.mode);
     const meaningLang = locale === "en" ? "en" : "zh-CN";
-    content = `<h1 class="unit-heading" tabindex="-1">${t(question.mode)}</h1>
+    content = `<h1 class="unit-heading" tabindex="-1">${cue ? cue.title : t(question.mode)}</h1>
       ${question.fallback ? `<p class="muted" role="status">${t("fallback")}</p>` : ""}
-      ${listening ? `<div class="play-prompt"><button type="button" class="play-button" data-unit-play aria-label="${t("play")}"><span aria-hidden="true">▶</span></button></div>`
+      ${cue ? cue.html : listening ? `<div class="play-prompt"><button type="button" class="play-button" data-unit-play aria-label="${t("play")}"><span aria-hidden="true">▶</span></button></div>`
         : `<p class="prompt" lang="${question.mode === "meaningWord" ? meaningLang : card.language}">${escapeHtml(question.prompt)}</p>`}
-      ${question.mode === "listenCloze" && question.played ? `<p class="prompt">${escapeHtml(question.prompt)}</p>` : ""}
-      ${["cloze", "listenCloze"].includes(question.mode) ? `<details class="unit-hint"><summary>💡 ${locale === "en" ? "Hint" : "提示"}</summary><p lang="zh-CN">${escapeHtml(card.exampleZh)}</p></details>` : ""}
+      ${audioGap && audioGap.trim() !== "___" ? `<p class="prompt">${escapeHtml(audioGap)}</p>` : ""}
+      ${!cue && ["cloze", "listenCloze"].includes(question.mode) ? `<details class="unit-hint"><summary>💡 ${locale === "en" ? "Hint" : "提示"}</summary><p lang="zh-CN">${escapeHtml(card.exampleZh)}</p></details>` : ""}
       ${!listening || question.played ? `<div class="choices">${question.options.map((option, index) => `<button type="button" data-unit-choice="${index}" data-unit-serial="${question.serial}"
         lang="${meaningChoice ? meaningLang : card.language}">${escapeHtml(option)}</button>`).join("")}</div>` : ""}`;
   }

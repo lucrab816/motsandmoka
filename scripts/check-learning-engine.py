@@ -90,7 +90,10 @@ for (const [language, level] of [["it", "C1"], ["fr", "A2"], ["de", "C2"]]) {
     for (const id of ids) {
       if (activeLearningUnit().current.mode.endsWith("loze")) {
         variants.push(activeLearningUnit().current.mode);
-        check(view.innerHTML.includes("unit-hint"), "cloze has hint");
+        if (language === "fr" && activeLearningUnit().current.mode === "cloze") {
+          const card = learningCardFor(id);
+          check(view.innerHTML.includes(escapeHtml(locale === "en" ? card.exampleEn : card.exampleZh)), "visible translation");
+        } else check(view.innerHTML.includes("unit-hint"), "cloze has hint");
       }
       check(activeLearningUnit().current.cardId === id, "first round covers all in original order");
       answer(true);
