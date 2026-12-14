@@ -341,6 +341,25 @@ function legacyFrenchB1(card) {
     !card.independentB1R2 && card.source !== "课堂词汇" && !card.id.startsWith("fr-classroom-");
 }
 
+// The introductory classroom's cards are shared across levels in this
+// language only. The history flag also covers existing deck cards first
+// introduced by an introductory lesson.
+const beginnerClassroomReviewIds = new Set(
+  [...classroomVocabularyCards, ...frenchLessonCards].map(card => card.id));
+function isBeginnerReviewCard(card, history = state.history) {
+  return beginnerClassroomReviewIds.has(card.id) || card.level === "Pre-A1" ||
+    Boolean(history[card.id]?.classroomIntro);
+}
+function reviewCardInScope(card, current = state) {
+  return Boolean(card && card.language === current.language &&
+    (card.language === "de" && !germanCardInScope(card) ? false :
+      card.level === current.levels[current.language] || isBeginnerReviewCard(card, current.history)));
+}
+function reviewStillDue(card, history = state.history, now = new Date()) {
+  const progress = history[card.id], day = dayKey(now);
+  return needsConsolidation(progress, day) || isDue(progress, day, now.getTime());
+}
+
 function selections() {
   const languageCards = [...state.custom, ...builtIn].filter(card =>
     card.language === state.language && (independentFrenchA1Enabled || !card.independentA1V4) &&
@@ -356,6 +375,7 @@ function selections() {
     const progress = state.history[card.id];
     return progress?.introduced === day && (card.level === level || progress.classroomIntro);
   }).length;
+  const reviewCards = scopedCards.filter(card => reviewCardInScope(card));
   const selected = scopedCards.filter(card => card.level === level &&
     (!independentFrenchA2Enabled || !legacyFrenchA2(card) || state.history[card.id] || state.learningPending[card.id]) &&
     (!independentFrenchB1Enabled || !legacyFrenchB1(card) || state.history[card.id] || state.learningPending[card.id])).sort((a, b) => Number(Boolean(b.source)) - Number(Boolean(a.source)));
@@ -389,8 +409,8 @@ function selections() {
     languageCards,
     selected,
     learned: selected.filter(card => state.history[card.id]),
-    pendingConsolidation: scopedCards.filter(card => needsConsolidation(state.history[card.id], day)),
-    due: scopedCards.filter(card => isDue(state.history[card.id], day, now.getTime())),
+    pendingConsolidation: reviewCards.filter(card => needsConsolidation(state.history[card.id], day)),
+    due: reviewCards.filter(card => isDue(state.history[card.id], day, now.getTime())),
     hasStudyCards: studyCards.length > 0,
     goalReached: remaining === 0,
     seenToday,
@@ -418,62 +438,53 @@ function begin(cards) {
   stopStudySounds();
   // Wrong answers may rejoin the queue; immutable round membership excludes them too.
   session = { queue: [...cards], roundIds: new Set(cards.map(card => card.id)), total: cards.length,
-    completed: 0, answer: null, wrong: new Set() };
+    completed: 0, skipped: 0, answer: null, wrong: new Set() };
   prepareQuestion();
   render();
 }
 
 function prepareQuestion() {
   const card = session.queue[0];
-  session.answer = null;
+  Object.assign(session, { answer: null, mode: "", solution: "", options: [], targetHint: "",
+    listening: false, spelling: false, recall: false, cloze: false, unavailable: false });
   if (!card) return;
   const locale = MokaLocale.get();
-  const hasMeaning = Boolean(learningMeaning(card, locale));
+  const meaning = learningMeaning(card, locale).trim();
   const candidates = card.independentB1R2 ? independentFrenchB1R2 :
     card.independentA2V03 ? independentFrenchA2V03 :
-    card.independentA1V4 ? independentFrenchA1V4 : selections().languageCards.filter(c => !c.independentA1V4 && !c.independentA2V03 && !c.independentB1R2);
-  const pool = shuffle(candidates.filter(candidate => candidate.id !== card.id && candidate.term !== card.term));
-  const slot = session.completed % 4;
-  session.listening = slot === 1 && hasMeaning && "speechSynthesis" in window;
-  session.spelling = hasMeaning && (slot === 3 || (session.total < 4 && slot === session.total - 1));
-  if (session.spelling) session.listening = false;
-  session.recall = slot === 2 && hasMeaning && !session.spelling;
-  session.cloze = Boolean(card.clozeAnswer && !session.listening && !session.recall && !card.picture &&
-    (!session.spelling || card.germanCategory));
-  if (card.independentB1R2 && !session.spelling) {
-    const mode = session.cloze ? "cloze" : session.listening ? "listenMeaning" : "meaningWord";
-    const question = learningQuestion(mode, card, candidates, locale);
-    if (question?.options.length === learningRules.optionCount) {
-      session.recall = mode === "meaningWord";
-      session.solution = question.answer;
-      session.options = question.options;
-      session.targetHint = "";
-      session.optionCards = session.listening
-        ? new Map(question.options.map(option => [option, option === question.answer ? card :
-          candidates.find(other => learningMeaning(other, locale) === option)])) : null;
-      return;
-    }
-    // Never present a known risky cloze with an unchecked alternative.
-    // If a guarded question cannot be built, fall back to spelling from meaning.
-    session.listening = false;
-    session.recall = false;
-    session.cloze = false;
+    card.independentA1V4 ? independentFrenchA1V4 : selections().languageCards;
+  const cohort = candidates.filter(other => quizCohort(card, other));
+  const hasAudio = Boolean(window.speechSynthesis && window.SpeechSynthesisUtterance);
+  const slot = (session.completed + (session.skipped || 0)) % 4;
+  const spellingSlot = slot === 3 || (session.total < 4 && slot === session.total - 1);
+  const primary = slot === 1 && meaning && hasAudio ? "listenMeaning" :
+    slot === 2 && meaning ? "meaningWord" : card.picture ? "pictureWord" : "cloze";
+  const setSpelling = () => {
+    // Don't turn an ambiguous translation into an unfair open-answer question.
+    if (!meaning || cohort.some(other => other.id !== card.id && quizEquivalent(card, other, "meaningWord"))) return false;
+    const germanCloze = card.germanCategory && learningCloze(card);
     session.spelling = true;
+    session.mode = "spelling";
+    session.cloze = Boolean(germanCloze);
+    session.solution = germanCloze ? germanCloze.answer : card.term;
+    session.targetHint = germanCloze ? germanInitials(session.solution) : "";
+    return true;
+  };
+  if (spellingSlot && setSpelling()) return;
+  const modes = new Set([primary, "meaningWord", "wordMeaning", "cloze"]);
+  for (const mode of modes) {
+    const target = mode === "cloze" ? learningCloze(card)?.answer : card.term;
+    const hint = target && ["cloze", "meaningWord"].includes(mode) &&
+      ["synonyms", "argumentation"].includes(card.germanCategory) ? germanInitials(target) : "";
+    const question = learningQuestion(mode, card, cohort, locale,
+      option => !hint || germanInitials(option) !== hint);
+    if (!question) continue;
+    Object.assign(session, { mode, solution: question.answer, options: question.options,
+      targetHint: hint, listening: mode === "listenMeaning", recall: mode === "meaningWord",
+      cloze: mode === "cloze" });
+    return;
   }
-  const optionText = candidate => session.listening ? learningMeaning(candidate, locale) :
-    session.cloze ? candidate.clozeAnswer || candidate.term : candidate.term;
-  session.solution = optionText(card);
-  session.targetHint = card.germanCategory && (session.cloze || session.recall) &&
-    (session.spelling || ["synonyms", "argumentation"].includes(card.germanCategory))
-    ? germanInitials(session.solution)
-    : "";
-  const alternatives = [...new Set(pool.map(optionText))]
-    .filter(option => option && option !== session.solution && (!session.targetHint || germanInitials(option) !== session.targetHint))
-    .slice(0, 3);
-  session.options = shuffle([session.solution, ...alternatives]);
-  session.optionCards = session.listening
-    ? new Map(session.options.map(option => [option, option === session.solution ? card :
-      pool.find(candidate => optionText(candidate) === option)])) : null;
+  if (!setSpelling()) session.unavailable = true;
 }
 
 function germanInitials(expression) {
@@ -925,22 +936,31 @@ function renderApp() {
       const hint = remaining === 0 ? '<p class="muted">没有不重复的已学词卡了。</p>' :
         remaining < trainingRoundSize ? `<p class="muted">下一轮有 ${remaining} 张不重复词卡。</p>` : "";
       view.innerHTML = `<section class="card hero"><h1 class="training-result-title" tabindex="-1">本轮完成</h1>
-        <p>练完 ${session.completed} 张卡，${session.wrong.size} 张答错后重练。</p>${hint}
+        <p>练完 ${session.completed} 张卡，${session.wrong.size} 张答错后重练。</p>${session.skipped ? `<p class="muted">${uiText(`另有 ${session.skipped} 张未计分。`, `${session.skipped} cards were not scored.`)}</p>` : ""}${hint}
         <button type="button" class="primary wide" data-start="training-next" ${remaining ? "" : "disabled"}>继续训练</button>
         <button type="button" class="wide" data-page="training">返回训练首页</button>
+      </section>`;
+    } else if (session.unavailable) {
+      view.innerHTML = `<section class="card learning-card unit-card">
+        ${sessionProgress(session.completed + session.skipped, session.total)}
+        <p role="status">${uiText("没有可用的唯一答案题型，这张卡不计分。", "No unambiguous question was available. This card is not scored.")}</p>
+        ${feedback(card)}
+        <button type="button" class="primary wide" data-training-skip>${uiText("继续", "Continue")}</button>
       </section>`;
     } else {
       const answered = session.answer !== null;
       const correct = answered && correctTrainingAnswer();
       const cue = session.cloze && !session.spelling && frenchTextCue(card, state.meaningLocale);
+      const wordMeaning = session.mode === "wordMeaning";
+      const meaningChoice = wordMeaning || session.listening;
       view.innerHTML = `<section class="card learning-card unit-card">
-        ${sessionProgress(session.completed + Number(correct), session.total)}
-        <h1 class="unit-heading">${cue ? cue.title : session.spelling ? (session.cloze ? "按例句填空" : "看中文默写") : session.listening ? "听音选词义" : session.recall ? "看中文选词" : card.picture ? "看图选词" : "选出合适的表达"}</h1>
-        ${cue ? cue.html : session.listening ? `<div class="play-prompt"><button type="button" class="play-button" data-say="${escapeHtml(card.id)}" aria-label="播放单词发音"><span aria-hidden="true">▶</span></button></div>` : session.recall || (session.spelling && !session.cloze) ? `<p class="prompt">${escapeHtml(learningMeaning(card, MokaLocale.get()))}</p>` : card.picture ? `<div class="picture" role="img" aria-label="${escapeHtml(learningMeaning(card, MokaLocale.get()))}">${card.picture}</div>` : `<p class="prompt" lang="${card.language}">${escapeHtml(card.sentence)}</p>`}
+        ${sessionProgress(session.completed + session.skipped + Number(correct), session.total)}
+        <h1 class="unit-heading">${cue ? cue.title : session.spelling ? (session.cloze ? "按例句填空" : "看中文默写") : session.listening ? "听音选词义" : session.recall ? uiText("看释义选词", "Choose the word") : wordMeaning ? uiText("看单词选释义", "Choose the meaning") : session.mode === "pictureWord" ? "看图选词" : "选出合适的表达"}</h1>
+        ${cue ? cue.html : session.listening ? `<div class="play-prompt"><button type="button" class="play-button" data-say="${escapeHtml(card.id)}" aria-label="播放单词发音"><span aria-hidden="true">▶</span></button></div>` : session.recall || (session.spelling && !session.cloze) ? `<p class="prompt">${escapeHtml(learningMeaning(card, MokaLocale.get()))}</p>` : wordMeaning ? `<p class="prompt" lang="${card.language}">${escapeHtml(card.term)}</p>` : session.mode === "pictureWord" ? `<div class="picture" role="img" aria-label="${escapeHtml(learningMeaning(card, MokaLocale.get()))}">${card.picture}</div>` : `<p class="prompt" lang="${card.language}">${escapeHtml(card.sentence)}</p>`}
         ${session.targetHint && !answered ? `<p class="muted">请使用本卡的目标表达。首字母提示 <strong lang="de">${escapeHtml(session.targetHint)}</strong></p>` : ""}
         ${session.spelling ? renderSpelling(card, answered) : `<div class="choices">${session.options.map(option => {
           const highlight = answered && (option === session.solution ? "correct" : option === session.answer ? "incorrect" : "");
-          return `<button lang="${session.listening ? document.documentElement.lang : card.language}" data-option="${escapeHtml(option)}" class="${highlight || ""}" ${answered ? "disabled" : ""}>${escapeHtml(session.listening ? (learningMeaning(session.optionCards.get(option), MokaLocale.get()) || uiText("释义尚未提供", "Meaning not available")) : option)}</button>`;
+          return `<button lang="${meaningChoice ? document.documentElement.lang : card.language}" data-option="${escapeHtml(option)}" class="${highlight || ""}" ${answered ? "disabled" : ""}>${escapeHtml(option)}</button>`;
         }).join("")}</div>`}
         ${answered ? `<div class="training-answer" aria-live="polite"><h2 class="answer-result ${correct ? "answer-success" : "answer-error"}">${correct ? "✓ 答对了" : session.targetHint ? "稍后再练本卡的目标表达" : "稍后再练这张卡"}</h2>${feedback(card)}</div><button class="primary wide" data-next>继续</button>` : ""}
         </section>`;
@@ -976,7 +996,7 @@ function renderApp() {
   } else if (page === "review") {
     view.innerHTML = `<h1 class="review-title">复习</h1>${germanCoursePicker()}
       <div class="counts overview-counts"><div><strong>${pendingConsolidation.length}</strong>今日待巩固 <span aria-hidden="true">🌱</span></div><div><strong>${due.length}</strong>到期旧词 <span aria-hidden="true">⏰</span></div></div>
-      ${activeLearningUnit() && activeLearningUnit().phase !== "complete"
+      ${hasReviewCheckpoint()
         ? '<button class="wide review-action" data-study="review">继续复习 · Resume</button>'
         : due.length || pendingConsolidation.length ? '<button class="wide review-action" data-study="review">开始复习</button>' : ""}`;
   } else if (page === "training") {
@@ -1178,13 +1198,14 @@ function speakText(text, language, button, rate, callbacks = {}) {
 }
 
 function submitTrainingAnswer(answer) {
-  if (!session?.queue.length || session.answer !== null) return;
+  if (!session?.queue.length || session.answer !== null || session.unavailable ||
+      (!session.spelling && !session.options.includes(answer))) return;
   session.answer = answer;
   const card = session.queue[0];
   const correct = correctTrainingAnswer();
   if (!correct) session.wrong.add(card.id);
   render();
-  const readSentence = session.cloze || (!session.listening && !session.recall && !session.spelling && !card.picture);
+  const readSentence = session.cloze;
   const audioButton = view.querySelector(readSentence ? ".training-answer [data-sentence]" : ".training-answer [data-say]");
   if (audioButton) speak(card, readSentence, audioButton);
   else playResultTone(correct);
@@ -1309,6 +1330,14 @@ document.addEventListener("click", event => {
     speak([...builtIn, ...state.custom].find(card => card.id === (say || sentence)), Boolean(sentence), button);
   } else if (option !== undefined) {
     submitTrainingAnswer(option);
+  } else if (button.hasAttribute("data-training-skip") && page === "training" && session?.unavailable) {
+    stopStudySounds();
+    session.queue.shift();
+    session.skipped++;
+    prepareQuestion();
+    render();
+    view.querySelector(".unit-heading, .training-result-title")?.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
   } else if (button.hasAttribute("data-next") && session && session.answer !== null) {
     stopStudySounds();
     const correct = correctTrainingAnswer();

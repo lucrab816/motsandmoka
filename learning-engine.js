@@ -73,13 +73,88 @@ function learningCloze(card) {
   return answer.trim() ? { prompt: card.sentence, answer } : null;
 }
 
-function learningQuestion(mode, card, pool, locale) {
+// A choice is ambiguous if its text, known equivalence or a translated sense can
+// stand in for another option. This is intentionally conservative, not a thesaurus.
+const quizChoiceRevision = 1;
+const quizRiskKeys = new Map();
+const quizFamilies = [
+  ["fr", "inversement", "à l’inverse"],
+  ["fr", "se répandre", "se propager", "se généraliser"],
+  ["fr", "ralentir", "fléchir"],
+  ["fr", "se traduire par", "aboutir à"],
+  ["fr", "escroquer", "arnaquer"],
+  ["fr", "en réaction à", "en réponse à"],
+  ["fr", "s’acharner", "s’obstiner"],
+  ["fr", "s’accentuer", "s’intensifier", "se renforcer"],
+  ["fr", "soudainement", "brutalement"],
+  ["fr", "à supposer que", "à condition que", "sous réserve de"],
+  ["fr", "pour l’heure", "à l’heure actuelle"],
+  ["fr", "cela étant", "ceci dit"],
+  ["fr", "considérablement", "nettement"],
+  ["fr", "insinuer", "suggérer"],
+  ["fr", "en vouloir à", "s’en prendre à"],
+  ["fr", "lâcher prise", "jeter l’éponge", "se résigner"],
+  ["fr", "s’améliorer", "se redresser", "rebondir"]
+];
+for (const [language, ...terms] of quizFamilies) {
+  const keys = terms.map(term => language + "/" + learningTextKey(term));
+  for (const key of keys) {
+    if (!quizRiskKeys.has(key)) quizRiskKeys.set(key, new Set());
+    for (const other of keys) quizRiskKeys.get(key).add(other);
+  }
+}
+function quizLabelKey(text) {
+  return learningTextKey(typeof text === "string" ? text : "")
+    .replace(/[\u200b-\u200d\uFEFF]/gu, "").replace(/[‐‑–—]/gu, "-")
+    .replace(/[\p{P}\s]+$/gu, "").trim();
+}
+function quizGlossKeys(text, english = false) {
+  // A shared sense remains ambiguous when one card gives several alternatives.
+  const source = typeof text === "string" ? text : "";
+  return new Set([source, ...source.split(/[;；、/／|｜]/u)].map(value => {
+    const key = quizLabelKey(value.trim().replace(/^[\s(（]*(?:\d+[.)、]\s*)/u, ""));
+    return english ? key.replace(/^(?:to |an? |the )(?=\p{L})/u, "") : key;
+  }).filter(Boolean));
+}
+const quizIdentityCache = new WeakMap();
+function quizIdentity(card) {
+  if (quizIdentityCache.has(card)) return quizIdentityCache.get(card);
+  const identity = {
+    labels: new Set([quizLabelKey(card.term), quizLabelKey(card.lemma)].filter(Boolean)),
+    zh: quizGlossKeys(card.zh), en: quizGlossKeys(verifiedEnglish(card.en), true),
+    ipa: typeof card.ipa === "string" ? card.ipa.normalize("NFD").replace(/[/.·ˈˌ\s]/gu, "").replace(/g/gu, "ɡ") : "",
+    picture: card.picture || ""
+  };
+  identity.risk = new Set([...identity.labels].flatMap(key => [...(quizRiskKeys.get(card.language + "/" + key) || [])]));
+  quizIdentityCache.set(card, identity);
+  return identity;
+}
+const quizIntersects = (left, right) => [...left].some(key => right.has(key));
+function quizEquivalent(a, b, mode) {
+  if (a.id === b.id) return true;
+  const left = quizIdentity(a), right = quizIdentity(b);
+  const leftB1 = a.independentB1R2 && frenchB1RiskOptions[a.id];
+  const rightB1 = b.independentB1R2 && frenchB1RiskOptions[b.id];
+  return leftB1?.blocked?.includes(b.id) || rightB1?.blocked?.includes(a.id) ||
+    quizIntersects(left.labels, right.labels) ||
+    [...right.labels].some(key => left.risk.has(a.language + "/" + key)) ||
+    [...left.labels].some(key => right.risk.has(b.language + "/" + key)) ||
+    quizIntersects(left.zh, right.zh) || quizIntersects(left.en, right.en) ||
+    (listeningModes.has(mode) && Boolean(left.ipa && left.ipa === right.ipa)) ||
+    (mode === "pictureWord" && Boolean(left.picture && left.picture === right.picture)) ||
+    (mode === "cloze" && Boolean(a.sentence && quizLabelKey(a.sentence) === quizLabelKey(b.sentence)));
+}
+function quizCohort(card, candidate) {
+  return card.language === candidate.language && ["independentA1V4", "independentA2V03", "independentB1R2", "internalFrenchB2R1"]
+    .every(flag => Boolean(card[flag]) === Boolean(candidate[flag]));
+}
+function learningQuestion(mode, card, pool, locale, keep = () => true) {
   const meaning = item => learningMeaning(item, locale);
   const wantsMeaning = mode === "wordMeaning" || mode === "listenMeaning";
   const optionText = mode === "cloze" ? item => learningCloze(item)?.answer || item.term
     : wantsMeaning ? meaning : item => item.term;
   const cloze = mode === "cloze" && learningCloze(card);
-  if (mode === "cloze" && !cloze) return null;
+  if ((mode === "cloze" && !cloze) || (mode === "pictureWord" && !card.picture)) return null;
   const answer = cloze ? cloze.answer : optionText(card);
   if (!answer?.trim()) return null;
 
@@ -88,52 +163,43 @@ function learningQuestion(mode, card, pool, locale) {
     const distance = Math.abs(levels.indexOf(item.level) - levels.indexOf(card.level));
     return distance + (pos && normalizedPos(item.pos) !== pos ? levels.length : 0);
   };
-  const same = (left, right) => learningTextKey(left || "") === learningTextKey(right || "");
   const risk = card.independentB1R2 ? frenchB1RiskOptions[card.id] : null;
-  const cohort = pool.filter(item => Boolean(item.independentA1V4) === Boolean(card.independentA1V4) &&
-      Boolean(item.independentA2V03) === Boolean(card.independentA2V03) &&
-      Boolean(item.independentB1R2) === Boolean(card.independentB1R2));
-  if (cloze && risk) {
-    const reviewed = risk.cloze.map(id => cohort.find(item => item.id === id));
-    if (reviewed.some(item => !item || risk.blocked.includes(item.id))) return null;
-    const options = [answer, ...reviewed.map(optionText)];
-    if (options.some(value => !value?.trim()) ||
-        new Set(options.map(learningTextKey)).size !== learningRules.optionCount) return null;
-    return { cardId: card.id, mode, prompt: cloze.prompt, answer, options: shuffle(options), played: false };
-  }
-  const rows = shuffle(cohort)
-    .sort((a, b) => rank(a) - rank(b));
-  const options = [answer];
+  const cohort = pool.filter(item => quizCohort(card, item));
+  const reviewed = cloze && risk ? risk.cloze.map(id => cohort.find(item => item.id === id)) : null;
+  const rows = reviewed || shuffle(cohort).sort((a, b) => rank(a) - rank(b));
+  const options = [answer], usedCards = [card];
   const prompt = mode === "wordMeaning" ? card.term : mode === "meaningWord" ? meaning(card) : cloze?.prompt ?? "";
   if (mode === "meaningWord" && !prompt.trim()) return null;
-  // Homographs and matching glosses can make another option defensible.
-  const twins = new Set([learningTextKey(answer)]);
-  const targetLemma = card.lemma || card.term;
-  for (const other of rows) {
-    if (risk?.blocked.includes(other.id) || same(other.term, card.term) || same(other.lemma || other.term, targetLemma) ||
-        same(other.zh, card.zh) || same(other.en, card.en) ||
-        (cloze && same(other.sentence, card.sentence))) {
-      twins.add(learningTextKey(optionText(other) || ""));
-    }
+
+  // If a valid alternate has the same displayed spelling as another row, block
+  // that label too; it cannot safely be reintroduced under a different card ID.
+  const keyOf = value => quizLabelKey(value);
+  const blocked = new Set([keyOf(answer)]);
+  for (const other of cohort) {
+    if (quizEquivalent(card, other, mode)) blocked.add(keyOf(optionText(other)));
   }
   for (const other of rows) {
+    if (!other) continue;
     const value = optionText(other);
-    if (!value?.trim()) continue;
-    const key = learningTextKey(value);
-    if (cloze && card.language === "fr" && pos === "verb") {
-      const target = learningTextKey(answer);
-      // Keep conjugated prompts distinct from infinitive options and near-identical starts.
-      if (target !== learningTextKey(targetLemma) && normalizedPos(other.pos) === "verb" &&
-          key === learningTextKey(other.lemma || other.term)) continue;
+    const key = keyOf(value);
+    if (!key || blocked.has(key) || !keep(value) ||
+        (prompt && (mode === "meaningWord" || wantsMeaning) && key === keyOf(prompt))) continue;
+    if (usedCards.some(item => quizEquivalent(item, other, mode))) continue;
+    if (wantsMeaning && options.some(label => quizIntersects(quizGlossKeys(label, locale === "en"), quizGlossKeys(value, locale === "en")))) continue;
+    if (cloze && !reviewed && card.language === "fr" && pos === "verb") {
+      const target = keyOf(answer), targetLemma = keyOf(card.lemma || card.term);
+      if (target !== targetLemma && normalizedPos(other.pos) === "verb" &&
+          key === keyOf(other.lemma || other.term)) continue;
       if (target.length >= 5 && key.startsWith(target.slice(0, 3))) continue;
     }
-    if (twins.has(key) || (prompt && (mode === "meaningWord" || wantsMeaning) && same(value, prompt))) continue;
-    twins.add(key);
+    blocked.add(key);
+    usedCards.push(other);
     options.push(value);
     if (options.length === learningRules.optionCount) break;
   }
-  if (options.length < (card.independentB1R2 ? learningRules.optionCount : 2)) return null;
-  return { cardId: card.id, mode, prompt, answer, options: shuffle(options), played: false };
+  // Existing reviewed B1 clozes keep their exact vetted sets or change mode.
+  if (options.length !== learningRules.optionCount) return null;
+  return { cardId: card.id, mode, prompt, answer, options: shuffle(options), played: false, choiceRev: quizChoiceRevision };
 }
 
 function setLearningQuestion(unit, card, pool, hasAudio, fallback = false) {
@@ -145,10 +211,9 @@ function setLearningQuestion(unit, card, pool, hasAudio, fallback = false) {
   const rank = mode => Number(record.streak.includes(mode)) * 4 + Number(mode === record.lastMode) * 2 +
     Number(needsListening && !listeningModes.has(mode)) * 8;
   const slot = unit.ids.indexOf(card.id) % 2;
-  if (record.streak.length !== slot && learningCloze(card) && !record.audioUnavailable) {
-    preferred.splice(preferred.indexOf("cloze"), 1);
-  }
-  preferred.sort((a, b) => rank(a) - rank(b));
+  const reserveCloze = record.streak.length !== slot && learningCloze(card) && !record.audioUnavailable;
+  const modeRank = mode => rank(mode) + (reserveCloze && mode === "cloze" ? 16 : 0);
+  preferred.sort((a, b) => modeRank(a) - modeRank(b));
   if (record.audioUnavailable && !learningCloze(card) && learningRules.distinctModes > 2) return false;
   // Reserve one of the normal three answers for a cloze, alternating its presentation.
   if (record.streak.length === slot && learningCloze(card) && (!needsListening || unit.listenNext) &&
@@ -158,10 +223,13 @@ function setLearningQuestion(unit, card, pool, hasAudio, fallback = false) {
   for (const mode of preferred) {
     const question = learningQuestion(mode, card, pool, unit.locale);
     if (question) {
-      if (mode === "cloze") {
-        if (unit.listenNext && !record.audioUnavailable) question.mode = "listenCloze";
-        unit.listenNext = !unit.listenNext;
-      }
+      if (mode === "cloze" && unit.listenNext && !record.audioUnavailable) question.mode = "listenCloze";
+      const streakModes = new Set(record.streak);
+      // Repeating only the available modes cannot satisfy this unit's normal
+      // variety requirement. Offer the existing ungraded set-aside flow instead.
+      if (record.streak.length >= learningRules.correctInARow - 1 &&
+          streakModes.size < learningRules.distinctModes && streakModes.has(question.mode)) continue;
+      if (mode === "cloze") unit.listenNext = !unit.listenNext;
       unit.current = { ...question, serial: ++unit.serial, fallback };
       return true;
     }

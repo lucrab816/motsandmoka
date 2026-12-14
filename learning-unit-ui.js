@@ -46,7 +46,8 @@ function unitText(key, locale = state.meaningLocale) {
 function learningScope() {
   const language = state.language;
   const level = state.levels[language];
-  if (page === "review") return "review/" + language + (language === "de" ? "/" + state.germanModule + "/" + state.germanCategory : "");
+  if (page === "review") return "review/" + language +
+    (language === "de" ? "/" + state.germanModule + "/" + state.germanCategory : "/" + level);
   return language === "de" ? [language, level, state.germanModule, state.germanCategory].join("/")
     : [language, level].join("/");
 }
@@ -60,7 +61,63 @@ function learningCardFor(id) {
 }
 
 function learningPool() {
-  return [...builtIn, ...state.custom].filter(card => card.language === state.language && canStudy(card));
+  return [...builtIn, ...state.custom].filter(card => card.language === state.language && canStudy(card) &&
+    (page !== "review" || reviewCardInScope(card)));
+}
+
+function legacyReviewCheckpoint(current = state) {
+  return page === "review" && current.language !== "de"
+    ? current.learningSessions["review/" + current.language] : null;
+}
+
+function legacyReviewIds(unit, current = state) {
+  if (!unit?.review || unit.phase === "complete") return [];
+  return unit.ids.filter(id => {
+    const card = learningCardFor(id);
+    return reviewCardInScope(card, current) &&
+      (unit.records[id]?.status !== "pending" || reviewStillDue(card, current.history));
+  });
+}
+
+function hasReviewCheckpoint() {
+  const scoped = activeLearningUnit();
+  if (scoped) return scoped.phase !== "complete";
+  const legacy = legacyReviewCheckpoint();
+  return legacyReviewIds(legacy).some(id => legacy.records[id]?.status === "pending") ||
+    legacyReviewIds(legacy).includes(legacy?.current?.cardId);
+}
+
+function recoverReviewCheckpoint(current) {
+  const legacy = legacyReviewCheckpoint(current);
+  const ids = legacyReviewIds(legacy, current);
+  if (!ids.some(id => legacy.records[id]?.status === "pending") &&
+      !ids.includes(legacy?.current?.cardId)) return null;
+
+  // Copy this level's checkpoint only; the original mixed session stays as a
+  // backup, so another level can restore its own pending answers later.
+  const unit = structuredClone(legacy);
+  unit.id = legacy.id + "/" + current.levels[current.language];
+  unit.ids = ids;
+  unit.records = Object.fromEntries(ids.map(id => [id, unit.records[id]]));
+  unit.attempts = ids.reduce((n, id) => n + (unit.records[id].attempts || 0), 0);
+  unit.correct = ids.reduce((n, id) => n + Math.max(0,
+    (unit.records[id].attempts || 0) - (unit.records[id].errors || 0)), 0);
+  unit.elapsedMs = Math.round((legacy.elapsedMs || 0) * ids.length / legacy.ids.length);
+  for (const record of Object.values(unit.records)) {
+    if (record.readyAt > 0) record.readyAt = unit.attempts + Math.max(0, record.readyAt - legacy.attempts);
+  }
+  unit.queue = unit.queue.filter(id => ids.includes(id) && unit.records[id].status === "pending");
+  if (unit.current && ids.includes(unit.current.cardId)) {
+    // An unanswered question may have old out-of-level distractors.
+    if (!unit.feedback) unit.current.choiceRev = 0;
+  } else {
+    if (!unit.queue.length) {
+      unit.phase = "practice";
+      unit.queue = ids.filter(id => unit.records[id].status === "pending");
+    }
+    loadNextUnitQuestion(unit);
+  }
+  return unit;
 }
 
 function resetLearningView() {
@@ -95,27 +152,51 @@ function mutateLearningUnit(change, expected = activeLearningUnit(), show = true
   return changed;
 }
 
+function completedSharedReview(unit, question = unit?.current) {
+  const card = question && learningCardFor(question.cardId);
+  return Boolean(unit?.review && card && state.history[card.id] &&
+    isBeginnerReviewCard(card) && !reviewStillDue(card));
+}
+
 function localizedLearningUnit() {
   const locale = MokaLocale.get();
-  // An old checkpoint may still contain an English prompt/options. Rebuild only
-  // the unanswered meaning question. Leave answers, SRS and the remaining unit intact.
+  // Rebuild only unanswered questions made by the old option picker, or
+  // untranslated meaning questions. Never touch completed answers or progress.
+  const meanings = ["wordMeaning", "meaningWord", "listenMeaning"];
+  const refresh = (unit, question) => question && !question.unavailable && !unit.feedback &&
+    (question.choiceRev !== quizChoiceRevision || (unit.locale !== locale && meanings.includes(question.mode)));
   for (let attempt = 0; attempt < 2; attempt++) {
     const saved = activeLearningUnit();
-    if (!saved || saved.locale === locale) return saved;
+    const finishedElsewhere = saved && !saved.feedback && saved.current &&
+      saved.records[saved.current.cardId]?.status === "pending" && completedSharedReview(saved);
+    if (!saved || (saved.locale === locale && !refresh(saved, saved.current) && !finishedElsewhere)) return saved;
     if (mutateLearningUnit(unit => {
-      unit.locale = locale;
       const question = unit.current;
-      if (!question || question.unavailable || unit.feedback ||
-          !["wordMeaning", "meaningWord", "listenMeaning"].includes(question.mode)) return unit;
+      if (finishedElsewhere && unit.records[question.cardId]?.status === "pending") {
+        unit.locale = locale;
+        unit.records[question.cardId].status = "passed";
+        if (!unit.queue.length && unit.phase === "first") {
+          unit.phase = "practice";
+          unit.queue = unit.ids.filter(id => unit.records[id].status === "pending");
+        }
+        loadNextUnitQuestion(unit);
+        return unit;
+      }
+      const rebuild = refresh(unit, question);
+      unit.locale = locale;
+      if (!rebuild) return unit;
       const card = learningCardFor(question.cardId);
       const pool = learningPool();
-      const translated = card && (learningQuestion(question.mode, card, pool, locale) ||
-        learningQuestion("cloze", card, pool, locale) ||
-        ("speechSynthesis" in window && learningQuestion("listenWord", card, pool, locale)));
-      unit.serial = Math.max(unit.serial ?? 0, question.serial ?? 0) + 1;
-      unit.current = translated
-        ? { ...translated, serial: unit.serial, played: translated.mode === question.mode && question.played, fallback: question.fallback }
-        : { cardId: question.cardId, serial: unit.serial, unavailable: true };
+      const audio = Boolean(window.speechSynthesis && window.SpeechSynthesisUtterance);
+      const mode = question.mode === "listenCloze" ? "cloze" : question.mode;
+      const sameMode = card && (!listeningModes.has(question.mode) || audio) && learningQuestion(mode, card, pool, locale);
+      unit.serial = Math.max(unit.serial ?? 0, question.serial ?? 0);
+      if (sameMode) {
+        unit.current = { ...sameMode, mode: question.mode, serial: ++unit.serial,
+          played: question.played, fallback: question.fallback };
+      } else if (!card || !setLearningQuestion(unit, card, pool, audio, question.fallback)) {
+        unit.current = { cardId: question.cardId, serial: ++unit.serial, unavailable: true };
+      }
       return unit;
     }, saved, false)) break;
   }
@@ -126,14 +207,16 @@ function openLearningUnit(cards, retry = false, review = false) {
   stopStudySounds();
   page = review ? "review" : "today";
   const existing = activeLearningUnit();
-  if (!existing && !cards.length) return;
+  if (!existing && !cards.length && !(review && hasReviewCheckpoint())) return;
   if (existing?.phase === "complete" && !cards.length) return;
   learningOpen = true;
   learningClock = document.hidden ? null : Date.now();
   if (existing && existing.phase !== "complete") {
     render();
   } else {
-    mutateLearningUnit(() => {
+    mutateLearningUnit((_, current) => {
+      const recovered = review && !existing ? recoverReviewCheckpoint(current) : null;
+      if (recovered) return recovered;
       const unit = { ...makeLearningUnit(cards, MokaLocale.get(), Date.now()), retry, review };
       if (review) {
         unit.phase = "first";
@@ -154,7 +237,20 @@ function pauseLearningUnit() {
 }
 
 function loadNextUnitQuestion(unit) {
-  const id = nextLearningCard(unit);
+  let id = nextLearningCard(unit);
+  while (id && completedSharedReview(unit, {cardId:id})) {
+    if (unit.records[id]?.status === "pending") unit.records[id].status = "passed";
+    id = nextLearningCard(unit);
+  }
+  if (!id && unit.review && unit.phase === "first") {
+    unit.phase = "practice";
+    unit.queue = unit.ids.filter(cardId => unit.records[cardId].status === "pending");
+    id = nextLearningCard(unit);
+    while (id && completedSharedReview(unit, {cardId:id})) {
+      if (unit.records[id]?.status === "pending") unit.records[id].status = "passed";
+      id = nextLearningCard(unit);
+    }
+  }
   unit.feedback = null;
   unit.current = null;
   if (!id) {
