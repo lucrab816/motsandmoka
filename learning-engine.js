@@ -145,7 +145,7 @@ function quizEquivalent(a, b, mode) {
     (mode === "cloze" && Boolean(a.sentence && quizLabelKey(a.sentence) === quizLabelKey(b.sentence)));
 }
 function quizCohort(card, candidate) {
-  return card.language === candidate.language && ["independentA1V4", "independentA2V03", "independentB1R2", "internalFrenchB2R1"]
+  return card.language === candidate.language && ["independentA1V4", "independentA2V03", "independentB1R2", "independentB2R1"]
     .every(flag => Boolean(card[flag]) === Boolean(candidate[flag]));
 }
 function learningQuestion(mode, card, pool, locale, keep = () => true) {

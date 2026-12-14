@@ -123,6 +123,7 @@ const builtIn = originalCards.map(card => {
   return { ...card, ...replacement, id: card.id };
 }).concat(vocabularyCards.filter(card => !replacedVocabularyIds.has(card.id)), germanSprachgefuehlCards, classroomVocabularyCards, frenchLessonCards);
 builtIn.push(...independentFrenchA1V4, ...independentFrenchA2V03, ...independentFrenchB1R2);
+builtIn.push(...independentFrenchB2R1);
 const builtInById = new Map(builtIn.map(card => [card.id, card]));
 const germanModules = {
   all: "全部",
@@ -143,7 +144,7 @@ const menuIcons = { today: "★", words: "▤", review: "◷", training: "◇" }
 const spellingKeys = {
   fr: "à â æ ç é è ê ë î ï ô œ ù û ü ÿ ’",
   it: "à è é ì î ò ó ù ’",
-  de: "ä ö ü ß Ä Ö Ü"
+  de: "ä ö ü ß Ä Ö Ü",
 };
 const intervals = [1, 3, 7, 14, 30, 60];
 
@@ -341,6 +342,12 @@ function legacyFrenchB1(card) {
     !card.independentB1R2 && card.source !== "课堂词汇" && !card.id.startsWith("fr-classroom-");
 }
 
+// Historic B2 IDs stay resolvable; there is no alias or migration of progress.
+function legacyFrenchB2(card) {
+  return card.language === "fr" && card.level === "B2" && !card.custom &&
+    !card.independentB2R1 && card.source !== "课堂词汇" && !card.id.startsWith("fr-classroom-");
+}
+
 // The introductory classroom's cards are shared across levels in this
 // language only. The history flag also covers existing deck cards first
 // introduced by an introductory lesson.
@@ -376,18 +383,26 @@ function selections() {
     return progress?.introduced === day && (card.level === level || progress.classroomIntro);
   }).length;
   const reviewCards = scopedCards.filter(card => reviewCardInScope(card));
+  const reviewedToday = reviewCards.filter(card => {
+    const progress = state.history[card.id];
+    return Boolean(progress && (progress.consolidatedOn === day ||
+      (progress.introduced !== day && Number.isFinite(progress.reviewedAt) &&
+        dayKey(new Date(progress.reviewedAt)) === day)));
+  });
   const selected = scopedCards.filter(card => card.level === level &&
+    (!legacyFrenchB2(card) || state.history[card.id] || state.learningPending[card.id]) &&
     (!independentFrenchA2Enabled || !legacyFrenchA2(card) || state.history[card.id] || state.learningPending[card.id]) &&
     (!independentFrenchB1Enabled || !legacyFrenchB1(card) || state.history[card.id] || state.learningPending[card.id])).sort((a, b) => Number(Boolean(b.source)) - Number(Boolean(a.source)));
   const studyCards = selected.filter(canStudy);
   const deferred = selected.filter(card => state.learningPending[card.id] && !state.history[card.id] &&
     (canStudy(card) || (independentFrenchA2Enabled && legacyFrenchA2(card)) ||
-      (independentFrenchB1Enabled && legacyFrenchB1(card))));
+      (independentFrenchB1Enabled && legacyFrenchB1(card)) || legacyFrenchB2(card)));
   const eligible = studyCards.filter(card => !state.history[card.id] && !state.learningPending[card.id] &&
     (independentFrenchA2Enabled ? !legacyFrenchA2(card) : !card.independentA2V03) &&
-    (independentFrenchB1Enabled ? !legacyFrenchB1(card) : !card.independentB1R2));
+    (independentFrenchB1Enabled ? !legacyFrenchB1(card) : !card.independentB1R2) && !legacyFrenchB2(card));
   const eligibleById = new Map(eligible.map(card => [card.id, card]));
   const batchKey = [day, state.language, level].join("/") +
+    (state.language === "fr" && level === "B2" ? "/r1" : "") +
     (independentFrenchA2Enabled && state.language === "fr" && level === "A2" ? "/v03" : "") +
     (independentFrenchB1Enabled && state.language === "fr" && level === "B1" ? "/r2" : "");
   // Keep the existing daily draw for the whole course and stable draws for its filters.
@@ -413,6 +428,8 @@ function selections() {
     due: reviewCards.filter(card => isDue(state.history[card.id], day, now.getTime())),
     hasStudyCards: studyCards.length > 0,
     goalReached: remaining === 0,
+    reviewedToday,
+    extraAvailable: eligible,
     seenToday,
     deferred,
     fresh: pending.slice(0, remaining).map(id => eligibleById.get(id))
@@ -450,7 +467,8 @@ function prepareQuestion() {
   if (!card) return;
   const locale = MokaLocale.get();
   const meaning = learningMeaning(card, locale).trim();
-  const candidates = card.independentB1R2 ? independentFrenchB1R2 :
+  const candidates = card.independentB2R1 ? independentFrenchB2R1 :
+    card.independentB1R2 ? independentFrenchB1R2 :
     card.independentA2V03 ? independentFrenchA2V03 :
     card.independentA1V4 ? independentFrenchA1V4 : selections().languageCards;
   const cohort = candidates.filter(other => quizCohort(card, other));
@@ -502,7 +520,7 @@ function vocabularyAttribution(card) {
 }
 
 function independentA1GenderAttr(card) {
-  if (!card.independentA1V4 && !card.independentA2V03 && !card.independentB1R2) return "";
+  if (!card.independentA1V4 && !card.independentA2V03 && !card.independentB1R2 && !card.independentB2R1) return "";
   const label = { 阳性: "masculine", 阴性: "feminine", 阴性或阳性: "both" }[card.gender];
   return label ? ' data-fr-a1-gender="' + label + '"' : "";
 }
@@ -793,7 +811,7 @@ function renderVerbs() {
 const nounArticles = {
   fr: /^(?:(?:le|la|les|un|une|des) |l')/,
   it: /^(?:(?:il|lo|la|i|gli|le|un|uno|una) |(?:l|un)')/,
-  de: /^(?:der|die|das|ein|eine) /i
+  de: /^(?:der|die|das|ein|eine) /i,
 };
 
 function correctTrainingAnswer() {
@@ -921,7 +939,12 @@ function renderApp() {
     return;
   }
 
-  const { due, pendingConsolidation, fresh, selected, learned, hasStudyCards, goalReached, deferred } = selections();
+  const { due, pendingConsolidation, fresh, selected, learned, hasStudyCards, goalReached, deferred, reviewedToday, extraAvailable } = selections();
+  const resumeReview = hasReviewCheckpoint();
+  const regularReviewOpen = resumeReview || due.length > 0 || pendingConsolidation.length > 0;
+  const canReplayReview = !regularReviewOpen && reviewedToday.length > 0;
+  const regularReviewLabel = resumeReview ? uiText("继续复习", "Resume review") : uiText("开始复习", "Start review");
+  const replayReviewLabel = uiText("重新复习", "Review again");
   navigation.hidden = inSession;
   const section = page === "classroom" ? "training" : page;
   navigation.innerHTML = Object.entries(menu).map(([key, label]) =>
@@ -996,9 +1019,8 @@ function renderApp() {
   } else if (page === "review") {
     view.innerHTML = `<h1 class="review-title">复习</h1>${germanCoursePicker()}
       <div class="counts overview-counts"><div><strong>${pendingConsolidation.length}</strong>今日待巩固 <span aria-hidden="true">🌱</span></div><div><strong>${due.length}</strong>到期旧词 <span aria-hidden="true">⏰</span></div></div>
-      ${hasReviewCheckpoint()
-        ? '<button class="wide review-action" data-study="review">继续复习 · Resume</button>'
-        : due.length || pendingConsolidation.length ? '<button class="wide review-action" data-study="review">开始复习</button>' : ""}`;
+      ${regularReviewOpen ? `<button type="button" class="wide review-action" data-study="review">${regularReviewLabel}</button>`
+        : canReplayReview ? `<button type="button" class="wide review-action" data-study="replay">${replayReviewLabel}</button>` : ""}`;
   } else if (page === "training") {
     view.innerHTML = `<h1 class="review-title">训练中心</h1>
       <section class="card hero training-card">
@@ -1007,6 +1029,7 @@ function renderApp() {
         ${learned.length ? `<p class="muted">已学词卡 ${learned.length} 张</p>`
           : '<p class="muted">学过一张卡后，就可以开始训练。</p>'}
         <button type="button" class="primary wide" data-start="training" ${learned.length ? "" : "disabled"}>开始训练</button>
+
       </section>
       ${classroom.trainingCard(state.language)}`;
   } else if (page === "classroom") {
@@ -1014,17 +1037,23 @@ function renderApp() {
   } else {
     const days = checkIn.observe().size;
     const resume = activeLearningUnit() && activeLearningUnit().phase !== "complete";
+    const postGoal = !resume && goalReached && !regularReviewOpen;
+    const startLearningLabel = uiText("开始学习", "Start learning");
     const [action, label] = resume || fresh.length
-      ? ['data-study="new"', resume ? uiText("继续学习", "Resume") : uiText("开始学习", "Start learning")]
-      : due.length || pendingConsolidation.length ? ['data-study="review"', uiText("开始复习", "Review")]
+      ? ['data-study="new"', resume ? uiText("继续学习", "Resume") : startLearningLabel]
+      : regularReviewOpen ? ['data-study="review"', regularReviewLabel]
       : deferred.length ? ['data-study="strengthen"', uiText("加强练习", "Practice")]
-      : learned.length ? ['data-start="training"', uiText("开始练习", "Practice")]
+      : learned.length ? ['data-page="training"', uiText("开始练习", "Practice")]
       : ['data-page="words"', uiText("查看词库", "Vocabulary")];
     view.innerHTML = `${levelButtons()}${germanCoursePicker()}
       <section class="card hero today-hero">
         <div><h1>今日学习计划</h1><p class="muted">本级已学 ${learned.length} 张</p>
           <p class="muted">${uiText(`你已学习 ${days} 天`, `You’ve studied ${days} ${days === 1 ? "day" : "days"}`)}</p>
-          <button type="button" class="primary hero-start" ${action}><span aria-hidden="true">▶</span>${label}</button>
+          ${postGoal ? `<div class="today-followups">
+            <span class="hero-start followup-sizer" aria-hidden="true"><span>▶</span>${startLearningLabel}</span>
+            <button type="button" class="primary hero-start" data-study="extra" ${extraAvailable.length ? "" : "disabled"}><span aria-hidden="true">▶</span>${uiText("继续学习", "Keep learning")}</button>
+            ${canReplayReview ? `<button type="button" class="primary hero-start" data-study="replay"><span aria-hidden="true">↻</span>${replayReviewLabel}</button>` : ""}
+          </div>` : `<button type="button" class="primary hero-start" ${action}><span aria-hidden="true">▶</span>${label}</button>`}
         </div>
         <img src="assets/moka-mascot.png" alt="" width="480" height="480">
       </section>
@@ -1036,8 +1065,8 @@ function renderApp() {
         ? `<button type="button" class="wide" data-study="strengthen">${unitText("strengthen")} · ${deferred.length}</button>` : ""}
       ${activeLearningUnit()?.phase === "complete"
         ? `<button type="button" class="wide" data-unit="report">${unitText("complete")}</button>` : ""}
-      ${dailyWord(selected)}
-      ${checkIn.week()}`;
+      ${checkIn.week()}
+      ${dailyWord(selected)}`;
   }
   if (storageError) view.insertAdjacentHTML("beforeend", '<p role="status">浏览器存储不可用，学习记录可能无法在关闭页面后保留。</p>');
 }
@@ -1313,7 +1342,18 @@ document.addEventListener("click", event => {
     }
     input.focus();
   } else if (studyMode) {
-    const { due, fresh, pendingConsolidation, deferred } = selections();
+    const { due, fresh, pendingConsolidation, deferred, goalReached, reviewedToday, extraAvailable } = selections();
+    if (studyMode === "replay") {
+      if (!due.length && !pendingConsolidation.length && !hasReviewCheckpoint() && reviewedToday.length)
+        openReplayReview(reviewedToday);
+      return;
+    }
+    if (studyMode === "extra") {
+      if (page === "today" && goalReached && !due.length && !pendingConsolidation.length &&
+          !hasReviewCheckpoint() && extraAvailable.length)
+        openLearningUnit(shuffle(extraAvailable).slice(0, state.dailyGoal));
+      return;
+    }
     if (studyMode === "new" || studyMode === "strengthen") {
       openLearningUnit(studyMode === "new" ? fresh : deferred.slice(0, state.dailyGoal), studyMode === "strengthen");
       return;

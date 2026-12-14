@@ -1,4 +1,5 @@
 let learningOpen = false;
+let replayLearningUnit = null;
 let learningClock = null;
 let learningAdvanceTimer;
 let lastAutoSpokenIntro = null;
@@ -14,6 +15,8 @@ const unitCopy = {
   listenWord: ["听发音，选单词", "Listen and choose the word"],
   listenMeaning: ["听发音，选释义", "Listen and choose the meaning"],
   listenCloze: ["听例句，补全句子", "Listen and complete the sentence"],
+  listenExpression: ["听音，选出听到的表达", "Listen and choose what you hear"],
+  replayExit: ["退出重新复习", "Exit review replay"],
   cloze: ["选出适合例句的词", "Complete the sentence"],
   next: ["继续", "Continue"],
   exit: ["退出并保存进度", "Exit and save progress"],
@@ -43,17 +46,21 @@ function unitText(key, locale = state.meaningLocale) {
   return unitCopy[key][locale === "en" ? 1 : 0];
 }
 
+function reviewScope(current = state) {
+  const language = current.language;
+  return "review/" + language + (language === "de"
+    ? "/" + current.germanModule + "/" + current.germanCategory : "/" + current.levels[language]);
+}
 function learningScope() {
   const language = state.language;
   const level = state.levels[language];
-  if (page === "review") return "review/" + language +
-    (language === "de" ? "/" + state.germanModule + "/" + state.germanCategory : "/" + level);
+  if (page === "review") return reviewScope();
   return language === "de" ? [language, level, state.germanModule, state.germanCategory].join("/")
     : [language, level].join("/");
 }
 
 function activeLearningUnit() {
-  return state.learningSessions[learningScope()];
+  return replayLearningUnit ?? state.learningSessions[learningScope()];
 }
 
 function learningCardFor(id) {
@@ -66,8 +73,7 @@ function learningPool() {
 }
 
 function legacyReviewCheckpoint(current = state) {
-  return page === "review" && current.language !== "de"
-    ? current.learningSessions["review/" + current.language] : null;
+  return current.language !== "de" ? current.learningSessions["review/" + current.language] : null;
 }
 
 function legacyReviewIds(unit, current = state) {
@@ -80,11 +86,11 @@ function legacyReviewIds(unit, current = state) {
 }
 
 function hasReviewCheckpoint() {
-  const scoped = activeLearningUnit();
+  const scoped = state.learningSessions[reviewScope()];
   if (scoped) return scoped.phase !== "complete";
   const legacy = legacyReviewCheckpoint();
-  return legacyReviewIds(legacy).some(id => legacy.records[id]?.status === "pending") ||
-    legacyReviewIds(legacy).includes(legacy?.current?.cardId);
+  const ids = legacyReviewIds(legacy);
+  return ids.some(id => legacy.records[id]?.status === "pending") || ids.includes(legacy?.current?.cardId);
 }
 
 function recoverReviewCheckpoint(current) {
@@ -123,11 +129,25 @@ function recoverReviewCheckpoint(current) {
 function resetLearningView() {
   clearTimeout(learningAdvanceTimer);
   lastAutoSpokenIntro = null;
+  replayLearningUnit = null;
   learningOpen = false;
   learningClock = null;
 }
 
 function mutateLearningUnit(change, expected = activeLearningUnit(), show = true) {
+  if (replayLearningUnit) {
+    // Replay is session-only. No history, due dates, sync or ordinary resume data.
+    if (replayLearningUnit.id !== expected?.id || replayLearningUnit.revision !== expected?.revision) return false;
+    const copy = structuredClone(replayLearningUnit);
+    copy.elapsedMs += learningClock === null ? 0 : Math.max(0, Date.now() - learningClock);
+    const updated = change(copy, null);
+    if (!updated) return false;
+    updated.revision++;
+    replayLearningUnit = updated;
+    learningClock = document.hidden || updated.phase === "complete" ? null : Date.now();
+    if (show) render();
+    return true;
+  }
   let changed = false;
   let updatedState;
   const key = learningScope();
@@ -154,7 +174,7 @@ function mutateLearningUnit(change, expected = activeLearningUnit(), show = true
 
 function completedSharedReview(unit, question = unit?.current) {
   const card = question && learningCardFor(question.cardId);
-  return Boolean(unit?.review && card && state.history[card.id] &&
+  return Boolean(unit?.review && !unit.replay && card && state.history[card.id] &&
     isBeginnerReviewCard(card) && !reviewStillDue(card));
 }
 
@@ -201,6 +221,21 @@ function localizedLearningUnit() {
     }, saved, false)) break;
   }
   return activeLearningUnit();
+}
+
+function openReplayReview(cards) {
+  if (!cards.length) return;
+  pauseLearningUnit();
+  stopStudySounds();
+  page = "review";
+  learningOpen = true;
+  learningClock = document.hidden ? null : Date.now();
+  const unit = { ...makeLearningUnit(cards, MokaLocale.get(), Date.now()), review: true, replay: true,
+    phase: "first", queue: cards.map(card => card.id) };
+  replayLearningUnit = unit;
+  loadNextUnitQuestion(unit);
+  render();
+  window.scrollTo(0, 0);
 }
 
 function openLearningUnit(cards, retry = false, review = false) {
@@ -304,7 +339,7 @@ function submitLearningChoice(serial, index) {
     if (unit?.locale !== MokaLocale.get() || unit?.current?.serial !== serial || !Number.isInteger(index) || index < 0 ||
         !applyLearningAnswer(unit, unit.current.options?.[index], Date.now())) return null;
     const id = unit.current.cardId;
-    if (unit.records[id].status === "passed") {
+    if (unit.records[id].status === "passed" && !unit.replay) {
       if (unit.review) {
         const previous = current.history[id];
         const now = new Date();
@@ -411,7 +446,7 @@ function renderLearningUnit(unit) {
   const deferred = unit.ids.filter(id => unit.records[id].status === "deferred").length;
   const percent = unitPercent(unit);
   const progress = `<div class="session-progress">
-    <button type="button" class="exit-session" data-unit="exit" aria-label="${t("exit")}">×</button>
+    <button type="button" class="exit-session" data-unit="exit" aria-label="${t(unit.replay ? "replayExit" : "exit")}">×</button>
     <div class="progress-center"><p>${percent}%</p>
       <div class="progress-track" style="--progress:${percent}%">
         <progress max="100" value="${percent}" aria-label="${t("passed")}"></progress>
@@ -430,7 +465,7 @@ function renderLearningUnit(unit) {
     view.innerHTML = `<section class="card hero unit-report"><div class="celebrate"><span aria-hidden="true">✦　★　✦</span>
       <img src="assets/moka-mascot.png" alt="" width="140" height="140">
       <h1 tabindex="-1">Bravo!</h1>
-      <p>${unit.review ? (locale === "en" ? "Review complete" : "本轮复习完成") : t("complete")} · ${percent}%</p></div>
+      <p>${unit.replay ? (locale === "en" ? "Review replay complete" : "重新复习完成") : unit.review ? (locale === "en" ? "Review complete" : "本轮复习完成") : t("complete")} · ${percent}%</p></div>
       <dl class="unit-stats">${stats.map(([key, value]) => `<div><dt>${key === "size" && unit.review ? (locale === "en" ? "Review words" : "本轮复习") : t(key)}</dt><dd>${value}</dd></div>`).join("")}</dl>
       <h2>${t("difficult")}</h2>${difficult.length ? `<ul>${difficult.map(id => `<li>${escapeHtml(learningCardFor(id)?.term ?? id)}</li>`).join("")}</ul>`
         : `<p class="muted">${t("noDifficult")}</p>`}
@@ -465,15 +500,20 @@ function renderLearningUnit(unit) {
     }
   } else {
     const cue = question.mode === "cloze" && frenchTextCue(card, locale);
-    const audioGap = question.mode === "listenCloze" && question.played ? (card.language === "fr" ? stripFrenchSpeaker(question.prompt) : question.prompt) : "";
+    const listeningPrompt = typeof question.prompt === "string" ? stripFrenchSpeaker(question.prompt) : "";
+    const onlyExpression = /^(?:[\p{L} .’'-]+[:：]\s*)?___[\p{P}\s]*$/u.test(listeningPrompt.trim());
+    const realGap = question.mode === "listenCloze" && listeningPrompt.includes("___") && !onlyExpression &&
+      /\p{L}/u.test(listeningPrompt.replace(/___/gu, ""));
+    const titleMode = question.mode === "listenCloze" && !realGap ? "listenExpression" : question.mode;
+    const audioGap = realGap && question.played ? listeningPrompt : "";
     const listening = listeningModes.has(question.mode);
     const meaningChoice = ["wordMeaning", "listenMeaning"].includes(question.mode);
     const meaningLang = locale === "en" ? "en" : "zh-CN";
-    content = `<h1 class="unit-heading" tabindex="-1">${cue ? cue.title : t(question.mode)}</h1>
+    content = `<h1 class="unit-heading" tabindex="-1">${cue ? cue.title : t(titleMode)}</h1>
       ${question.fallback ? `<p class="muted" role="status">${t("fallback")}</p>` : ""}
       ${cue ? cue.html : listening ? `<div class="play-prompt"><button type="button" class="play-button" data-unit-play aria-label="${t("play")}"><span aria-hidden="true">▶</span></button></div>`
         : `<p class="prompt" lang="${question.mode === "meaningWord" ? meaningLang : card.language}">${escapeHtml(question.prompt)}</p>`}
-      ${audioGap && audioGap.trim() !== "___" ? `<p class="prompt">${escapeHtml(audioGap)}</p>` : ""}
+      ${audioGap ? `<p class="prompt">${escapeHtml(audioGap)}</p>` : ""}
       ${!cue && ["cloze", "listenCloze"].includes(question.mode) ? `<details class="unit-hint"><summary>💡 ${locale === "en" ? "Hint" : "提示"}</summary><p lang="${meaningLang}">${escapeHtml(locale === "en" ? verifiedEnglish(card.exampleEn) || "English hint not yet available." : card.exampleZh)}</p></details>` : ""}
       ${!listening || question.played ? `<div class="choices">${question.options.map((option, index) => `<button type="button" data-unit-choice="${index}" data-unit-serial="${question.serial}"
         lang="${meaningChoice ? meaningLang : card.language}">${escapeHtml(option)}</button>`).join("")}</div>` : ""}`;

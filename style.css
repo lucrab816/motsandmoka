@@ -522,5 +522,14 @@ button.word-play:hover{background:#e8dcff}
 .daily-term small{color:var(--muted);font-size:14px}
 .daily-word>p{margin:0;font-size:16px;font-weight:500;opacity:.8;line-height:1.4}
 .daily-word blockquote{margin:9px 0 0;padding-left:12px;border-left:3px solid #c9b5e3}
-.daily-word blockquote [lang]{font:italic 18px/1.32 Georgia,serif}
-.daily-word blockquote .muted{margin-top:4px;font-size:14px;line-height:1.4}
+.daily-word blockquote [lang]{font:normal 16px/1.32 system-ui,sans-serif}
+.daily-word blockquote .muted{margin-top:4px;font-size:13px;line-height:1.4}
+html[lang="zh-CN"] .daily-word blockquote .muted{font-size:14px}
+
+.today-followups{display:inline-grid;width:max-content;max-width:100%;row-gap:8px;margin-top:22px;vertical-align:top}
+.today-hero .today-followups .hero-start{margin-top:0;justify-content:center;white-space:nowrap;box-sizing:border-box}
+.today-hero .today-followups .followup-sizer{grid-area:1/1;visibility:hidden;min-height:0;height:0;pointer-events:none}
+.today-followups button[data-study="extra"]{grid-area:1/1}
+.today-followups button[data-study="replay"]{grid-area:2/1}
+.today-followups .hero-start>span{display:inline-block;width:10px;text-align:center}
+@media (max-width:560px){.today-followups{margin-top:14px}}
