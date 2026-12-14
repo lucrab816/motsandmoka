@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mots &amp; Moka · 多语单词手帐</title>
-<link rel="stylesheet" href="style.css?v=32-settings-training">
+<link rel="stylesheet" href="style.css?v=38-calendar-stamp">
+<script defer src="interface-locale.js?v=2-dialog"></script>
 <script defer src="words.js"></script>
 <script defer src="italian-a1.js"></script>
 <script defer src="italian-advanced.js?v=1"></script>
@@ -16,16 +17,17 @@
 <script defer src="german-c2-sprachgefuehl.js?v=1"></script>
 <script defer src="verbs.js?v=3"></script>
 <script defer src="lessons/classroom-vocabulary.js?v=5"></script>
-<script defer src="lessons/francais-01.js?v=1"></script>
-<script defer src="lessons/classroom-numbers.js?v=4"></script>
-<script defer src="classroom.js?v=34"></script>
-<script defer src="learning-engine.js?v=7-zh1"></script>
-<script defer src="learning-unit-ui.js?v=7-zh1"></script>
+<script defer src="lessons/francais-01.js?v=2-i18n"></script>
+<script defer src="lessons/classroom-numbers.js?v=5-i18n"></script>
+<script defer src="classroom.js?v=35-i18n"></script>
+<script defer src="learning-engine.js?v=8-i18n"></script>
+<script defer src="learning-unit-ui.js?v=9-preview-ui"></script>
 <script defer src="fr-a1-v4.js?v=4"></script>
 <script defer src="fr-a1-mode.js?v=on"></script>
 <script defer src="fr-a2-v03.js?v=1"></script>
 <script defer src="fr-a2-mode.js?v=on"></script>
-<script defer src="app.js?v=37-training-rounds"></script>
+<script defer src="check-in.js?v=2-calendar-stamp"></script>
+<script defer src="app.js?v=42-checkin"></script>
 <script defer src="progress-sync.js?v=10"></script>
 </head>
 <body>
@@ -56,12 +58,33 @@
   </div>
 </header>
 <dialog id="settings-dialog" class="app-dialog" aria-labelledby="settings-title">
-  <h2 id="settings-title">设置</h2>
+  <button type="button" class="settings-backdrop" tabindex="-1" aria-hidden="true"></button>
+  <div class="app-dialog settings-panel">
+  <h2 id="settings-title" tabindex="-1" autofocus>设置</h2>
+  <button type="button" class="wide" id="interface-locale-toggle" aria-expanded="false" aria-controls="interface-locale-options">系统语言</button>
+  <div id="interface-locale-options" role="group" aria-labelledby="interface-locale-toggle" hidden>
+    <button type="button" data-interface-locale="zh" lang="zh-CN" aria-pressed="false">简体中文</button>
+    <button type="button" data-interface-locale="en" lang="en" aria-pressed="false">English</button>
+  </div>
   <button type="button" class="wide" data-plan="edit">课程</button>
   <button type="button" class="wide" id="sync-open" aria-haspopup="dialog" disabled>同步</button>
   <form method="dialog"><button class="wide">关闭</button></form>
   <a class="settings-rights-link" href="./copyright.html" target="_blank" rel="noopener"
      aria-label="版权与来源（在新标签页打开）">版权与来源 <span aria-hidden="true">↗</span></a>
+  </div>
+</dialog>
+<dialog class="app-dialog" id="checkin-dialog" aria-labelledby="checkin-title">
+  <button type="button" class="settings-backdrop" tabindex="-1" aria-hidden="true"></button>
+  <div class="app-dialog settings-panel checkin-panel">
+    <h2 id="checkin-title" tabindex="-1" autofocus>打卡日历</h2>
+    <div class="checkin-month-actions">
+      <button type="button" data-checkin-prev aria-label="上个月">‹</button>
+      <p class="checkin-month" id="checkin-month-label" aria-live="polite"></p>
+      <button type="button" data-checkin-next aria-label="下个月">›</button>
+    </div>
+    <div id="checkin-calendar"></div>
+    <form method="dialog"><button class="wide" data-checkin-close>关闭</button></form>
+  </div>
 </dialog>
 <main id="view"></main>
 <aside id="sync-notice" hidden aria-label="学习记录">

@@ -97,7 +97,7 @@ const classroomNumbers = (() => {
     if(same)return;
     const run=playing={button,label:button.textContent};
     button.setAttribute("aria-pressed","true");
-    button.textContent=state.meaningLocale==="en"?"■ Stop":"■ 停止";
+    button.textContent=window.MokaLocale?.get()==="en"?"■ Stop":"■ 停止";
     function next(i){
       if(playing!==run)return;
       if(!button.isConnected||i>=l.numberList.length){stop();return}

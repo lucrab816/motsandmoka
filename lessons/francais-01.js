@@ -4159,8 +4159,11 @@ frenchLessonCards.push(...[
   }
 ]);
 function renderFrenchLesson(lesson, progress, completed, audioButton, dialogueControl, translatedLines, inlineTranslation, exercises) {
-  const locale = state.meaningLocale === "en" ? "en" : "zh";
+  const locale = window.MokaLocale?.get() === "en" ? "en" : "zh";
   const t = (zh, en) => locale === "en" ? en : zh;
+  const level = lesson.level || "Pre-A1";
+  const levelLabel = t(level, ({ "A1 入门": "A1 beginner", "综合复习": "Course review" })[level] || level);
+  const phoneticsHeading = lesson.sound || "/ɔ̃/";
   const tr = item => escapeHtml(item.fr || item[locale]);
   const paragraph = item => `<p>${tr(item)}</p>`;
   const panel = (title, body, extra = "") => `<section class="card fr-panel ${extra}"><h2>${title}</h2>${body}</section>`;
@@ -4193,7 +4196,7 @@ function renderFrenchLesson(lesson, progress, completed, audioButton, dialogueCo
   }).join("");
   return `<article class="classroom-lesson">${back}
     <section class="card hero classroom-hero"><h1 tabindex="-1">Lesson ${lesson.id} — ${escapeHtml(lesson.title)}</h1>
-    <p class="lesson-meta">Français de zéro · ${lesson.level || "Pre-A1"} · ${lesson.minutes} min</p>
+    <p class="lesson-meta">Français de zéro · ${escapeHtml(levelLabel)} · ${lesson.minutes} min</p>
     <h2>${t("学习目标","Learning objective")}</h2>${translatedLines(lesson.objective)}
     </section>
     <div role="group" aria-label="${diary?t("日记","Diary"):t("对话","Dialogue")}">
@@ -4202,7 +4205,7 @@ function renderFrenchLesson(lesson, progress, completed, audioButton, dialogueCo
     </div>
     ${panel(diary?t("核心表达复习","Key word review"):t("核心表达","Key words"),rows(words))}
     ${classroomNumbers.panel(lesson,t)}
-    ${diary ? `<details class="card"><summary>Reading help · 阅读辅助</summary>${rows(lesson.helpRows.map(x=>({...x,say:x.fr.split(" (")[0]})))}</details>` : ""}
+    ${diary ? `<details class="card"><summary>${t("Reading help · 阅读辅助","Reading help")}</summary>${rows(lesson.helpRows.map(x=>({...x,say:x.fr.split(" (")[0]})))}</details>` : ""}
     ${panel(t("微语法","Mini grammar"),lesson.examples ? `<h3>${escapeHtml(lesson.grammarTitle[locale])}</h3>${rows(lesson.examples)}<details class="unit-hint"><summary>${t("语法说明","Grammar notes")}</summary>${translatedLines(lesson.grammar)}</details>` : `<h3>${t("正式与非正式","Formal &amp; informal")}</h3>
       <table><thead><tr><th>${t("礼貌","Formal")}</th><th>${t("非正式","Informal")}</th></tr></thead>
       <tbody><tr><td>Bonjour !</td><td>Salut !</td></tr><tr><td>vous</td><td>tu</td></tr></tbody></table>
@@ -4212,7 +4215,7 @@ function renderFrenchLesson(lesson, progress, completed, audioButton, dialogueCo
       ${rows(lesson.demo.map(fr => ({fr})))}${lesson.speaking[1]?paragraph(lesson.speaking[1]):""}</details>`, "fr-speaking")}
     <details class="card fr-phonetics">
       <summary><h2>${t("发音小课堂","Mini phonetics")}</h2></summary>
-      <h3>${escapeHtml(lesson.sound||"/ɔ̃/")}</h3>${translatedLines(lesson.phonetics)}${rows((lesson.samples||["bonjour"]).map(fr=>({fr})))}
+      <h3>${escapeHtml(t(phoneticsHeading, phoneticsHeading.split(" · ")[0]))}</h3>${translatedLines(lesson.phonetics)}${rows((lesson.samples||["bonjour"]).map(fr=>({fr})))}
     </details>
     <button class="primary wide" data-classroom-complete>${t("完成本课","Complete lesson")}</button>
     <p class="lesson-save-status" role="status" hidden></p></article>`;

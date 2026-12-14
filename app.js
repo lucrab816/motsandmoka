@@ -2,6 +2,10 @@ const languages = { fr: "法语", it: "意大利语", de: "德语" };
 const levels = ["A1", "A2", "B1", "B2", "C1", "C2"];
 const courseLevels = { fr: levels, it: levels, de: ["C2"] };
 const speechLocales = { fr: "fr-FR", it: "it-IT", de: "de-DE" };
+const uiText = MokaLocale.t;
+const interfaceLocaleToggle = document.querySelector("#interface-locale-toggle");
+const interfaceLocaleOptions = document.querySelector("#interface-locale-options");
+const interfaceLocaleButtons = [...interfaceLocaleOptions.querySelectorAll("button[data-interface-locale]")];
 const navigation = document.querySelector("#navigation");
 const settings = document.querySelector("#settings");
 const settingsDialog = document.querySelector("#settings-dialog");
@@ -29,7 +33,7 @@ const defaults = {
 let storageError = false;
 let state = structuredClone(defaults);
 function restoreStudyState(saved) {
-  return { ...structuredClone(defaults), ...saved, meaningLocale: "zh", levels: { ...defaults.levels, ...saved?.levels } };
+  return { ...structuredClone(defaults), ...saved, meaningLocale: MokaLocale.get(), levels: { ...defaults.levels, ...saved?.levels } };
 }
 try {
   state = restoreStudyState(JSON.parse(localStorage.getItem(storageKey)));
@@ -232,6 +236,7 @@ function persistStudyState(update = current => current) {
     });
     localStorage.setItem(activeStorageKey, JSON.stringify(stored));
     state = stored;
+    try { checkIn.observe(); } catch {}
     return true;
   } catch {
     storageError = true;
@@ -411,17 +416,19 @@ function prepareQuestion() {
   const card = session.queue[0];
   session.answer = null;
   if (!card) return;
+  const locale = MokaLocale.get();
+  const hasMeaning = Boolean(learningMeaning(card, locale));
   const candidates = card.independentA2V03 ? independentFrenchA2V03 :
     card.independentA1V4 ? independentFrenchA1V4 : selections().languageCards.filter(c => !c.independentA1V4 && !c.independentA2V03);
   const pool = shuffle(candidates.filter(candidate => candidate.id !== card.id && candidate.term !== card.term));
   const slot = session.completed % 4;
-  session.listening = slot === 1 && "speechSynthesis" in window;
-  session.spelling = slot === 3 || (session.total < 4 && slot === session.total - 1);
+  session.listening = slot === 1 && hasMeaning && "speechSynthesis" in window;
+  session.spelling = hasMeaning && (slot === 3 || (session.total < 4 && slot === session.total - 1));
   if (session.spelling) session.listening = false;
-  session.recall = slot === 2 && !session.spelling;
+  session.recall = slot === 2 && hasMeaning && !session.spelling;
   session.cloze = Boolean(card.clozeAnswer && !session.listening && !session.recall && !card.picture &&
     (!session.spelling || card.germanCategory));
-  const optionText = candidate => session.listening ? candidate.zh :
+  const optionText = candidate => session.listening ? learningMeaning(candidate, locale) :
     session.cloze ? candidate.clozeAnswer || candidate.term : candidate.term;
   session.solution = optionText(card);
   session.targetHint = card.germanCategory && (session.cloze || session.recall) &&
@@ -429,9 +436,12 @@ function prepareQuestion() {
     ? germanInitials(session.solution)
     : "";
   const alternatives = [...new Set(pool.map(optionText))]
-    .filter(option => option !== session.solution && (!session.targetHint || germanInitials(option) !== session.targetHint))
+    .filter(option => option && option !== session.solution && (!session.targetHint || germanInitials(option) !== session.targetHint))
     .slice(0, 3);
   session.options = shuffle([session.solution, ...alternatives]);
+  session.optionCards = session.listening
+    ? new Map(session.options.map(option => [option, option === session.solution ? card :
+      pool.find(candidate => optionText(candidate) === option)])) : null;
 }
 
 function germanInitials(expression) {
@@ -480,14 +490,15 @@ function feedback(card, showWord = true, locale = state.meaningLocale) {
   const english = locale === "en";
   const zh = text => `<span lang="zh-CN">${escapeHtml(text)}</span>`;
   const en = text => `<span lang="en">${escapeHtml(text)}</span>`;
-  const meanings = english ? [en(card.en), zh(card.zh)] : [zh(card.zh), en(card.en)];
-  const translations = english ? [en(card.exampleEn), zh(card.exampleZh)] : [zh(card.exampleZh), en(card.exampleEn)];
+  const meanings = english ? [en(learningMeaning(card, "en") || "English meaning not yet available.")] : [zh(card.zh), en(card.en)];
+  const translations = english ? [en(verifiedEnglish(card.exampleEn) || "English example translation not yet available.")] : [zh(card.exampleZh), en(card.exampleEn)];
+  const note = english ? verifiedEnglish(card.noteEn || card.note) : card.note;
   return `${showWord ? `<div class="flex"><p class="word" lang="${card.language}">${escapeHtml(card.term)}</p>${wordAudioButton(card)}</div>` : ""}
     ${metadata ? `<small class="word-meta"${independentA1GenderAttr(card)}>${escapeHtml(metadata)}</small>` : ""}
     <p class="card-meaning">${meanings.join(" · ")}</p>
     <div class="example"><div class="flex example-original"><p lang="${card.language}">${escapeHtml(fullSentence(card))}</p><button type="button" class="example-play" data-sentence="${escapeHtml(card.id)}" aria-label="${english ? "Play example" : "播放例句"}"></button></div>
     ${translations.map(text => `<p class="muted example-translation">${text}</p>`).join("")}</div>
-    ${card.note ? `<p class="muted">${escapeHtml(card.note)}</p>` : ""}`;
+    ${note ? `<p class="muted">${escapeHtml(note)}</p>` : ""}`;
 }
 
 function levelOptions(language) {
@@ -529,6 +540,172 @@ function dictionaryCard(card, status) {
       </div>`;
 }
 
+const englishVerbExamples = {
+  "fr": {
+    "aller": [
+      "to go",
+      "I’m going to the train station."
+    ],
+    "avoir": [
+      "to have",
+      "I have two brothers."
+    ],
+    "être": [
+      "to be",
+      "We’re at home."
+    ],
+    "faire": [
+      "to do; to make",
+      "I’m making coffee."
+    ],
+    "parler": [
+      "to speak",
+      "Do you speak French?"
+    ],
+    "finir": [
+      "to finish",
+      "I finish work at six."
+    ],
+    "prendre": [
+      "to take",
+      "We’re taking the train tomorrow."
+    ],
+    "venir": [
+      "to come",
+      "They’re coming this evening."
+    ],
+    "vouloir": [
+      "to want",
+      "I’d like a coffee."
+    ],
+    "pouvoir": [
+      "can; to be able to",
+      "You can come in."
+    ],
+    "devoir": [
+      "to have to; to owe",
+      "I have to leave now."
+    ],
+    "savoir": [
+      "to know; to know how",
+      "Can you swim?"
+    ],
+    "dire": [
+      "to say; to tell",
+      "She’s telling the truth."
+    ],
+    "voir": [
+      "to see",
+      "I can see the sea."
+    ],
+    "suivre": [
+      "to follow",
+      "I’m following the guide."
+    ],
+    "passer": [
+      "to pass; to spend (time)",
+      "We’re spending the day together.",
+      "This table uses avoir for senses such as “to spend time.” When describing movement through a place, être is often used: je suis passé par la gare."
+    ],
+    "rentrer": [
+      "to return; to go home",
+      "I’m getting home late tonight.",
+      "Use être for returning home. A transitive use generally takes avoir, as in j’ai rentré le vélo."
+    ],
+    "monter": [
+      "to go up; to take up",
+      "We’re going up to the third floor.",
+      "The table shows intransitive use. With a direct object, avoir is common: j’ai monté les valises."
+    ],
+    "retourner": [
+      "to go back; to turn over",
+      "We’re going back to Lyon.",
+      "The table shows the “go back” sense. Use avoir when turning something over: j’ai retourné la carte."
+    ],
+    "payer": [
+      "to pay",
+      "I’m paying by card.",
+      "Some forms can also keep y, such as je paye and je payerai."
+    ]
+  },
+  "it": {
+    "andare": [
+      "to go",
+      "We’re going to the movies tonight."
+    ],
+    "avere": [
+      "to have",
+      "I have a question."
+    ],
+    "essere": [
+      "to be",
+      "We’re at home."
+    ],
+    "fare": [
+      "to do; to make",
+      "I’m making coffee."
+    ],
+    "parlare": [
+      "to speak",
+      "Do you speak Italian?"
+    ],
+    "finire": [
+      "to finish",
+      "I finish work at six."
+    ],
+    "prendere": [
+      "to take",
+      "We’re taking the train tomorrow."
+    ],
+    "venire": [
+      "to come",
+      "Are you coming with us?"
+    ],
+    "volere": [
+      "to want",
+      "I’d like a coffee."
+    ],
+    "potere": [
+      "can; to be able to",
+      "Can I come in?"
+    ],
+    "dovere": [
+      "to have to; to owe",
+      "I have to leave right away."
+    ],
+    "sapere": [
+      "to know; to know how",
+      "Can you swim?"
+    ],
+    "dire": [
+      "to say; to tell",
+      "He always tells the truth."
+    ],
+    "vedere": [
+      "to see",
+      "I can see the sea."
+    ],
+    "stare": [
+      "to stay; to be in a state",
+      "How are you?"
+    ]
+  }
+};
+const englishTenses = {
+  it: ["Present", "Present perfect", "Imperfect", "Future", "Conditional", "Present subjunctive"],
+  fr: ["Present", "Compound past", "Imperfect", "Future", "Conditional", "Present subjunctive"],
+  de: ["Present", "Present perfect", "Simple past", "Future", "Subjunctive II", "Past perfect"]
+};
+function verbEnglishMeaning(language, lemma) {
+  return englishVerbExamples[language]?.[lemma]?.[0] || builtIn.find(card => card.language === language &&
+    normalizeVerb(card.lemma || card.term) === lemma && normalizedPos(card.pos) === "verb" &&
+    learningMeaning(card, "en"))?.en || "English gloss not yet available.";
+}
+function verbEnglishExample(language, result) {
+  const match = builtIn.find(card => card.language === language &&
+    normalizeVerb(fullSentence(card)) === normalizeVerb(result.example) && verifiedEnglish(card.exampleEn));
+  return englishVerbExamples[language]?.[result.lemma]?.[1] || match?.exampleEn || "English translation not yet available.";
+}
 function renderVerbs() {
   const language = state.language;
   const searchExamples = { fr: "aller 或 vais", it: "andare 或 andiamo", de: "gehen 或 gegangen" };
@@ -547,14 +724,14 @@ function renderVerbs() {
       `<button type="button" lang="${language}" data-verb-lookup="${lemma}">${lemma}</button>`).join("")}</div></details>` : ""}
   ${verbQuery && !results.length ? '<p role="status">这次没有找到匹配。可以核对拼写或展开已收录的动词。</p>' : ""}
   ${results.map(result => `<section class="card verb-result">
-    <h2 tabindex="-1"><span lang="${language}">${result.lemma}</span> <small>${result.meaning}</small></h2>
+    <h2 tabindex="-1"><span lang="${language}">${result.lemma}</span> <small>${MokaLocale.get() === "en" ? escapeHtml(verbEnglishMeaning(language, result.lemma)) : result.meaning}</small></h2>
     <p class="muted">过去分词 <span lang="${language}" class="${result.participleMatch ? "verb-match" : ""}">${escapeHtml(result.participle)}</span></p>
-    <p class="example"><span lang="${language}">${result.example}</span><br><span class="muted">${result.exampleZh}</span></p>
-    ${result.note ? `<p class="muted">${escapeHtml(result.note)}</p>` : ""}
+    <p class="example"><span lang="${language}">${result.example}</span><br><span class="muted">${MokaLocale.get() === "en" ? escapeHtml(verbEnglishExample(language, result)) : result.exampleZh}</span></p>
+    ${(MokaLocale.get() === "en" ? englishVerbExamples[language]?.[result.lemma]?.[2] : result.note) ? `<p class="muted">${escapeHtml(MokaLocale.get() === "en" ? englishVerbExamples[language][result.lemma][2] : result.note)}</p>` : ""}
     ${result.tenses.map((tense, index) => {
       const matched = tense.rows.some(row => row.matches.length);
       return `<details class="verb-tense" ${matched || (result.exact && index === 0) ? "open" : ""}>
-        <summary>${tense.label}</summary>
+        <summary>${MokaLocale.get() === "en" ? (englishTenses[language]?.[index] || tense.label) : tense.label}</summary>
         <dl class="verb-forms" lang="${language}">${tense.rows.map(row => `<div class="verb-row">
           <dt>${row.person}</dt><dd>${row.forms.map(form => {
             const phrases = verbPhrases(row, form, language);
@@ -650,6 +827,11 @@ languageSelect.innerHTML = Object.entries(languageSwitchLabels).map(([id, label]
   `<option value="${id}">${label}</option>`).join("");
 
 function render() {
+  try { renderApp(); }
+  finally { MokaLocale.refresh(view); MokaLocale.refresh(navigation); }
+}
+
+function renderApp() {
   classroomNumbers.stop();
   if (page !== "classroom" || editingPlan || checkingAccount || !state.setupComplete) classroom.stopDialogue();
   const inSession = Boolean(learningOpen || session?.queue.length);
@@ -675,7 +857,7 @@ function render() {
     `<button data-page="${key}" ${key === section ? 'aria-current="page"' : ""}><span aria-hidden="true">${menuIcons[key]}</span>${label}</button>`).join("");
 
   if (learningOpen && activeLearningUnit()) {
-    renderLearningUnit(chineseLearningUnit());
+    renderLearningUnit(localizedLearningUnit());
   } else if (session) {
     const card = session.queue[0];
     if (!card) {
@@ -694,11 +876,11 @@ function render() {
       view.innerHTML = `<section class="card learning-card unit-card">
         ${sessionProgress(session.completed + Number(correct), session.total)}
         <h1 class="unit-heading">${cue ? cue.title : session.spelling ? (session.cloze ? "按例句填空" : "看中文默写") : session.listening ? "听音选词义" : session.recall ? "看中文选词" : card.picture ? "看图选词" : "选出合适的表达"}</h1>
-        ${cue ? cue.html : session.listening ? `<div class="play-prompt"><button type="button" class="play-button" data-say="${escapeHtml(card.id)}" aria-label="播放单词发音"><span aria-hidden="true">▶</span></button></div>` : session.recall || (session.spelling && !session.cloze) ? `<p class="prompt">${escapeHtml(card.zh)}</p>` : card.picture ? `<div class="picture" role="img" aria-label="${escapeHtml(card.zh)}">${card.picture}</div>` : `<p class="prompt" lang="${card.language}">${escapeHtml(card.sentence)}</p>`}
+        ${cue ? cue.html : session.listening ? `<div class="play-prompt"><button type="button" class="play-button" data-say="${escapeHtml(card.id)}" aria-label="播放单词发音"><span aria-hidden="true">▶</span></button></div>` : session.recall || (session.spelling && !session.cloze) ? `<p class="prompt">${escapeHtml(learningMeaning(card, MokaLocale.get()))}</p>` : card.picture ? `<div class="picture" role="img" aria-label="${escapeHtml(learningMeaning(card, MokaLocale.get()))}">${card.picture}</div>` : `<p class="prompt" lang="${card.language}">${escapeHtml(card.sentence)}</p>`}
         ${session.targetHint && !answered ? `<p class="muted">请使用本卡的目标表达。首字母提示 <strong lang="de">${escapeHtml(session.targetHint)}</strong></p>` : ""}
         ${session.spelling ? renderSpelling(card, answered) : `<div class="choices">${session.options.map(option => {
           const highlight = answered && (option === session.solution ? "correct" : option === session.answer ? "incorrect" : "");
-          return `<button lang="${session.listening ? "zh-CN" : card.language}" data-option="${escapeHtml(option)}" class="${highlight || ""}" ${answered ? "disabled" : ""}>${escapeHtml(option)}</button>`;
+          return `<button lang="${session.listening ? document.documentElement.lang : card.language}" data-option="${escapeHtml(option)}" class="${highlight || ""}" ${answered ? "disabled" : ""}>${escapeHtml(session.listening ? (learningMeaning(session.optionCards.get(option), MokaLocale.get()) || uiText("释义尚未提供", "Meaning not available")) : option)}</button>`;
         }).join("")}</div>`}
         ${answered ? `<div class="training-answer" aria-live="polite"><h2 class="answer-result ${correct ? "answer-success" : "answer-error"}">${correct ? "✓ 答对了" : session.targetHint ? "稍后再练本卡的目标表达" : "稍后再练这张卡"}</h2>${feedback(card)}</div><button class="primary wide" data-next>继续</button>` : ""}
         </section>`;
@@ -766,9 +948,7 @@ function render() {
         ? `<button type="button" class="wide" data-study="strengthen">${unitText("strengthen")} · ${deferred.length}</button>` : ""}
       ${activeLearningUnit()?.phase === "complete"
         ? `<button type="button" class="wide" data-unit="report">${unitText("complete")}</button>` : ""}
-      <section class="card check-in"><h2>本周打卡 <small>规则待定</small></h2>
-        <div class="check-in-week">${[..."一二三四五六日"].map(day => `<div><span aria-hidden="true">☆</span><small>周${day}</small></div>`).join("")}</div>
-      </section>`;
+      ${checkIn.week()}`;
   }
   if (storageError) view.insertAdjacentHTML("beforeend", '<p role="status">浏览器存储不可用，学习记录可能无法在关闭页面后保留。</p>');
 }
@@ -944,7 +1124,34 @@ function submitTrainingAnswer(answer) {
   if (correct) next?.scrollIntoView({ block: "center" });
 }
 
-settings.addEventListener("click", () => settingsDialog.showModal());
+function showInterfaceLocaleOptions(show) {
+  interfaceLocaleToggle.setAttribute("aria-expanded", String(show));
+  interfaceLocaleOptions.hidden = !show;
+  for (const button of interfaceLocaleButtons) {
+    button.setAttribute("aria-pressed", String(button.dataset.interfaceLocale === MokaLocale.get()));
+  }
+}
+settings.addEventListener("click", () => {
+  showInterfaceLocaleOptions(false);
+  settingsDialog.showModal();
+  settingsDialog.querySelector("#settings-title").focus({preventScroll:true});
+});
+// A real button in the modal catches touch without relying on ::backdrop hit testing.
+settingsDialog.querySelector(".settings-backdrop").addEventListener("click", () => settingsDialog.close());
+interfaceLocaleToggle.addEventListener("click", () => showInterfaceLocaleOptions(interfaceLocaleOptions.hidden));
+for (const button of interfaceLocaleButtons) {
+  button.addEventListener("click", () => {
+    const nextLocale = button.dataset.interfaceLocale;
+    if (nextLocale !== MokaLocale.get()) {
+      MokaLocale.set(nextLocale);
+      state.meaningLocale = MokaLocale.get();
+      if (session?.queue.length && session.answer === null) prepareQuestion();
+      render();
+    }
+    showInterfaceLocaleOptions(false);
+    interfaceLocaleToggle.focus({preventScroll:true});
+  });
+}
 
 document.addEventListener("click", event => {
   const button = event.target.closest("button");

@@ -228,11 +228,12 @@ body:has(nav:not([hidden]) button[aria-current="page"]:not([data-page="today"]))
 .session-progress{display:grid;grid-template-columns:38px minmax(0,1fr);align-items:center;gap:12px;margin-bottom:20px}
 .exit-session{width:38px;min-height:38px;padding:0;border:0;background:#f5effa;color:#563f6a;font-size:24px;line-height:1}
 .progress-center p{margin:0 0 5px;text-align:center;color:#574567;font-size:13px}
+:root{--study-progress-fill:#8655ce}
 .progress-track{position:relative;padding-inline:5px}
 .progress-track progress{display:block;height:8px;border:0;border-radius:999px;background:#ebe3f6;appearance:none}
 .progress-track progress::-webkit-progress-bar{background:#ebe3f6;border-radius:999px}
-.progress-track progress::-webkit-progress-value{background:#8655ce;border-radius:999px}
-.progress-track progress::-moz-progress-bar{background:#8655ce;border-radius:999px}
+.progress-track progress::-webkit-progress-value{background:var(--study-progress-fill);border-radius:999px}
+.progress-track progress::-moz-progress-bar{background:var(--study-progress-fill);border-radius:999px}
 .progress-sticker{position:absolute;width:37px;height:37px;object-fit:contain;left:clamp(12px,var(--progress),calc(100% - 12px));top:50%;transform:translate(-50%,-55%);pointer-events:none}
 .answer-result{display:inline-block;margin:2px 0 12px;padding:3px 9px;border-radius:8px}
 .answer-success{background:#e2f5e8;color:#255a38;font-size:20px;font-weight:650}
@@ -310,3 +311,186 @@ body:has(nav:not([hidden]) button[aria-current="page"]:not([data-page="today"]))
 .time-panel .time-phrase{min-width:0;line-height:1.4}
 .time-panel .time-play{width:44px;min-height:44px;justify-self:end;padding-inline:0;text-align:center}
 @media (max-width:380px){.time-panel .time-row{gap:7px}}
+
+/* English preview: retain the existing visual system; let longer labels wrap. */
+.interface-locale-field { margin: 0 0 .8rem; }
+html[lang="en"] .wide, html[lang="en"] .choices button,
+html[lang="en"] .verb-entry, html[lang="en"] .settings-rights-link { white-space: normal; overflow-wrap: anywhere; min-width: 0; }
+html[lang="en"] .overview-counts > div { min-width: 0; overflow-wrap: anywhere; }
+
+/* Preview UI: iOS can retain :hover after a tap, even on a new question. */
+.unit-card .choices button:not(:disabled):not(.correct):not(.incorrect),
+.unit-card .choices button:not(:disabled):not(.correct):not(.incorrect):hover,
+.unit-card .choices button:not(:disabled):not(.correct):not(.incorrect):focus {
+  border-color: var(--line);
+  -webkit-tap-highlight-color: transparent;
+}
+.unit-card .choices button:not(:disabled):focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+#interface-locale-options[hidden] { display: none; }
+#interface-locale-options:not([hidden]) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; margin: .35rem 0 .75rem; }
+#interface-locale-options button { min-height: 44px; overflow-wrap: anywhere; }
+#interface-locale-options button[aria-pressed="true"] { border-color: var(--focus); font-weight: 700; }
+.unit-card p.prompt.prompt-translation {
+  color: #625a6b;
+  font-size: clamp(16px, 4vw, 19px);
+  font-weight: 400;
+  line-height: 1.45;
+  margin-bottom: .45rem;
+}
+
+/* Match the progress fill without changing the French question or Chinese cue. */
+.unit-card p.prompt.prompt-translation:lang(en) { color: var(--study-progress-fill); }
+
+/* The heading is a screen-reader focus target, not a clickable control. */
+#settings-title:focus { outline: none; }
+
+/* The Settings modal owns the entire viewport. The visible card stays centered. */
+:is(#settings-dialog,#checkin-dialog) {
+  box-sizing: border-box;
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  padding: 16px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  overflow: hidden;
+}
+:is(#settings-dialog,#checkin-dialog)[open] { display: grid; place-items: center; }
+:is(#settings-dialog,#checkin-dialog)::backdrop { background: transparent; }
+:is(#settings-dialog,#checkin-dialog) .settings-backdrop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: #251c3066;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+:is(#settings-dialog,#checkin-dialog) .settings-panel {
+  box-sizing: border-box;
+  position: relative;
+  width: min(420px, 100%);
+  max-height: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.checkin-open {
+  display:block;
+  width:100%;
+  color:var(--ink);
+  text-align:start;
+}
+.checkin-heading {
+  display:flex;
+  align-items:baseline;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:.25rem .75rem;
+  margin-bottom:.45rem;
+}
+.checkin-heading small { color:var(--muted); font-weight:400; }
+.check-in-week .checkin-star, .checkin-star { display:block; font-size:26px; line-height:1.2; color:#746783; font-variant-emoji:text; }
+.check-in-week .checkin-star.is-studied, .checkin-star.is-studied { color:#e4ab0b; }
+.check-in-week .checkin-day { color:var(--ink); }
+.checkin-month-actions { display:flex; justify-content:space-between; margin-block:.45rem; }
+.checkin-month-actions button { min-width:44px; min-height:44px; }
+.checkin-month { text-align:center; font-weight:700; margin:.25rem 0 .55rem; }
+.checkin-month-grid { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:3px; text-align:center; }
+.checkin-month-grid > small { font-size:clamp(9px, 2.8vw, 13px); color:var(--muted); }
+.checkin-cell { display:grid; justify-items:center; align-content:center; min-height:45px; font-size:12px; border-radius:8px; }
+.checkin-cell[aria-current="date"] { background:#eee6f7; outline:1px solid var(--focus); outline-offset:-1px; }
+.checkin-key { display:flex; justify-content:center; flex-wrap:wrap; gap:.3rem 1rem; color:var(--muted); }
+.checkin-key > span { display:inline-flex; align-items:center; gap:.3rem; }
+#checkin-title:focus { outline:none; }
+
+/* A little paper date card, only inside the monthly check-in dialog. */
+#checkin-dialog .checkin-panel {
+  width: min(355px, 100%);
+  padding: clamp(14px, 5vw, 22px);
+  border: 1px solid #dfcfb1;
+  border-radius: 12px 9px 13px 10px;
+  color: #342d3b;
+  background: #fffcf4;
+  box-shadow: 0 4px 0 #eaddc7, 0 15px 34px #2c1e3055;
+}
+#checkin-title {
+  color: #715784;
+  text-align: center;
+  font-size: .79rem;
+  font-weight: 650;
+  letter-spacing: .14em;
+  margin: 0;
+}
+#checkin-dialog .checkin-month-actions {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 2px;
+  margin: 1px 0 6px;
+}
+#checkin-dialog .checkin-month {
+  color: #3a2a3e;
+  font: normal 1.42rem/1.1 Georgia, "Noto Serif", serif;
+  margin: 0;
+}
+#checkin-dialog :is([data-checkin-prev],[data-checkin-next],[data-checkin-close]) {
+  color: #695178;
+  background: transparent;
+  border-color: transparent;
+  min-height: 44px;
+}
+#checkin-dialog :is([data-checkin-prev],[data-checkin-next]) { font-size: 1.33rem; }
+#checkin-dialog .checkin-month-grid { gap: 3px 1px; }
+#checkin-dialog .checkin-month-grid > small {
+  color: #62526a;
+  border-bottom: 1px solid #ddceb9;
+  padding-bottom: 4px;
+  margin-bottom: 3px;
+  font-size: .66rem;
+  font-weight: 650;
+  letter-spacing: .02em;
+}
+#checkin-dialog .checkin-cell {
+  position: relative;
+  min-height: 33px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  border-radius: 0;
+  padding-top: 2px;
+  overflow: hidden;
+  font: 0.83rem/1.2 Georgia, "Noto Serif", serif;
+}
+#checkin-dialog .checkin-cell[aria-current="date"] { background:none; outline:none; }
+#checkin-dialog .checkin-cell[aria-current="date"] .checkin-date {
+  color: #693e90;
+  font-weight: bold;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+#checkin-dialog .checkin-stamp {
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  bottom: 3px;
+  right: 4px;
+  color: var(--stamp-ink);
+  opacity: .94;
+  transform: translate(var(--stamp-x), var(--stamp-y)) rotate(var(--stamp-tilt));
+  pointer-events: none;
+}
+#checkin-dialog [data-checkin-close] { margin: 6px 0 -7px; font-size: .88rem; }

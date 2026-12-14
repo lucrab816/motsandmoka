@@ -93,22 +93,26 @@ function mutateLearningUnit(change, expected = activeLearningUnit(), show = true
   return changed;
 }
 
-function chineseLearningUnit() {
+function localizedLearningUnit() {
+  const locale = MokaLocale.get();
   // An old checkpoint may still contain an English prompt/options. Rebuild only
   // the unanswered meaning question. Leave answers, SRS and the remaining unit intact.
   for (let attempt = 0; attempt < 2; attempt++) {
     const saved = activeLearningUnit();
-    if (!saved || saved.locale === "zh") return saved;
+    if (!saved || saved.locale === locale) return saved;
     if (mutateLearningUnit(unit => {
-      unit.locale = "zh";
+      unit.locale = locale;
       const question = unit.current;
       if (!question || question.unavailable || unit.feedback ||
           !["wordMeaning", "meaningWord", "listenMeaning"].includes(question.mode)) return unit;
       const card = learningCardFor(question.cardId);
-      const translated = card && learningQuestion(question.mode, card, learningPool(), "zh");
+      const pool = learningPool();
+      const translated = card && (learningQuestion(question.mode, card, pool, locale) ||
+        learningQuestion("cloze", card, pool, locale) ||
+        ("speechSynthesis" in window && learningQuestion("listenWord", card, pool, locale)));
       unit.serial = Math.max(unit.serial ?? 0, question.serial ?? 0) + 1;
       unit.current = translated
-        ? { ...translated, serial: unit.serial, played: question.played, fallback: question.fallback }
+        ? { ...translated, serial: unit.serial, played: translated.mode === question.mode && question.played, fallback: question.fallback }
         : { cardId: question.cardId, serial: unit.serial, unavailable: true };
       return unit;
     }, saved, false)) break;
@@ -128,7 +132,7 @@ function openLearningUnit(cards, retry = false, review = false) {
     render();
   } else {
     mutateLearningUnit(() => {
-      const unit = { ...makeLearningUnit(cards, "zh", Date.now()), retry, review };
+      const unit = { ...makeLearningUnit(cards, MokaLocale.get(), Date.now()), retry, review };
       if (review) {
         unit.phase = "first";
         unit.queue = [...unit.ids];
@@ -199,7 +203,7 @@ function advanceLearningUnit(defer = false, auto = false) {
 function submitLearningChoice(serial, index) {
   let passed = false;
   const changed = mutateLearningUnit((unit, current) => {
-    if (unit?.locale !== "zh" || unit?.current?.serial !== serial || !Number.isInteger(index) || index < 0 ||
+    if (unit?.locale !== MokaLocale.get() || unit?.current?.serial !== serial || !Number.isInteger(index) || index < 0 ||
         !applyLearningAnswer(unit, unit.current.options?.[index], Date.now())) return null;
     const id = unit.current.cardId;
     if (unit.records[id].status === "passed") {
@@ -275,21 +279,21 @@ function stripFrenchSpeaker(text) {
 function frenchTextCue(card, locale) {
   if (card.language !== "fr") return null;
   const en = locale === "en";
-  const translation = en ? card.exampleEn || card.en : card.exampleZh || card.zh;
+  const translation = en ? verifiedEnglish(card.exampleEn) || learningMeaning(card, "en") : card.exampleZh || card.zh;
   if (!translation) return null;
   const whole = /^(?:[\p{L} .’-]+[:：]\s*)?___[.!?… ]*$/u.test(card.sentence.trim());
   const title = whole
     ? (en ? "Choose the French expression" : "根据意思选出法语表达")
     : (en ? "Use the translation to fill the gap" : "根据句意补全法语句子");
   const lang = en ? "en" : "zh-CN";
-  const html = '<p class="prompt" lang="' + lang + '">' + escapeHtml(stripFrenchSpeaker(translation)) + '</p>'
-    + (whole ? "" : '<p class="prompt" lang="fr">' + escapeHtml(stripFrenchSpeaker(card.sentence)) + '</p>');
+  const html = '<p class="prompt' + (whole ? '' : ' prompt-translation') + '" lang="' + lang + '">' + escapeHtml(stripFrenchSpeaker(translation)) + '</p>'
+    + (whole ? "" : '<p class="prompt prompt-target" lang="fr">' + escapeHtml(stripFrenchSpeaker(card.sentence)) + '</p>');
   return { title, html };
 }
 
 function renderLearningUnit(unit) {
   clearTimeout(learningAdvanceTimer);
-  const locale = "zh";
+  const locale = MokaLocale.get();
   const t = key => unitText(key, locale);
   const total = unit.ids.length;
   const passed = unit.ids.filter(id => unit.records[id].status === "passed").length;
@@ -359,7 +363,7 @@ function renderLearningUnit(unit) {
       ${cue ? cue.html : listening ? `<div class="play-prompt"><button type="button" class="play-button" data-unit-play aria-label="${t("play")}"><span aria-hidden="true">▶</span></button></div>`
         : `<p class="prompt" lang="${question.mode === "meaningWord" ? meaningLang : card.language}">${escapeHtml(question.prompt)}</p>`}
       ${audioGap && audioGap.trim() !== "___" ? `<p class="prompt">${escapeHtml(audioGap)}</p>` : ""}
-      ${!cue && ["cloze", "listenCloze"].includes(question.mode) ? `<details class="unit-hint"><summary>💡 ${locale === "en" ? "Hint" : "提示"}</summary><p lang="zh-CN">${escapeHtml(card.exampleZh)}</p></details>` : ""}
+      ${!cue && ["cloze", "listenCloze"].includes(question.mode) ? `<details class="unit-hint"><summary>💡 ${locale === "en" ? "Hint" : "提示"}</summary><p lang="${meaningLang}">${escapeHtml(locale === "en" ? verifiedEnglish(card.exampleEn) || "English hint not yet available." : card.exampleZh)}</p></details>` : ""}
       ${!listening || question.played ? `<div class="choices">${question.options.map((option, index) => `<button type="button" data-unit-choice="${index}" data-unit-serial="${question.serial}"
         lang="${meaningChoice ? meaningLang : card.language}">${escapeHtml(option)}</button>`).join("")}</div>` : ""}`;
   }

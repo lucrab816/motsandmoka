@@ -58,8 +58,11 @@ function makeLearningUnit(cards, locale, now) {
   };
 }
 
+function verifiedEnglish(text) {
+  return typeof text === "string" && !/[\u3400-\u9fff]/u.test(text) ? text.trim() : "";
+}
 function learningMeaning(card, locale) {
-  return (locale === "en" ? card.en || card.zh : card.zh) || "";
+  return locale === "en" ? verifiedEnglish(card.en) : (card.zh || "");
 }
 
 function learningCloze(card) {
@@ -91,6 +94,7 @@ function learningQuestion(mode, card, pool, locale) {
     .sort((a, b) => rank(a) - rank(b));
   const options = [answer];
   const prompt = mode === "wordMeaning" ? card.term : mode === "meaningWord" ? meaning(card) : cloze?.prompt ?? "";
+  if (mode === "meaningWord" && !prompt.trim()) return null;
   // Homographs and matching glosses can make another option defensible.
   const twins = new Set([learningTextKey(answer)]);
   const targetLemma = card.lemma || card.term;
