@@ -124,6 +124,22 @@ const builtIn = originalCards.map(card => {
 }).concat(vocabularyCards.filter(card => !replacedVocabularyIds.has(card.id)), germanSprachgefuehlCards, classroomVocabularyCards, frenchLessonCards);
 builtIn.push(...independentFrenchA1V4, ...independentFrenchA2V03, ...independentFrenchB1R2);
 builtIn.push(...independentFrenchB2R1);
+// Internal G1: only change deck membership; keep all persisted IDs untouched.
+const italianG1Archive = new Set();
+const italianG1PreviousLevels = new Map();
+if (typeof italianG1Internal !== "undefined") {
+  for (const card of builtIn) {
+    if (card.language !== "it" || !Object.hasOwn(italianG1Internal, card.id)) continue;
+    const target = italianG1Internal[card.id];
+    // Retain both saved identities; only the canonical B2 card can be newly introduced.
+    if (card.id === "it-kelly-735") card.pos = "conj";
+    if (target === null) italianG1Archive.add(card.id);
+    else {
+      italianG1PreviousLevels.set(card.id, card.level);
+      card.level = target;
+    }
+  }
+}
 const builtInById = new Map(builtIn.map(card => [card.id, card]));
 const germanModules = {
   all: "全部",
@@ -320,7 +336,7 @@ function canStudy(card) {
   if (card.custom) return true;
   if (card.language === "it") {
     // Keep unreconciled advanced examples and their review history, but exclude them from new draws.
-    if (["C1", "C2"].includes(card.level) && !card.clozeAnswer) return false;
+    if (["C1", "C2"].includes(italianG1PreviousLevels.get(card.id) ?? card.level) && !card.clozeAnswer) return false;
     return card.source === "KELLY" || card.source === "Mots & Moka";
   }
   if (card.independentA2V03) return true;
@@ -390,6 +406,7 @@ function selections() {
         dayKey(new Date(progress.reviewedAt)) === day)));
   });
   const selected = scopedCards.filter(card => card.level === level &&
+    !italianG1Archive.has(card.id) &&
     (!legacyFrenchB2(card) || state.history[card.id] || state.learningPending[card.id]) &&
     (!independentFrenchA2Enabled || !legacyFrenchA2(card) || state.history[card.id] || state.learningPending[card.id]) &&
     (!independentFrenchB1Enabled || !legacyFrenchB1(card) || state.history[card.id] || state.learningPending[card.id])).sort((a, b) => Number(Boolean(b.source)) - Number(Boolean(a.source)));
