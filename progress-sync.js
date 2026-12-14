@@ -4,19 +4,38 @@
   const publishableKey = "sb_publishable_pX5aqU9jJzhoAzctGGkhcA_EFQ-oQ0y";
   if (!projectUrl || !publishableKey) return;
 
+  // This is the only destination allowed to send real reset emails. The
+  // private review site exercises the UI without contacting Auth for resets.
+  const production = new URL(siteUrl);
+  const productionReset = location.origin === production.origin &&
+    [production.pathname, production.pathname + "index.html"].includes(location.pathname);
+  const authPreview = !productionReset && document.documentElement.hasAttribute("data-moka-auth-preview");
+  const resetRedirect = new URL("?reset-password=1", production).href;
+  const incoming = new URL(location.href);
+  const recoveryLink = incoming.searchParams.get("reset-password") === "1";
+  const fragment = new URLSearchParams(incoming.hash.slice(1));
+  let recoveryToken = productionReset && recoveryLink ? fragment.get("token_hash") : null;
+  if (!/^[A-Za-z0-9_-]{20,256}$/.test(recoveryToken ?? "")) recoveryToken = null;
+  if (recoveryLink || fragment.has("token_hash")) {
+    incoming.searchParams.delete("reset-password");
+    incoming.hash = "";
+    history.replaceState(history.state, "", incoming);
+  }
+
   const launcher = document.querySelector("#sync-open");
   const dialog = document.createElement("dialog");
   const notice = document.querySelector("#sync-notice");
   const createAccount = document.querySelector("#sync-create");
   dialog.className = "app-dialog";
   dialog.innerHTML = `
-    <h2>同步学习进度</h2>
+    <h2 id="sync-title" tabindex="-1">同步学习进度</h2>
     <p role="status" id="sync-status"></p>
     <form id="sync-login" class="plan">
       <label class="field">邮箱<input name="email" type="email" autocomplete="username" required></label>
       <label class="field">密码<input name="password" type="password" autocomplete="current-password" required></label>
       <p class="muted">登录后会合并此浏览器已有的学习记录。</p>
       <button class="primary wide">登录并同步</button>
+      <button type="button" class="wide" id="sync-forgot">忘记密码？</button>
     </form>
     <form id="sync-register" class="plan" hidden>
       <label class="field">邮箱<input name="email" type="email" autocomplete="username" required></label>
@@ -25,25 +44,247 @@
       <button class="primary wide">创建账号</button>
       <button type="button" class="wide" id="sync-show-login">已有账号，去登录</button>
     </form>
+    <form id="sync-reset-request" class="plan" hidden>
+      <p class="muted" id="sync-reset-intro">输入账户邮箱，我们会发送重置密码的链接。</p>
+      <label class="field">邮箱<input name="email" type="email" autocomplete="username" required></label>
+      <button class="primary wide" type="submit">发送重置链接</button>
+      <button class="wide" type="button" data-sync-reset-back>返回登录</button>
+    </form>
+    <div id="sync-reset-confirm" hidden>
+      <button class="primary wide" type="button" id="sync-reset-verify">继续重置密码</button>
+      <button class="wide" type="button" id="sync-reset-new" hidden>重新获取重置链接</button>
+      <button class="wide" type="button" data-sync-reset-back>返回登录</button>
+    </div>
+    <form id="sync-reset-change" class="plan" hidden>
+      <label class="field">新密码<input name="newPassword" type="password" autocomplete="new-password" minlength="8" required></label>
+      <label class="field">确认新密码<input name="confirmPassword" type="password" autocomplete="new-password" minlength="8" required></label>
+      <p class="muted">请使用至少 8 个字符。</p>
+      <button class="primary wide" type="submit">保存新密码</button>
+      <button class="wide" type="button" data-sync-reset-back>返回登录</button>
+    </form>
     <div id="sync-actions" hidden>
       <button type="button" class="primary wide" id="sync-now">立即同步</button>
       <button type="button" class="wide" id="sync-logout">退出登录</button>
     </div>
-    <form method="dialog"><button class="wide">关闭</button></form>`;
-  dialog.setAttribute("aria-label", "同步学习进度");
+    <form method="dialog"><button class="wide" id="sync-close">关闭</button></form>`;
+  dialog.setAttribute("aria-labelledby", "sync-title");
   document.body.append(dialog);
 
   const status = dialog.querySelector("#sync-status");
   const login = dialog.querySelector("#sync-login");
   const register = dialog.querySelector("#sync-register");
   const actions = dialog.querySelector("#sync-actions");
+  const title = dialog.querySelector("#sync-title");
+  const resetRequest = dialog.querySelector("#sync-reset-request");
+  const resetIntro = dialog.querySelector("#sync-reset-intro");
+  const resetConfirm = dialog.querySelector("#sync-reset-confirm");
+  const resetChange = dialog.querySelector("#sync-reset-change");
+  const verifyReset = dialog.querySelector("#sync-reset-verify");
+  const newReset = dialog.querySelector("#sync-reset-new");
+  const closeButton = dialog.querySelector("#sync-close");
+  const backButtons = [...dialog.querySelectorAll("[data-sync-reset-back]")];
+  const sendReset = resetRequest.querySelector('[type="submit"]');
+  const saveReset = resetChange.querySelector('[type="submit"]');
   let client;
+  let recoveryClient;
+  let resetView = "";
+  let resetPending = false;
+  let recoveryVerified = false;
+  let latestNormalUser = null;
+  let normalAccountKnown = false;
   let account = null;
   let synchronization = null;
   let pending = false;
   let openingAccount = false;
   let signedOutStatus = "";
   let timer;
+
+  function showReset(view, message = "") {
+    resetView = view;
+    title.textContent = view === "request" ? "忘记密码" : "重置密码";
+    login.hidden = register.hidden = actions.hidden = true;
+    resetRequest.hidden = view !== "request";
+    resetConfirm.hidden = view !== "confirm";
+    resetChange.hidden = view !== "change";
+    verifyReset.hidden = view !== "confirm" || (!recoveryToken && productionReset);
+    newReset.hidden = view !== "confirm" || !verifyReset.hidden;
+    verifyReset.disabled = productionReset && !client;
+    status.textContent = message;
+    if (!dialog.open) dialog.showModal();
+    title.focus();
+  }
+
+  function setResetPending(value, button) {
+    resetPending = value;
+    button.disabled = value;
+    closeButton.disabled = value;
+    for (const back of backButtons) back.disabled = value;
+  }
+
+  function clearRecovery() {
+    recoveryToken = null;
+    recoveryVerified = false;
+    const recovery = recoveryClient;
+    recoveryClient = undefined;
+    resetChange.reset();
+    if (recovery) void recovery.auth.signOut({ scope: "local" }).catch(() => {});
+  }
+
+  function applyNormalAccount() {
+    if (!normalAccountKnown || resetView) return;
+    const finishedChecking = checkingAccount;
+    checkingAccount = false;
+    switchAccount(latestNormalUser);
+    if (finishedChecking && !latestNormalUser) render();
+    notice.hidden = Boolean(account);
+  }
+
+  function leaveReset(message = "") {
+    clearRecovery();
+    resetView = "";
+    title.textContent = "同步学习进度";
+    resetRequest.hidden = resetConfirm.hidden = resetChange.hidden = register.hidden = true;
+    resetRequest.reset();
+    applyNormalAccount();
+    login.hidden = (!client && !authPreview) || Boolean(account);
+    actions.hidden = !account;
+    status.textContent = message;
+    if (dialog.open) {
+      if (login.hidden) title.focus();
+      else login.elements.email.focus();
+    }
+  }
+
+  function requestReset(email = "") {
+    clearRecovery();
+    resetRequest.elements.email.value = email;
+    resetIntro.textContent = productionReset ? "输入账户邮箱，我们会发送重置密码的链接。" :
+      "这是安装与密码重置测试版。不会发送邮件，也不会修改真实密码。";
+    sendReset.textContent = productionReset ? "发送重置链接" : "模拟发送重置邮件";
+    showReset("request");
+    resetRequest.elements.email.focus();
+  }
+
+  dialog.querySelector("#sync-forgot").addEventListener("click", () => requestReset(login.elements.email.value));
+  for (const back of backButtons) back.addEventListener("click", () => leaveReset());
+  newReset.addEventListener("click", () => requestReset());
+  dialog.addEventListener("cancel", event => { if (resetPending) event.preventDefault(); });
+  dialog.addEventListener("close", () => { if (!dialog.open && resetView) leaveReset(); });
+
+  resetRequest.addEventListener("submit", async event => {
+    event.preventDefault();
+    if (resetView !== "request" || resetPending) return;
+    const email = resetRequest.elements.email.value.trim();
+    if (!email) return;
+    if (!productionReset) {
+      showReset("confirm", "模拟邮件已就绪。点击继续，体验从邮件打开的密码重置页面。");
+      return;
+    }
+    if (!client) {
+      status.textContent = "暂时无法连接，请稍后重试。";
+      return;
+    }
+    setResetPending(true, sendReset);
+    status.textContent = "正在请求重置链接…";
+    try {
+      // The exact same acknowledgement is shown for existing and unknown
+      // accounts, including provider errors that might disclose membership.
+      await client.auth.resetPasswordForEmail(email, { redirectTo: resetRedirect });
+      status.textContent = "如果此邮箱注册过，你将收到重置邮件。没看到时请检查垃圾邮件或稍后重试。";
+    } catch {
+      status.textContent = "如果此邮箱注册过，你将收到重置邮件。没看到时请检查垃圾邮件或稍后重试。";
+    } finally {
+      setResetPending(false, sendReset);
+    }
+  });
+
+  verifyReset.addEventListener("click", async () => {
+    if (resetView !== "confirm" || resetPending || verifyReset.disabled) return;
+    if (!productionReset) {
+      recoveryVerified = true;
+      showReset("change", "这是模拟重置，请使用测试密码。");
+      return;
+    }
+    if (!recoveryToken || !recoveryLink || !client) return;
+    setResetPending(true, verifyReset);
+    status.textContent = "正在核验重置链接…";
+    try {
+      // Use the server's one-time recovery-specific verifier, not a query
+      // marker, a regular sign-in event, or an already active account.
+      recoveryClient ??= globalThis.supabase.createClient(projectUrl, publishableKey, {
+        auth: { storageKey: "moka-password-recovery", persistSession: false,
+          autoRefreshToken: false, detectSessionInUrl: false }
+      });
+      const { data, error } = await recoveryClient.auth.verifyOtp({
+        token_hash: recoveryToken, type: "recovery"
+      });
+      if (error?.name === "AuthRetryableFetchError" || error?.status >= 500) {
+        status.textContent = "暂时无法连接，请稍后重试。";
+        return;
+      }
+      if (error || !data?.session || !data?.user) {
+        clearRecovery();
+        showReset("confirm", "重置链接已过期、已使用或无效。请重新获取。");
+        return;
+      }
+      recoveryToken = null;
+      recoveryVerified = true;
+      showReset("change");
+    } catch {
+      status.textContent = "暂时无法连接，请稍后重试。";
+    } finally {
+      setResetPending(false, verifyReset);
+    }
+  });
+
+  resetChange.addEventListener("submit", async event => {
+    event.preventDefault();
+    if (resetView !== "change" || resetPending || !recoveryVerified) return;
+    const password = resetChange.elements.newPassword.value;
+    if (password.length < 8) {
+      status.textContent = "请使用至少 8 个字符。";
+      return;
+    }
+    if (password !== resetChange.elements.confirmPassword.value) {
+      status.textContent = "两次输入的密码不一致。";
+      resetChange.elements.confirmPassword.focus();
+      return;
+    }
+    if (!productionReset) {
+      leaveReset("模拟重置成功，真实密码没有变化。");
+      return;
+    }
+    if (!recoveryClient) return;
+    setResetPending(true, saveReset);
+    status.textContent = "正在保存新密码…";
+    try {
+      const { error } = await recoveryClient.auth.updateUser({ password });
+      if (error) {
+        if (error.name === "AuthSessionMissingError" || error.status === 401 ||
+            ["session_expired", "session_not_found", "bad_jwt"].includes(error.code)) {
+          clearRecovery();
+          showReset("confirm", "重置链接已过期、已使用或无效。请重新获取。");
+        } else {
+          status.textContent = {
+            same_password: "新密码不能与旧密码相同。",
+            weak_password: "密码不符合要求，请换一个更强的密码。"
+          }[error.code] ?? "暂时无法保存新密码，请重试。";
+        }
+        return;
+      }
+      leaveReset(latestNormalUser ? "密码已重置。下次登录请使用新密码。" : "密码已重置，请用新密码登录。");
+    } catch {
+      status.textContent = "暂时无法保存新密码，请重试。";
+    } finally {
+      setResetPending(false, saveReset);
+    }
+  });
+
+  if (recoveryLink) {
+    showReset("confirm", recoveryToken ? "点击继续，验证邮件中的一次性链接。" :
+      productionReset ? "重置链接已过期、已使用或无效。请重新获取。" :
+      "这是密码重置测试版。点击继续，体验模拟流程。");
+  }
 
   function mergeProgress(local, remote = {}) {
     const history = mergeStudyHistory(local.history ?? {}, remote.history);
@@ -192,13 +433,15 @@
 
   globalThis.scheduleProgressSync = schedule;
   launcher.addEventListener("click", () => {
-    login.hidden = !client || Boolean(account);
+    if (resetView) leaveReset();
+    login.hidden = (!client && !authPreview) || Boolean(account);
     register.hidden = true;
     settingsDialog.close();
-    dialog.showModal();
+    if (!dialog.open) dialog.showModal();
     schedule();
   });
   createAccount.addEventListener("click", () => {
+    if (resetView) leaveReset();
     status.textContent = "";
     login.hidden = true;
     register.hidden = false;
@@ -237,6 +480,7 @@
   });
   login.addEventListener("submit", async event => {
     event.preventDefault();
+    if (!client || resetView) return;
     const button = login.querySelector("button");
     button.disabled = true;
     const data = new FormData(login);
@@ -253,6 +497,7 @@
   });
   register.addEventListener("submit", async event => {
     event.preventDefault();
+    if (!client || resetView) return;
     const button = register.querySelector("button");
     const data = new FormData(register);
     const email = data.get("email");
@@ -300,31 +545,41 @@
     client = undefined;
     checkingAccount = false;
     launcher.disabled = false;
-    login.hidden = true;
-    status.textContent = "无法加载同步服务，学习仍可继续。刷新页面后可重试。";
+    login.hidden = !authPreview || Boolean(resetView);
+    status.textContent = authPreview ? "试用版不会连接真实账户。" :
+      resetView ? "暂时无法连接，请稍后重试。" :
+      "无法加载同步服务，学习仍可继续。刷新页面后可重试。";
     render();
   }
-  sdk.onload = () => {
+  function startSync(api) {
     try {
-      client = globalThis.supabase.createClient(projectUrl, publishableKey, {
+      client = api.createClient(projectUrl, publishableKey, {
         auth: { detectSessionInUrl: false }
       });
+      if (resetView === "confirm" && productionReset) verifyReset.disabled = false;
       client.auth.onAuthStateChange((event, session) => {
         setTimeout(() => {
-          const user = session?.user ?? null;
-          const finishedChecking = checkingAccount;
-          checkingAccount = false;
-          switchAccount(user);
-          if (finishedChecking && !user) render();
+          latestNormalUser = session?.user ?? null;
+          normalAccountKnown = true;
+          if (!resetView) applyNormalAccount();
           launcher.disabled = false;
           createAccount.disabled = false;
-          notice.hidden = Boolean(account);
         });
       });
     } catch {
       syncUnavailable();
     }
-  };
-  sdk.onerror = syncUnavailable;
-  document.head.append(sdk);
+  }
+  if (authPreview) {
+    // No fallback to the remote SDK, even if the build misses the fixture.
+    if (globalThis.MokaPreviewAuth?.createClient) startSync(globalThis.MokaPreviewAuth);
+    else {
+      login.querySelector("button").disabled = true;
+      syncUnavailable();
+    }
+  } else {
+    sdk.onload = () => startSync(globalThis.supabase);
+    sdk.onerror = syncUnavailable;
+    document.head.append(sdk);
+  }
 })();
