@@ -67,7 +67,7 @@ progress{width:100%;accent-color:var(--primary)}
 .dictionary-meta{font-size:15px}
 .dictionary-card{position:relative;padding-block:0}
 .dictionary-card:has(>details[open]){padding-bottom:clamp(17px,4vw,27px)}
-.dictionary-card summary{display:flex;align-items:center;gap:6px;min-height:48px;padding:7px 76px 7px 0;font-size:18px;overflow-wrap:anywhere;list-style:none}
+.dictionary-card summary{display:flex;align-items:center;gap:6px;min-height:48px;padding:7px 52px 7px 0;font-size:18px;overflow-wrap:anywhere;list-style:none}
 .dictionary-card summary::-webkit-details-marker{display:none}
 .dictionary-card summary::before{content:"";flex:0 0 8px;height:9px;background:currentColor;clip-path:polygon(0 0,100% 50%,0 100%)}
 .dictionary-card details[open]>summary::before{transform:rotate(90deg)}
@@ -139,7 +139,7 @@ main{flex:1 0 auto;padding-top:10px}
 .german-course-picker select{display:block;width:100%;margin-top:4px}
 .today-hero{position:relative;isolation:isolate;min-height:250px;padding-block:16px;border-radius:15px;background:linear-gradient(140deg,#e9e0f9,#fae4ef 92%);border-color:#eadcf3}
 .today-hero>div{text-align:left}
-.today-hero h1{font-family:system-ui,sans-serif;font-size:clamp(22px,6.1vw,33px);margin:0 0 6px}
+.today-hero h1{font-family:system-ui,sans-serif;font-size:clamp(20px,5.3vw,29px);margin:0 0 6px}
 .today-hero p{font-size:14px;margin:0}
 .today-hero img{position:absolute;right:12px;bottom:8px;width:clamp(150px,48vw,216px);height:auto;z-index:-1}
 .overview-counts{margin:0 0 12px}
@@ -403,7 +403,7 @@ html[lang="en"] .overview-counts > div { min-width: 0; overflow-wrap: anywhere; 
   margin-bottom:.45rem;
 }
 .checkin-heading small { color:var(--muted); font-weight:400; }
-.check-in-week .checkin-star, .checkin-star { display:block; font-size:26px; line-height:1.2; color:#746783; font-variant-emoji:text; }
+.check-in-week .checkin-star, .checkin-star { display:block; font-size:26px; line-height:1.2; color:#e4ab0b; font-variant-emoji:text; }
 .check-in-week .checkin-star.is-studied, .checkin-star.is-studied { color:#e4ab0b; }
 .check-in-week .checkin-day { color:var(--ink); }
 .checkin-month-actions { display:flex; justify-content:space-between; margin-block:.45rem; }
@@ -494,3 +494,33 @@ html[lang="en"] .overview-counts > div { min-width: 0; overflow-wrap: anywhere; 
   pointer-events: none;
 }
 #checkin-dialog [data-checkin-close] { margin: 6px 0 -7px; font-size: .88rem; }
+
+.quick-locale{display:none}
+body:has(#navigation:not([hidden]) [aria-current="page"]) .quick-locale{
+  display:flex;grid-area:2/2;justify-self:end;margin-right:60px;
+  padding:3px;border:1px solid var(--line);border-radius:24px;background:#faf7ff
+}
+.quick-locale button{padding:0;min-height:34px;width:38px;border:none;border-radius:20px;font-size:12px;font-weight:650;color:var(--muted);background:transparent}
+.quick-locale [aria-pressed=true]{color:white;background:var(--primary)}
+button.word-play{display:inline-grid;place-items:center;width:36px;height:36px;min-height:36px;padding:0;border-radius:50%;color:var(--primary);background:#f5efff;border:1px solid #e8def8}
+button.word-play:hover{background:#e8dcff}
+.today-hero p{max-width:57%}
+.today-hero .hero-start{display:inline-flex;align-items:center;gap:9px;margin-top:22px;border-radius:24px;padding:0 18px;font-size:15px;min-height:44px;font-weight:650}
+.hero-start span{font-size:12px}
+@media(max-width:410px){
+  .today-hero img{width:43%;right:0}
+  .today-hero .hero-start{padding:0 12px;font-size:14px;margin-top:14px}
+  .today-hero p{max-width:60%;font-size:13px}
+}
+
+.daily-word{padding-block:18px;overflow-wrap:anywhere;box-shadow:0 4px 14px #35214d08}
+.daily-heading{margin:0;padding-bottom:7px;border-bottom:1px solid var(--line);color:#6a518a;font:600 12px/1.35 system-ui,sans-serif;text-transform:uppercase;letter-spacing:.09em}
+.daily-entry{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:7px 0 3px}
+.daily-entry button{flex:none}
+.daily-term{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 10px;min-width:0}
+.daily-term strong{font:italic 500 30px/1.1 Georgia,serif;color:#342543}
+.daily-term small{color:var(--muted);font-size:14px}
+.daily-word>p{margin:0;font-size:16px;font-weight:500;opacity:.8;line-height:1.4}
+.daily-word blockquote{margin:9px 0 0;padding-left:12px;border-left:3px solid #c9b5e3}
+.daily-word blockquote [lang]{font:italic 18px/1.32 Georgia,serif}
+.daily-word blockquote .muted{margin-top:4px;font-size:14px;line-height:1.4}

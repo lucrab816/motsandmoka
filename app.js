@@ -122,7 +122,7 @@ const builtIn = originalCards.map(card => {
   replacedVocabularyIds.add(replacement.id);
   return { ...card, ...replacement, id: card.id };
 }).concat(vocabularyCards.filter(card => !replacedVocabularyIds.has(card.id)), germanSprachgefuehlCards, classroomVocabularyCards, frenchLessonCards);
-builtIn.push(...independentFrenchA1V4, ...independentFrenchA2V03);
+builtIn.push(...independentFrenchA1V4, ...independentFrenchA2V03, ...independentFrenchB1R2);
 const builtInById = new Map(builtIn.map(card => [card.id, card]));
 const germanModules = {
   all: "全部",
@@ -335,10 +335,17 @@ function legacyFrenchA2(card) {
     !card.custom && !card.independentA2V03 && card.source !== "课堂词汇" && !card.id.startsWith("fr-classroom-");
 }
 
+// Do not alias spelling/lemma overlaps or move a learner’s old progress.
+function legacyFrenchB1(card) {
+  return card.language === "fr" && card.level === "B1" && !card.custom &&
+    !card.independentB1R2 && card.source !== "课堂词汇" && !card.id.startsWith("fr-classroom-");
+}
+
 function selections() {
   const languageCards = [...state.custom, ...builtIn].filter(card =>
     card.language === state.language && (independentFrenchA1Enabled || !card.independentA1V4) &&
-    (independentFrenchA2Enabled || !card.independentA2V03 || state.history[card.id] || state.learningPending[card.id]));
+    (independentFrenchA2Enabled || !card.independentA2V03 || state.history[card.id] || state.learningPending[card.id]) &&
+    (independentFrenchB1Enabled || !card.independentB1R2 || state.history[card.id] || state.learningPending[card.id]));
   const now = new Date();
   const day = dayKey(now);
   const level = state.levels[state.language];
@@ -350,15 +357,19 @@ function selections() {
     return progress?.introduced === day && (card.level === level || progress.classroomIntro);
   }).length;
   const selected = scopedCards.filter(card => card.level === level &&
-    (!independentFrenchA2Enabled || !legacyFrenchA2(card) || state.history[card.id] || state.learningPending[card.id])).sort((a, b) => Number(Boolean(b.source)) - Number(Boolean(a.source)));
+    (!independentFrenchA2Enabled || !legacyFrenchA2(card) || state.history[card.id] || state.learningPending[card.id]) &&
+    (!independentFrenchB1Enabled || !legacyFrenchB1(card) || state.history[card.id] || state.learningPending[card.id])).sort((a, b) => Number(Boolean(b.source)) - Number(Boolean(a.source)));
   const studyCards = selected.filter(canStudy);
   const deferred = selected.filter(card => state.learningPending[card.id] && !state.history[card.id] &&
-    (canStudy(card) || (independentFrenchA2Enabled && legacyFrenchA2(card))));
+    (canStudy(card) || (independentFrenchA2Enabled && legacyFrenchA2(card)) ||
+      (independentFrenchB1Enabled && legacyFrenchB1(card))));
   const eligible = studyCards.filter(card => !state.history[card.id] && !state.learningPending[card.id] &&
-    (independentFrenchA2Enabled ? !legacyFrenchA2(card) : !card.independentA2V03));
+    (independentFrenchA2Enabled ? !legacyFrenchA2(card) : !card.independentA2V03) &&
+    (independentFrenchB1Enabled ? !legacyFrenchB1(card) : !card.independentB1R2));
   const eligibleById = new Map(eligible.map(card => [card.id, card]));
   const batchKey = [day, state.language, level].join("/") +
-    (independentFrenchA2Enabled && state.language === "fr" && level === "A2" ? "/v03" : "");
+    (independentFrenchA2Enabled && state.language === "fr" && level === "A2" ? "/v03" : "") +
+    (independentFrenchB1Enabled && state.language === "fr" && level === "B1" ? "/r2" : "");
   // Keep the existing daily draw for the whole course and stable draws for its filters.
   const drawKey = state.language !== "de" || state.germanModule === "all" ? batchKey
     : `${batchKey}/${state.germanModule}/${state.germanModule === "sprachgefuehl" ? state.germanCategory : "all"}`;
@@ -418,8 +429,9 @@ function prepareQuestion() {
   if (!card) return;
   const locale = MokaLocale.get();
   const hasMeaning = Boolean(learningMeaning(card, locale));
-  const candidates = card.independentA2V03 ? independentFrenchA2V03 :
-    card.independentA1V4 ? independentFrenchA1V4 : selections().languageCards.filter(c => !c.independentA1V4 && !c.independentA2V03);
+  const candidates = card.independentB1R2 ? independentFrenchB1R2 :
+    card.independentA2V03 ? independentFrenchA2V03 :
+    card.independentA1V4 ? independentFrenchA1V4 : selections().languageCards.filter(c => !c.independentA1V4 && !c.independentA2V03 && !c.independentB1R2);
   const pool = shuffle(candidates.filter(candidate => candidate.id !== card.id && candidate.term !== card.term));
   const slot = session.completed % 4;
   session.listening = slot === 1 && hasMeaning && "speechSynthesis" in window;
@@ -428,6 +440,26 @@ function prepareQuestion() {
   session.recall = slot === 2 && hasMeaning && !session.spelling;
   session.cloze = Boolean(card.clozeAnswer && !session.listening && !session.recall && !card.picture &&
     (!session.spelling || card.germanCategory));
+  if (card.independentB1R2 && !session.spelling) {
+    const mode = session.cloze ? "cloze" : session.listening ? "listenMeaning" : "meaningWord";
+    const question = learningQuestion(mode, card, candidates, locale);
+    if (question?.options.length === learningRules.optionCount) {
+      session.recall = mode === "meaningWord";
+      session.solution = question.answer;
+      session.options = question.options;
+      session.targetHint = "";
+      session.optionCards = session.listening
+        ? new Map(question.options.map(option => [option, option === question.answer ? card :
+          candidates.find(other => learningMeaning(other, locale) === option)])) : null;
+      return;
+    }
+    // Never present a known risky cloze with an unchecked alternative.
+    // If a guarded question cannot be built, fall back to spelling from meaning.
+    session.listening = false;
+    session.recall = false;
+    session.cloze = false;
+    session.spelling = true;
+  }
   const optionText = candidate => session.listening ? learningMeaning(candidate, locale) :
     session.cloze ? candidate.clozeAnswer || candidate.term : candidate.term;
   session.solution = optionText(card);
@@ -449,7 +481,7 @@ function germanInitials(expression) {
 }
 
 function wordAudioButton(card) {
-  return `<button type="button" data-say="${escapeHtml(card.id)}" aria-label="播放 ${escapeHtml(card.term)} 的发音">发音</button>`;
+  return `<button type="button" data-say="${escapeHtml(card.id)}" aria-label="播放 ${escapeHtml(card.term)} 的发音" class="word-play"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><path d="M6 4Q6 2 8 3L21 11Q23 12 21 13L8 21Q6 22 6 20Z"/></svg></button>`;
 }
 
 function vocabularyAttribution(card) {
@@ -459,7 +491,7 @@ function vocabularyAttribution(card) {
 }
 
 function independentA1GenderAttr(card) {
-  if (!card.independentA1V4 && !card.independentA2V03) return "";
+  if (!card.independentA1V4 && !card.independentA2V03 && !card.independentB1R2) return "";
   const label = { 阳性: "masculine", 阴性: "feminine", 阴性或阳性: "both" }[card.gender];
   return label ? ' data-fr-a1-gender="' + label + '"' : "";
 }
@@ -471,7 +503,7 @@ function cardMetadata(card, locale = state.meaningLocale) {
   const existingGender = (!pos || pos === "noun" || pos === "proper") &&
     (card.gender || nounGenders[card.language]?.[card.term]);
   const gender = existingGender && (bilingual ? genderLabels[existingGender] ?? existingGender : existingGender);
-  const composite = (card.independentA1V4 || card.independentA2V03) && {
+  const composite = (card.independentA1V4 || card.independentA2V03 || card.independentB1R2) && {
     determiner_or_pronoun: ["限定词／代词", "determiner / pronoun"],
     preposition_or_pronoun: ["介词／代词", "preposition / pronoun"],
     interjection_or_formula: ["感叹词／惯用语", "interjection / formula"],
@@ -826,7 +858,35 @@ function sessionProgress(done, total) {
 languageSelect.innerHTML = Object.entries(languageSwitchLabels).map(([id, label]) =>
   `<option value="${id}">${label}</option>`).join("");
 
+function dailyWord(selected, date = new Date()) {
+  const language = state.language;
+  const titles = {fr:"Le mot du jour", it:"La parola del giorno", de:"Wort des Tages"};
+  const useReviewedB1 = independentFrenchB1Enabled && language === "fr" && state.levels.fr === "B1";
+  const pool = selected.filter(card => (!useReviewedB1 || card.independentB1R2) && !card.custom && card.term && card.zh && learningMeaning(card,"en")
+    && (card.example || card.sentence) && card.exampleZh && verifiedEnglish(card.exampleEn));
+  if (!pool.length) return "";
+  const concise = pool.filter(card => card.term.length <= 24 && fullSentence(card).length <= 100 && card.ipa);
+  const words = concise.length >= 7 ? concise : pool;
+  const day = Date.UTC(date.getFullYear(),date.getMonth(),date.getDate()) / 86400000;
+  const card = words[day % words.length];
+  const locale = MokaLocale.get();
+  const translation = locale === "en" ? card.exampleEn : card.exampleZh;
+  return `<section class="card daily-word">
+    <h2 class="daily-heading" lang="${language}">${titles[language]}</h2>
+    <div class="daily-entry">
+      <div class="daily-term"><strong lang="${language}">${escapeHtml(card.term)}</strong>
+        <small>${escapeHtml(cardMetadata(card, locale) || "")}</small></div>
+      ${wordAudioButton(card)}
+    </div>
+    <p>${locale === "zh" ? `<span lang="zh-CN">${escapeHtml(card.zh)}</span> · ` : ""}<span lang="en">${escapeHtml(learningMeaning(card,"en"))}</span></p>
+    <blockquote><div lang="${language}">${escapeHtml(fullSentence(card))}</div>
+      <div class="muted">${escapeHtml(translation)}</div></blockquote>
+  </section>`;
+}
+
+const quickLocales = document.querySelectorAll("[data-quick]");
 function render() {
+  for (const button of quickLocales) button.setAttribute("aria-pressed", String(button.dataset.quick === MokaLocale.get()));
   try { renderApp(); }
   finally { MokaLocale.refresh(view); MokaLocale.refresh(navigation); }
 }
@@ -850,7 +910,7 @@ function renderApp() {
     return;
   }
 
-  const { due, pendingConsolidation, fresh, selected, learned, hasStudyCards, goalReached, seenToday, deferred } = selections();
+  const { due, pendingConsolidation, fresh, selected, learned, hasStudyCards, goalReached, deferred } = selections();
   navigation.hidden = inSession;
   const section = page === "classroom" ? "training" : page;
   navigation.innerHTML = Object.entries(menu).map(([key, label]) =>
@@ -932,22 +992,31 @@ function renderApp() {
   } else if (page === "classroom") {
     view.innerHTML = classroom.renderPage(state.language);
   } else {
+    const days = checkIn.observe().size;
+    const resume = activeLearningUnit() && activeLearningUnit().phase !== "complete";
+    const [action, label] = resume || fresh.length
+      ? ['data-study="new"', resume ? uiText("继续学习", "Resume") : uiText("开始学习", "Start learning")]
+      : due.length || pendingConsolidation.length ? ['data-study="review"', uiText("开始复习", "Review")]
+      : deferred.length ? ['data-study="strengthen"', uiText("加强练习", "Practice")]
+      : learned.length ? ['data-start="training"', uiText("开始练习", "Practice")]
+      : ['data-page="words"', uiText("查看词库", "Vocabulary")];
     view.innerHTML = `${levelButtons()}${germanCoursePicker()}
       <section class="card hero today-hero">
-        <div><h1>今日学习计划</h1><p class="muted">本级已学 ${learned.length} 张</p><p class="muted">今日进度 ${seenToday}/${state.dailyGoal}</p></div>
+        <div><h1>今日学习计划</h1><p class="muted">本级已学 ${learned.length} 张</p>
+          <p class="muted">${uiText(`你已学习 ${days} 天`, `You’ve studied ${days} ${days === 1 ? "day" : "days"}`)}</p>
+          <button type="button" class="primary hero-start" ${action}><span aria-hidden="true">▶</span>${label}</button>
+        </div>
         <img src="assets/moka-mascot.png" alt="" width="480" height="480">
       </section>
       <div class="counts overview-counts"><div><strong>${fresh.length}</strong>今日新词剩余 <span aria-hidden="true">🌱</span></div><div><strong>${due.length + pendingConsolidation.length}</strong>待复习 <span aria-hidden="true">⏰</span></div></div>
-      ${activeLearningUnit() && activeLearningUnit().phase !== "complete"
-        ? `<button class="primary wide today-action" data-study="new">${unitText("resume")} <span aria-hidden="true">→</span></button>`
-        : fresh.length ? `<button class="primary wide today-action" data-study="new">${unitText("start")} <span aria-hidden="true">→</span></button>`
-        : goalReached ? '<p>今天的新词目标已达成。</p>'
+      ${resume || fresh.length ? "" : goalReached ? '<p>今天的新词目标已达成。</p>'
         : hasStudyCards && !deferred.length ? '<p>这个等级的新词已学完。</p>'
         : !hasStudyCards ? '<p>这个等级暂时没有可学词卡。</p>' : ""}
       ${deferred.length && (!activeLearningUnit() || activeLearningUnit().phase === "complete")
         ? `<button type="button" class="wide" data-study="strengthen">${unitText("strengthen")} · ${deferred.length}</button>` : ""}
       ${activeLearningUnit()?.phase === "complete"
         ? `<button type="button" class="wide" data-unit="report">${unitText("complete")}</button>` : ""}
+      ${dailyWord(selected)}
       ${checkIn.week()}`;
   }
   if (storageError) view.insertAdjacentHTML("beforeend", '<p role="status">浏览器存储不可用，学习记录可能无法在关闭页面后保留。</p>');
@@ -1139,15 +1208,19 @@ settings.addEventListener("click", () => {
 // A real button in the modal catches touch without relying on ::backdrop hit testing.
 settingsDialog.querySelector(".settings-backdrop").addEventListener("click", () => settingsDialog.close());
 interfaceLocaleToggle.addEventListener("click", () => showInterfaceLocaleOptions(interfaceLocaleOptions.hidden));
+function switchLocale(nextLocale) {
+  if (nextLocale === MokaLocale.get()) return;
+  MokaLocale.set(nextLocale);
+  state.meaningLocale = MokaLocale.get();
+  if (session?.queue.length && session.answer === null) prepareQuestion();
+  render();
+}
+for (const button of quickLocales) {
+  button.addEventListener("click", () => switchLocale(button.dataset.quick));
+}
 for (const button of interfaceLocaleButtons) {
   button.addEventListener("click", () => {
-    const nextLocale = button.dataset.interfaceLocale;
-    if (nextLocale !== MokaLocale.get()) {
-      MokaLocale.set(nextLocale);
-      state.meaningLocale = MokaLocale.get();
-      if (session?.queue.length && session.answer === null) prepareQuestion();
-      render();
-    }
+    switchLocale(button.dataset.interfaceLocale);
     showInterfaceLocaleOptions(false);
     interfaceLocaleToggle.focus({preventScroll:true});
   });

@@ -1,6 +1,7 @@
 let learningOpen = false;
 let learningClock = null;
 let learningAdvanceTimer;
+let lastAutoSpokenIntro = null;
 
 const unitCopy = {
   title: ["学习新词", "Learn new words"],
@@ -64,6 +65,7 @@ function learningPool() {
 
 function resetLearningView() {
   clearTimeout(learningAdvanceTimer);
+  lastAutoSpokenIntro = null;
   learningOpen = false;
   learningClock = null;
 }
@@ -291,6 +293,19 @@ function frenchTextCue(card, locale) {
   return { title, html };
 }
 
+function playNewCardOnce(unit, card) {
+  if (unit.phase !== "cards" || unit.retry || unit.review || !card || document.hidden) return;
+  if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
+  const key = JSON.stringify([unit.id, unit.index, card.id]);
+  if (key === lastAutoSpokenIntro) return;
+  const button = view.querySelector(".unit-card button[data-say]");
+  if (!button || button.dataset.say !== card.id) return;
+  // Initial and next render synchronously from the study button, preserving
+  // the user gesture on browsers that require one to start speech.
+  lastAutoSpokenIntro = key;
+  speak(card, false, button);
+}
+
 function renderLearningUnit(unit) {
   clearTimeout(learningAdvanceTimer);
   const locale = MokaLocale.get();
@@ -368,4 +383,5 @@ function renderLearningUnit(unit) {
         lang="${meaningChoice ? meaningLang : card.language}">${escapeHtml(option)}</button>`).join("")}</div>` : ""}`;
   }
   view.innerHTML = `<section class="card learning-card unit-card${unit.review ? " review-unit" : ""}" aria-label="${t("title")}">${progress}${content}</section>`;
+  playNewCardOnce(unit, card);
 }

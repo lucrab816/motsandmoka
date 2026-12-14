@@ -89,8 +89,19 @@ function learningQuestion(mode, card, pool, locale) {
     return distance + (pos && normalizedPos(item.pos) !== pos ? levels.length : 0);
   };
   const same = (left, right) => learningTextKey(left || "") === learningTextKey(right || "");
-  const rows = shuffle(pool.filter(item => Boolean(item.independentA1V4) === Boolean(card.independentA1V4) &&
-      Boolean(item.independentA2V03) === Boolean(card.independentA2V03)))
+  const risk = card.independentB1R2 ? frenchB1RiskOptions[card.id] : null;
+  const cohort = pool.filter(item => Boolean(item.independentA1V4) === Boolean(card.independentA1V4) &&
+      Boolean(item.independentA2V03) === Boolean(card.independentA2V03) &&
+      Boolean(item.independentB1R2) === Boolean(card.independentB1R2));
+  if (cloze && risk) {
+    const reviewed = risk.cloze.map(id => cohort.find(item => item.id === id));
+    if (reviewed.some(item => !item || risk.blocked.includes(item.id))) return null;
+    const options = [answer, ...reviewed.map(optionText)];
+    if (options.some(value => !value?.trim()) ||
+        new Set(options.map(learningTextKey)).size !== learningRules.optionCount) return null;
+    return { cardId: card.id, mode, prompt: cloze.prompt, answer, options: shuffle(options), played: false };
+  }
+  const rows = shuffle(cohort)
     .sort((a, b) => rank(a) - rank(b));
   const options = [answer];
   const prompt = mode === "wordMeaning" ? card.term : mode === "meaningWord" ? meaning(card) : cloze?.prompt ?? "";
@@ -99,7 +110,7 @@ function learningQuestion(mode, card, pool, locale) {
   const twins = new Set([learningTextKey(answer)]);
   const targetLemma = card.lemma || card.term;
   for (const other of rows) {
-    if (same(other.term, card.term) || same(other.lemma || other.term, targetLemma) ||
+    if (risk?.blocked.includes(other.id) || same(other.term, card.term) || same(other.lemma || other.term, targetLemma) ||
         same(other.zh, card.zh) || same(other.en, card.en) ||
         (cloze && same(other.sentence, card.sentence))) {
       twins.add(learningTextKey(optionText(other) || ""));
@@ -121,7 +132,7 @@ function learningQuestion(mode, card, pool, locale) {
     options.push(value);
     if (options.length === learningRules.optionCount) break;
   }
-  if (options.length < 2) return null;
+  if (options.length < (card.independentB1R2 ? learningRules.optionCount : 2)) return null;
   return { cardId: card.id, mode, prompt, answer, options: shuffle(options), played: false };
 }
 
