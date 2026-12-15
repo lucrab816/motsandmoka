@@ -65,7 +65,17 @@ function learningMeaning(card, locale) {
   return locale === "en" ? verifiedEnglish(card.en) : (card.zh || "");
 }
 
+const italianReviewedQuiz = typeof italianAdvancedReviewed === "undefined" ? null : italianAdvancedReviewed;
+const italianReviewedClozeDisabled = new Set(italianReviewedQuiz?.clozeDisabled ?? []);
+const italianReviewedBlocks = new Map();
+for (const [left, right] of italianReviewedQuiz?.blockedPairs ?? []) {
+  for (const [id, other] of [[left, right], [right, left]]) {
+    if (!italianReviewedBlocks.has(id)) italianReviewedBlocks.set(id, new Set());
+    italianReviewedBlocks.get(id).add(other);
+  }
+}
 function learningCloze(card) {
+  if (card.independentItalianAdvanced && italianReviewedClozeDisabled.has(card.id)) return null;
   if (independentFrenchG2Enabled && frenchG2UnverifiedCloze.has(card.id)) return null;
   if (typeof card.sentence !== "string" || card.sentence.split("___").length !== 2) return null;
   const answer = card.clozeAnswer || fullSentence(card).slice(
@@ -155,7 +165,8 @@ function quizIdentity(card) {
 }
 const quizIntersects = (left, right) => [...left].some(key => right.has(key));
 function quizEquivalent(a, b, mode) {
-  if (a.id === b.id || (a.independentSpanishA1 && b.independentSpanishA1 &&
+  if (a.id === b.id || italianReviewedBlocks.get(a.id)?.has(b.id) ||
+      (a.independentSpanishA1 && b.independentSpanishA1 &&
       spanishA1Blocks.get(a.id)?.has(b.id))) return true;
   const left = quizIdentity(a), right = quizIdentity(b);
   const leftB1 = a.independentB1R2 && frenchB1RiskOptions[a.id];
@@ -174,8 +185,8 @@ function quizEquivalent(a, b, mode) {
 }
 function quizCohort(card, candidate) {
   return card.language === candidate.language && !frenchG2Unavailable(candidate) &&
-    (!card.independentFrenchG2 || card.level === candidate.level) &&
-    ["independentA1V4", "independentA2V03", "independentB1R2", "independentB2R1", "independentFrenchG2"]
+    (!(card.independentFrenchG2 || card.independentItalianAdvanced) || card.level === candidate.level) &&
+    ["independentA1V4", "independentA2V03", "independentB1R2", "independentB2R1", "independentFrenchG2", "independentItalianAdvanced"]
     .every(flag => Boolean(card[flag]) === Boolean(candidate[flag]));
 }
 function learningQuestion(mode, card, pool, locale, keep = () => true) {

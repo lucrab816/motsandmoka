@@ -146,6 +146,15 @@ const independentSpanishA1 = (typeof spanishA1Release === "undefined" ? [] : spa
   number: row.number
 }));
 builtIn.push(...independentSpanishA1);
+const independentItalianAdvanced = (typeof italianAdvancedReviewed === "undefined" ? [] : italianAdvancedReviewed.cards).map(row => ({
+  ...vocabularyCard(row, row.candidate_id, "Mots & Moka", "it"),
+  independentItalianAdvanced: true,
+  pos: row.pos === "construction" ? "phrase" : row.pos,
+  ipa: row.ipa.replace(/^\/(.*)\/$/u, "$1"),
+  example: row.example,
+  number: row.number
+}));
+builtIn.push(...independentItalianAdvanced);
 const frenchAdvancedQuizArchive = [...independentFrenchB2R1, ...independentFrenchG2Cards];
 function frenchG2Unavailable(card) {
   return Boolean(card?.frenchG2Hold || frenchG2InactiveIds.has(card?.id) || (card?.independentFrenchG2 && !independentFrenchG2Enabled));
@@ -525,7 +534,8 @@ function prepareQuestion() {
   }
   const locale = MokaLocale.get();
   const meaning = learningMeaning(card, locale).trim();
-  const candidates = card.independentSpanishA1 ? independentSpanishA1 :
+  const candidates = card.independentItalianAdvanced ? independentItalianAdvanced :
+    card.independentSpanishA1 ? independentSpanishA1 :
     card.independentFrenchG2 ? independentFrenchG2Cards :
     card.independentB2R1 ? independentFrenchB2R1 :
     card.independentB1R2 ? independentFrenchB1R2 :
@@ -540,7 +550,8 @@ function prepareQuestion() {
   const setSpelling = () => {
     // Don't turn an ambiguous translation into an unfair open-answer question.
     const openAnswerPool = independentFrenchG2Enabled && (card.independentFrenchG2 || card.independentB2R1)
-      ? frenchAdvancedQuizArchive.filter(other => !frenchG2Unavailable(other)) : cohort;
+      ? frenchAdvancedQuizArchive.filter(other => !frenchG2Unavailable(other))
+      : card.independentItalianAdvanced ? builtIn.filter(other => other.language === "it" && ["C1", "C2"].includes(other.level)) : cohort;
     if (!meaning || openAnswerPool.some(other => other.id !== card.id && quizEquivalent(card, other, "meaningWord"))) return false;
     const germanCloze = card.germanCategory && learningCloze(card);
     session.spelling = true;
