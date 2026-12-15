@@ -1184,7 +1184,7 @@ function renderApp() {
       : deferred.length ? ['data-study="strengthen"', uiText("加强练习", "Practice")]
       : learned.length ? ['data-page="training"', uiText("开始练习", "Practice")]
       : ['data-page="words"', uiText("查看词库", "Vocabulary")];
-    view.innerHTML = `${levelButtons()}${germanCoursePicker()}
+    view.innerHTML = `${levelButtons()}
       <section class="card hero today-hero">
         <div><h1>今日学习计划</h1><p class="muted">本级已学 ${learned.length} 张</p>
           <p class="muted">${uiText(`你已学习 ${days} 天`, `You’ve studied ${days} ${days === 1 ? "day" : "days"}`)}</p>
