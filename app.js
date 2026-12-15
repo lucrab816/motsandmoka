@@ -1,6 +1,13 @@
 const languages = { fr: "法语", it: "意大利语", de: "德语", es: "西班牙语" };
 const levels = ["A1", "A2", "B1", "B2", "C1", "C2"];
-const courseLevels = { fr: levels, it: levels, de: ["C2"], es: ["A1", "B1"] };
+// Hide A2 if a stale engine or mismatched cached vocabulary policy arrives.
+const spanishA2Available = typeof spanishA2CardReady === "function" &&
+  typeof spanishA2Cards !== "undefined" && spanishA2Cards.length === 1602 &&
+  typeof spanishA2Reviewed !== "undefined" && spanishA2Reviewed.cardIds?.length === 1602 &&
+  spanishA2Reviewed.blockedPairs?.length === 137 && spanishA2Reviewed.clozeBlockedPairs?.length === 1204 &&
+  new Set(spanishA2Cards.map(row => row.candidate_id)).size === 1602 &&
+  spanishA2Cards.every(row => spanishA2CardReady({id: row.candidate_id, level: row.level, language: "es", independentSpanishA2: true}));
+const courseLevels = { fr: levels, it: levels, de: ["C2"], es: spanishA2Available ? ["A1", "A2", "B1"] : ["A1", "B1"] };
 const speechLocales = { fr: "fr-FR", it: "it-IT", de: "de-DE", es: "es-ES" };
 const uiText = MokaLocale.t;
 const interfaceLocaleToggle = document.querySelector("#interface-locale-toggle");
@@ -156,6 +163,16 @@ const independentSpanishB1 = (typeof spanishB1Cards === "undefined" ? [] : spani
   number: row.number
 })).filter(spanishB1CardReady);
 builtIn.push(...independentSpanishB1);
+const independentSpanishA2 = (spanishA2Available ? spanishA2Cards : []).map(row => ({
+  ...vocabularyCard(row, row.candidate_id, "Mots & Moka", "es"),
+  independentSpanishA2: true,
+  term: spanishA1DisplayTerm(row),
+  pos: ({pronominal_verb: "verb", expression: "phrase"})[row.pos] ?? row.pos,
+  ipa: row.ipa.replace(/^\/(.*)\/$/u, "$1"),
+  example: row.example,
+  number: row.number
+}));
+builtIn.push(...independentSpanishA2);
 const independentItalianAdvanced = (typeof italianAdvancedReviewed === "undefined" ? [] : italianAdvancedReviewed.cards).map(row => ({
   ...vocabularyCard(row, row.candidate_id, "Mots & Moka", "it"),
   independentItalianAdvanced: true,
@@ -547,6 +564,7 @@ function prepareQuestion() {
   const candidates = card.independentItalianAdvanced ? independentItalianAdvanced :
     card.independentSpanishA1 ? independentSpanishA1 :
     card.independentSpanishB1 ? independentSpanishB1 :
+    card.independentSpanishA2 ? independentSpanishA2 :
     card.independentFrenchG2 ? independentFrenchG2Cards :
     card.independentB2R1 ? independentFrenchB2R1 :
     card.independentB1R2 ? independentFrenchB1R2 :
@@ -607,7 +625,7 @@ const vocabularySourceRegistry = new Map([
 // This list is verified by the published datasets, not by a language, a level or a card's spelling.
 // Future reviewed imports may explicitly supply sourceProvenance: "verified-original".
 const verifiedOriginalVocabularyIds = new Set([
-  ...importedItalianAdvancedCards, ...independentItalianAdvanced, ...independentSpanishA1, ...independentSpanishB1,
+  ...importedItalianAdvancedCards, ...independentItalianAdvanced, ...independentSpanishA1, ...independentSpanishB1, ...independentSpanishA2,
   ...independentFrenchA1V4, ...independentFrenchA2V03, ...independentFrenchB1R2,
   ...independentFrenchB2R1, ...independentFrenchG2Cards
 ].filter(card => card.source === "Mots & Moka").map(card => card.id));
@@ -638,7 +656,7 @@ function vocabularyAttribution(card, locale = state.meaningLocale) {
 }
 
 function independentA1GenderAttr(card) {
-  if (!card.independentA1V4 && !card.independentA2V03 && !card.independentB1R2 && !card.independentB2R1 && !card.independentFrenchG2 && !card.independentSpanishA1 && !card.independentSpanishB1) return "";
+  if (!card.independentA1V4 && !card.independentA2V03 && !card.independentB1R2 && !card.independentB2R1 && !card.independentFrenchG2 && !card.independentSpanishA1 && !card.independentSpanishB1 && !card.independentSpanishA2) return "";
   const label = { 阳性: "masculine", 阴性: "feminine", 阴性或阳性: "both" }[card.gender];
   return label ? ' data-fr-a1-gender="' + label + '"' : "";
 }

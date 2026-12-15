@@ -120,8 +120,33 @@ function spanishB1PairBlocked(a, b, mode) {
     spanishB1Blocks.get(a.id)?.has(b.id) ||
     ((mode === "cloze" || mode === "listenCloze") && spanishB1ClozeBlocks.get(a.id)?.has(b.id)));
 }
+// A2 candidate fences are distinct from B1/A1 and context-only pairs stay in cloze.
+const spanishA2QuizPolicy = typeof spanishA2Reviewed === "undefined" ? null : spanishA2Reviewed;
+const spanishA2ReviewedIds = new Set(spanishA2QuizPolicy?.cardIds ?? []);
+function spanishA2BlockMap(pairs) {
+  const map = new Map();
+  for (const [a, b] of pairs ?? []) {
+    if (!spanishA2ReviewedIds.has(a) || !spanishA2ReviewedIds.has(b)) continue;
+    for (const [id, other] of [[a, b], [b, a]]) {
+      if (!map.has(id)) map.set(id, new Set());
+      map.get(id).add(other);
+    }
+  }
+  return map;
+}
+const spanishA2Blocks = spanishA2BlockMap(spanishA2QuizPolicy?.blockedPairs);
+const spanishA2ClozeBlocks = spanishA2BlockMap(spanishA2QuizPolicy?.clozeBlockedPairs);
+function spanishA2CardReady(card) {
+  return Boolean(card?.independentSpanishA2 && card.language === "es" && card.level === "A2" && spanishA2ReviewedIds.has(card.id));
+}
+function spanishA2PairBlocked(a, b, mode) {
+  return spanishA2CardReady(a) && spanishA2CardReady(b) && (
+    spanishA2Blocks.get(a.id)?.has(b.id) ||
+    ((mode === "cloze" || mode === "listenCloze") && spanishA2ClozeBlocks.get(a.id)?.has(b.id)));
+}
 const quizChoiceRevision = 1;
 function quizChoiceRevisionFor(card) {
+  if (card?.independentSpanishA2) return 5;
   if (card?.independentSpanishB1) return 4;
   if (card?.independentSpanishA1) return 3;
   return independentFrenchG2Enabled && (card?.independentB2R1 || card?.independentFrenchG2)
@@ -191,7 +216,7 @@ function quizIdentity(card) {
 }
 const quizIntersects = (left, right) => [...left].some(key => right.has(key));
 function quizEquivalent(a, b, mode) {
-  if (a.id === b.id || spanishB1PairBlocked(a, b, mode) || italianReviewedBlocks.get(a.id)?.has(b.id) ||
+  if (a.id === b.id || spanishA2PairBlocked(a, b, mode) || spanishB1PairBlocked(a, b, mode) || italianReviewedBlocks.get(a.id)?.has(b.id) ||
       (a.independentSpanishA1 && b.independentSpanishA1 &&
       spanishA1Blocks.get(a.id)?.has(b.id))) return true;
   const left = quizIdentity(a), right = quizIdentity(b);
@@ -203,7 +228,8 @@ function quizEquivalent(a, b, mode) {
     [...right.labels].some(key => left.risk.has(a.language + "/" + key)) ||
     [...left.labels].some(key => right.risk.has(b.language + "/" + key)) ||
     quizIntersects(left.zh, right.zh) || quizIntersects(left.en, right.en) ||
-    ((listeningModes.has(mode) || (mode === "cloze" && spanishB1CardReady(a) && spanishB1CardReady(b)) ||
+    ((listeningModes.has(mode) || (mode === "cloze" && ((spanishB1CardReady(a) && spanishB1CardReady(b)) ||
+      (spanishA2CardReady(a) && spanishA2CardReady(b)))) ||
       (independentFrenchG2Enabled && mode === "cloze" &&
       (a.independentFrenchG2 || a.independentB2R1 || b.independentFrenchG2 || b.independentB2R1))) &&
       Boolean(left.ipa && left.ipa === right.ipa)) ||
@@ -212,6 +238,8 @@ function quizEquivalent(a, b, mode) {
 }
 function quizCohort(card, candidate) {
   return card.language === candidate.language && !frenchG2Unavailable(candidate) &&
+    Boolean(card.independentSpanishA2) === Boolean(candidate.independentSpanishA2) &&
+    (!card.independentSpanishA2 || (spanishA2CardReady(card) && spanishA2CardReady(candidate))) &&
     Boolean(card.independentSpanishB1) === Boolean(candidate.independentSpanishB1) &&
     (!card.independentSpanishB1 || (spanishB1CardReady(card) && spanishB1CardReady(candidate))) &&
     (!(card.independentFrenchG2 || card.independentItalianAdvanced) || card.level === candidate.level) &&
@@ -219,7 +247,8 @@ function quizCohort(card, candidate) {
     .every(flag => Boolean(card[flag]) === Boolean(candidate[flag]));
 }
 function learningQuestion(mode, card, pool, locale, keep = () => true) {
-  if (frenchG2Unavailable(card) || (card.independentSpanishB1 && !spanishB1CardReady(card))) return null;
+  if (frenchG2Unavailable(card) || (card.independentSpanishB1 && !spanishB1CardReady(card)) ||
+      (card.independentSpanishA2 && !spanishA2CardReady(card))) return null;
   const meaning = item => learningMeaning(item, locale);
   const wantsMeaning = mode === "wordMeaning" || mode === "listenMeaning";
   const optionText = mode === "cloze" ? item => learningCloze(item)?.answer || item.term
