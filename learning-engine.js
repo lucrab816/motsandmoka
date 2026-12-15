@@ -76,8 +76,18 @@ function learningCloze(card) {
 
 // A choice is ambiguous if its text, known equivalence or a translated sense can
 // stand in for another option. This is intentionally conservative, not a thesaurus.
+const spanishQuizPolicy = typeof spanishA1Release === "undefined" ? null : spanishA1Release;
+const spanishA1Blocks = new Map();
+for (const [a, b] of spanishQuizPolicy?.blockedPairs ?? []) {
+  if (!spanishA1Blocks.has(a)) spanishA1Blocks.set(a, new Set());
+  if (!spanishA1Blocks.has(b)) spanishA1Blocks.set(b, new Set());
+  spanishA1Blocks.get(a).add(b);
+  spanishA1Blocks.get(b).add(a);
+}
+const spanishA1NewIds = new Set(spanishQuizPolicy?.newCardIds ?? []);
 const quizChoiceRevision = 1;
 function quizChoiceRevisionFor(card) {
+  if (card?.independentSpanishA1) return 3;
   return independentFrenchG2Enabled && (card?.independentB2R1 || card?.independentFrenchG2)
     ? 2 : quizChoiceRevision;
 }
@@ -145,7 +155,8 @@ function quizIdentity(card) {
 }
 const quizIntersects = (left, right) => [...left].some(key => right.has(key));
 function quizEquivalent(a, b, mode) {
-  if (a.id === b.id) return true;
+  if (a.id === b.id || (a.independentSpanishA1 && b.independentSpanishA1 &&
+      spanishA1Blocks.get(a.id)?.has(b.id))) return true;
   const left = quizIdentity(a), right = quizIdentity(b);
   const leftB1 = a.independentB1R2 && frenchB1RiskOptions[a.id];
   const rightB1 = b.independentB1R2 && frenchB1RiskOptions[b.id];
@@ -184,9 +195,12 @@ function learningQuestion(mode, card, pool, locale, keep = () => true) {
     return distance + (pos && normalizedPos(item.pos) !== pos ? levels.length : 0);
   };
   const risk = card.independentB1R2 ? frenchB1RiskOptions[card.id] : null;
+  const spanishFixed = cloze && card.independentSpanishA1 ? spanishQuizPolicy?.fixedCloze[card.id] : null;
   const cohort = pool.filter(item => quizCohort(card, item) &&
-    !(mode === "cloze" && independentFrenchG2Enabled && frenchG2UnverifiedCloze.has(item.id)));
-  const reviewed = cloze && risk ? risk.cloze.map(id => cohort.find(item => item.id === id)) : null;
+    !(mode === "cloze" && independentFrenchG2Enabled && frenchG2UnverifiedCloze.has(item.id)) &&
+    !(cloze && card.independentSpanishA1 && !spanishFixed && spanishA1NewIds.has(item.id)));
+  const reviewedIds = spanishFixed || (cloze && risk ? risk.cloze : null);
+  const reviewed = reviewedIds ? reviewedIds.map(id => cohort.find(item => item.id === id)) : null;
   const rows = reviewed || shuffle(cohort).sort((a, b) => rank(a) - rank(b));
   const options = [answer], usedCards = [card];
   const prompt = mode === "wordMeaning" ? card.term : mode === "meaningWord" ? meaning(card) : cloze?.prompt ?? "";

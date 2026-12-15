@@ -8,6 +8,9 @@
 
 All legally available rights in protected original material are reserved by the relevant rightsholders. This notice grants no commercial-use licence. It does not claim exclusive rights over ordinary words, facts or grammar rules, override existing licences, or restrict statutory exceptions.
 
+## 西班牙语 A1 / Spanish A1
+西语 A1 词卡的释义、例句、翻译与练习由项目独立编写。课程级别是项目教学编排，不构成官方逐词分级认证。 / Spanish A1 definitions, examples, translations and exercises were independently written for the project. Its course placement is editorial, not official word-by-word certification.
+
 ## 第三方内容 / Third-party material
 
 KELLY、FLELex 等第三方来源及适用的改编部分，继续遵循其原始许可及署名要求，不纳入上述权利保留范围。第三方许可允许的使用不因本声明而增加限制；相应许可也不自动扩展至独立原创内容或整个项目。项目公开可见不代表整站采用同一个开源或开放内容许可证。详见 [LICENSES.md](LICENSES.md) 和页面、文件内的具体标注。

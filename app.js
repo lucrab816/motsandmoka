@@ -1,7 +1,7 @@
-const languages = { fr: "法语", it: "意大利语", de: "德语" };
+const languages = { fr: "法语", it: "意大利语", de: "德语", es: "西班牙语" };
 const levels = ["A1", "A2", "B1", "B2", "C1", "C2"];
-const courseLevels = { fr: levels, it: levels, de: ["C2"] };
-const speechLocales = { fr: "fr-FR", it: "it-IT", de: "de-DE" };
+const courseLevels = { fr: levels, it: levels, de: ["C2"], es: ["A1"] };
+const speechLocales = { fr: "fr-FR", it: "it-IT", de: "de-DE", es: "es-ES" };
 const uiText = MokaLocale.t;
 const interfaceLocaleToggle = document.querySelector("#interface-locale-toggle");
 const interfaceLocaleOptions = document.querySelector("#interface-locale-options");
@@ -13,12 +13,12 @@ const languageButton = document.querySelector("#quick-language");
 const languageSelect = document.querySelector("#language-select");
 const currentLanguage = document.querySelector("#current-language");
 const view = document.querySelector("#view");
-const languageSwitchLabels = { fr: "français🇫🇷", it: "italiano🇮🇹", de: "Deutsch🇩🇪" };
+const languageSwitchLabels = { fr: "français🇫🇷", it: "italiano🇮🇹", de: "Deutsch🇩🇪", es: "español🇪🇸" };
 const storageKey = "parole-local-v1";
 let activeStorageKey = storageKey;
 const defaults = {
   language: "fr",
-  levels: { fr: "A2", it: "A2", de: "C2" },
+  levels: { fr: "A2", it: "A2", de: "C2", es: "A1" },
   dailyGoal: learningRules.unitSize,
   meaningLocale: "zh",
   learningSessions: {},
@@ -33,7 +33,8 @@ const defaults = {
 let storageError = false;
 let state = structuredClone(defaults);
 function restoreStudyState(saved) {
-  return { ...structuredClone(defaults), ...saved, meaningLocale: MokaLocale.get(), levels: { ...defaults.levels, ...saved?.levels } };
+  return { ...structuredClone(defaults), ...saved, meaningLocale: MokaLocale.get(),
+    levels: { ...defaults.levels, ...saved?.levels, es: "A1" } };
 }
 try {
   state = restoreStudyState(JSON.parse(localStorage.getItem(storageKey)));
@@ -56,7 +57,7 @@ function vocabularyCard(card, id, source, language) {
     pos: card.pos,
     level: card.level,
     term: card.term,
-    gender: { m: "阳性", f: "阴性", n: "中性", "m/f": "阴性或阳性", "f/m": "阴性或阳性" }[card.gender],
+    gender: { m: "阳性", f: "阴性", n: "中性", "m/f": "阴性或阳性", "f/m": "阴性或阳性", m_or_f: "阴性或阳性" }[card.gender],
     ipa: card.ipa,
     zh: card.meaningZh,
     en: card.meaningEn,
@@ -124,6 +125,27 @@ const builtIn = originalCards.map(card => {
 }).concat(vocabularyCards.filter(card => !replacedVocabularyIds.has(card.id)), germanSprachgefuehlCards, classroomVocabularyCards, frenchLessonCards);
 builtIn.push(...independentFrenchA1V4, ...independentFrenchA2V03, ...independentFrenchB1R2);
 builtIn.push(...independentFrenchB2R1, ...independentFrenchG2Cards);
+function spanishA1DisplayTerm(row) {
+  if (row.pos !== "noun" || !["m", "f"].includes(row.gender) ||
+      /^(?:el|la|los|las) /iu.test(row.term)) return row.term;
+  const feminine = row.gender === "f";
+  // This frozen level has three feminine entries with stressed initial a/ha.
+  const stressedA = /^(?:agua|hambre)(?:$| )/u.test(row.term);
+  const article = row.number === "pl" ? (feminine ? "las" : "los")
+    : feminine && !stressedA ? "la" : "el";
+  return article + " " + row.term;
+}
+const independentSpanishA1 = (typeof spanishA1Release === "undefined" ? [] : spanishA1Release.cards).map(row => ({
+  ...vocabularyCard(row, row.candidate_id, "Mots & Moka", "es"),
+  independentSpanishA1: true,
+  term: spanishA1DisplayTerm(row),
+  pos: ({pronominal_verb: "verb", proper_noun: "proper", verbal_expression: "phrase",
+    contraction: "preposition"})[row.pos] ?? row.pos,
+  ipa: row.ipa.replace(/^\/(.*)\/$/u, "$1"),
+  example: row.example,
+  number: row.number
+}));
+builtIn.push(...independentSpanishA1);
 const frenchAdvancedQuizArchive = [...independentFrenchB2R1, ...independentFrenchG2Cards];
 function frenchG2Unavailable(card) {
   return Boolean(card?.frenchG2Hold || frenchG2InactiveIds.has(card?.id) || (card?.independentFrenchG2 && !independentFrenchG2Enabled));
@@ -169,6 +191,7 @@ const spellingKeys = {
   fr: "à â æ ç é è ê ë î ï ô œ ù û ü ÿ ’",
   it: "à è é ì î ò ó ù ’",
   de: "ä ö ü ß Ä Ö Ü",
+  es: "á é í ó ú ü ñ",
 };
 const intervals = [1, 3, 7, 14, 30, 60];
 
@@ -502,7 +525,8 @@ function prepareQuestion() {
   }
   const locale = MokaLocale.get();
   const meaning = learningMeaning(card, locale).trim();
-  const candidates = card.independentFrenchG2 ? independentFrenchG2Cards :
+  const candidates = card.independentSpanishA1 ? independentSpanishA1 :
+    card.independentFrenchG2 ? independentFrenchG2Cards :
     card.independentB2R1 ? independentFrenchB2R1 :
     card.independentB1R2 ? independentFrenchB1R2 :
     card.independentA2V03 ? independentFrenchA2V03 :
@@ -558,7 +582,7 @@ function vocabularyAttribution(card) {
 }
 
 function independentA1GenderAttr(card) {
-  if (!card.independentA1V4 && !card.independentA2V03 && !card.independentB1R2 && !card.independentB2R1 && !card.independentFrenchG2) return "";
+  if (!card.independentA1V4 && !card.independentA2V03 && !card.independentB1R2 && !card.independentB2R1 && !card.independentFrenchG2 && !card.independentSpanishA1) return "";
   const label = { 阳性: "masculine", 阴性: "feminine", 阴性或阳性: "both" }[card.gender];
   return label ? ' data-fr-a1-gender="' + label + '"' : "";
 }
@@ -850,6 +874,7 @@ const nounArticles = {
   fr: /^(?:(?:le|la|les|un|une|des) |l')/,
   it: /^(?:(?:il|lo|la|i|gli|le|un|uno|una) |(?:l|un)')/,
   de: /^(?:der|die|das|ein|eine) /i,
+  es: /^(?:el|la|los|las|un|una|unos|unas) /i,
 };
 
 function correctTrainingAnswer() {
@@ -927,7 +952,7 @@ languageSelect.innerHTML = Object.entries(languageSwitchLabels).map(([id, label]
 
 function dailyWord(selected, date = new Date()) {
   const language = state.language;
-  const titles = {fr:"Le mot du jour", it:"La parola del giorno", de:"Wort des Tages"};
+  const titles = {fr:"Le mot du jour", it:"La parola del giorno", de:"Wort des Tages", es:"La palabra del día"};
   const useReviewedB1 = independentFrenchB1Enabled && language === "fr" && state.levels.fr === "B1";
   const pool = selected.filter(card => (!useReviewedB1 || card.independentB1R2) && !card.custom && card.term && card.zh && learningMeaning(card,"en")
     && (card.example || card.sentence) && card.exampleZh && verifiedEnglish(card.exampleEn));
@@ -1179,7 +1204,9 @@ function studyVoice(locale) {
   const voices = (window.speechSynthesis.getVoices?.() ?? []).filter(voice =>
     voice.lang.toLowerCase().split(/[-_]/)[0] === language);
   const exact = voice => voice.lang.toLowerCase().replace(/_/g, "-") === locale.toLowerCase();
-  const voice = voices.find(voice => exact(voice) && voice.localService)
+  const voice = (locale === "es-ES"
+    ? voices.find(voice => exact(voice) && /^m[oó]nica$/iu.test(voice.name))
+    : undefined) ?? voices.find(voice => exact(voice) && voice.localService)
     ?? voices.find(exact)
     ?? voices.find(voice => voice.localService)
     ?? voices[0];
