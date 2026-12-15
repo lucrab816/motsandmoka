@@ -66,6 +66,7 @@ function learningMeaning(card, locale) {
 }
 
 function learningCloze(card) {
+  if (independentFrenchG2Enabled && frenchG2UnverifiedCloze.has(card.id)) return null;
   if (typeof card.sentence !== "string" || card.sentence.split("___").length !== 2) return null;
   const answer = card.clozeAnswer || fullSentence(card).slice(
     card.sentence.indexOf("___"), fullSentence(card).length - card.sentence.split("___")[1].length
@@ -76,6 +77,19 @@ function learningCloze(card) {
 // A choice is ambiguous if its text, known equivalence or a translated sense can
 // stand in for another option. This is intentionally conservative, not a thesaurus.
 const quizChoiceRevision = 1;
+function quizChoiceRevisionFor(card) {
+  return independentFrenchG2Enabled && (card?.independentB2R1 || card?.independentFrenchG2)
+    ? 2 : quizChoiceRevision;
+}
+const frenchG2BlockedById = new Map();
+if (independentFrenchG2Enabled) {
+  for (const [left, right] of frenchG2RiskPairs) {
+    for (const [id, other] of [[left, right], [right, left]]) {
+      if (!frenchG2BlockedById.has(id)) frenchG2BlockedById.set(id, new Set());
+      frenchG2BlockedById.get(id).add(other);
+    }
+  }
+}
 const quizRiskKeys = new Map();
 const quizFamilies = [
   ["fr", "inversement", "à l’inverse"],
@@ -135,20 +149,26 @@ function quizEquivalent(a, b, mode) {
   const left = quizIdentity(a), right = quizIdentity(b);
   const leftB1 = a.independentB1R2 && frenchB1RiskOptions[a.id];
   const rightB1 = b.independentB1R2 && frenchB1RiskOptions[b.id];
-  return leftB1?.blocked?.includes(b.id) || rightB1?.blocked?.includes(a.id) ||
+  return Boolean(frenchG2BlockedById.get(a.id)?.has(b.id)) ||
+    leftB1?.blocked?.includes(b.id) || rightB1?.blocked?.includes(a.id) ||
     quizIntersects(left.labels, right.labels) ||
     [...right.labels].some(key => left.risk.has(a.language + "/" + key)) ||
     [...left.labels].some(key => right.risk.has(b.language + "/" + key)) ||
     quizIntersects(left.zh, right.zh) || quizIntersects(left.en, right.en) ||
-    (listeningModes.has(mode) && Boolean(left.ipa && left.ipa === right.ipa)) ||
+    ((listeningModes.has(mode) || (independentFrenchG2Enabled && mode === "cloze" &&
+      (a.independentFrenchG2 || a.independentB2R1 || b.independentFrenchG2 || b.independentB2R1))) &&
+      Boolean(left.ipa && left.ipa === right.ipa)) ||
     (mode === "pictureWord" && Boolean(left.picture && left.picture === right.picture)) ||
     (mode === "cloze" && Boolean(a.sentence && quizLabelKey(a.sentence) === quizLabelKey(b.sentence)));
 }
 function quizCohort(card, candidate) {
-  return card.language === candidate.language && ["independentA1V4", "independentA2V03", "independentB1R2", "independentB2R1"]
+  return card.language === candidate.language && !frenchG2Unavailable(candidate) &&
+    (!card.independentFrenchG2 || card.level === candidate.level) &&
+    ["independentA1V4", "independentA2V03", "independentB1R2", "independentB2R1", "independentFrenchG2"]
     .every(flag => Boolean(card[flag]) === Boolean(candidate[flag]));
 }
 function learningQuestion(mode, card, pool, locale, keep = () => true) {
+  if (frenchG2Unavailable(card)) return null;
   const meaning = item => learningMeaning(item, locale);
   const wantsMeaning = mode === "wordMeaning" || mode === "listenMeaning";
   const optionText = mode === "cloze" ? item => learningCloze(item)?.answer || item.term
@@ -164,7 +184,8 @@ function learningQuestion(mode, card, pool, locale, keep = () => true) {
     return distance + (pos && normalizedPos(item.pos) !== pos ? levels.length : 0);
   };
   const risk = card.independentB1R2 ? frenchB1RiskOptions[card.id] : null;
-  const cohort = pool.filter(item => quizCohort(card, item));
+  const cohort = pool.filter(item => quizCohort(card, item) &&
+    !(mode === "cloze" && independentFrenchG2Enabled && frenchG2UnverifiedCloze.has(item.id)));
   const reviewed = cloze && risk ? risk.cloze.map(id => cohort.find(item => item.id === id)) : null;
   const rows = reviewed || shuffle(cohort).sort((a, b) => rank(a) - rank(b));
   const options = [answer], usedCards = [card];
@@ -199,10 +220,11 @@ function learningQuestion(mode, card, pool, locale, keep = () => true) {
   }
   // Existing reviewed B1 clozes keep their exact vetted sets or change mode.
   if (options.length !== learningRules.optionCount) return null;
-  return { cardId: card.id, mode, prompt, answer, options: shuffle(options), played: false, choiceRev: quizChoiceRevision };
+  return { cardId: card.id, mode, prompt, answer, options: shuffle(options), played: false, choiceRev: quizChoiceRevisionFor(card) };
 }
 
 function setLearningQuestion(unit, card, pool, hasAudio, fallback = false) {
+  if (frenchG2Unavailable(card)) return false;
   const record = unit.records[card.id];
   if (!hasAudio) record.audioUnavailable = true;
   const preferred = shuffle(learningModes.filter(mode => !record.audioUnavailable || !listeningModes.has(mode)));

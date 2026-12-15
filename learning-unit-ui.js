@@ -184,7 +184,7 @@ function localizedLearningUnit() {
   // untranslated meaning questions. Never touch completed answers or progress.
   const meanings = ["wordMeaning", "meaningWord", "listenMeaning"];
   const refresh = (unit, question) => question && !question.unavailable && !unit.feedback &&
-    (question.choiceRev !== quizChoiceRevision || (unit.locale !== locale && meanings.includes(question.mode)));
+    (frenchG2Unavailable(learningCardFor(question.cardId)) || question.choiceRev !== quizChoiceRevisionFor(learningCardFor(question.cardId)) || (unit.locale !== locale && meanings.includes(question.mode)));
   for (let attempt = 0; attempt < 2; attempt++) {
     const saved = activeLearningUnit();
     const finishedElsewhere = saved && !saved.feedback && saved.current &&
@@ -337,6 +337,7 @@ function submitLearningChoice(serial, index) {
   let passed = false;
   const changed = mutateLearningUnit((unit, current) => {
     if (unit?.locale !== MokaLocale.get() || unit?.current?.serial !== serial || !Number.isInteger(index) || index < 0 ||
+        frenchG2Unavailable(learningCardFor(unit?.current?.cardId)) ||
         !applyLearningAnswer(unit, unit.current.options?.[index], Date.now())) return null;
     const id = unit.current.cardId;
     if (unit.records[id].status === "passed" && !unit.replay) {
@@ -373,7 +374,7 @@ function playLearningQuestion(button) {
   const question = before?.current;
   if (!question || before.feedback || !listeningModes.has(question.mode)) return;
   const card = learningCardFor(question.cardId);
-  if (!card) return;
+  if (!card || frenchG2Unavailable(card)) return;
   const accountKey = activeStorageKey;
   function changeAudio(result) {
     if (!learningOpen || accountKey !== activeStorageKey) return;
@@ -425,7 +426,7 @@ function frenchTextCue(card, locale) {
 }
 
 function playNewCardOnce(unit, card) {
-  if (unit.phase !== "cards" || unit.retry || unit.review || !card || document.hidden) return;
+  if (unit.phase !== "cards" || unit.retry || unit.review || !card || frenchG2Unavailable(card) || document.hidden) return;
   if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
   const key = JSON.stringify([unit.id, unit.index, card.id]);
   if (key === lastAutoSpokenIntro) return;
@@ -478,16 +479,18 @@ function renderLearningUnit(unit) {
   const result = unit.feedback;
   let content;
   if (unit.phase === "cards") {
-    content = `<h1 class="unit-intro">${t("cards")} · ${unit.index + 1} / ${total}</h1>${card ? feedback(card, true, locale) + vocabularyAttribution(card) : ""}
+    content = `<h1 class="unit-intro">${t("cards")} · ${unit.index + 1} / ${total}</h1>${card && frenchG2Unavailable(card)
+      ? `<p role="status">${uiText("此词卡暂不出题，已保留原记录。", "This card is paused; previous progress is retained.")}</p>`
+      : card ? feedback(card, true, locale) + vocabularyAttribution(card) : ""}
       ${button("next", "next", "primary")}`;
   } else if (question.unavailable) {
-    content = `<p role="status">${t("noQuestion")}</p>${card ? feedback(card, true, locale) : ""}
+    content = `<p role="status">${t("noQuestion")}</p>${card && !frenchG2Unavailable(card) ? feedback(card, true, locale) : ""}
       ${button("defer", "defer")}`;
   } else if (result) {
     const status = `<p role="status" tabindex="-1" data-unit-feedback class="answer-result ${result.correct ? "answer-success" : "answer-error"}">
       ${t(result.correct ? "correct" : "incorrect")}</p>`;
     content = result.autoAt !== null ? status : `<div class="unit-feedback">${status}
-      ${feedback(card, true, locale)}${vocabularyAttribution(card)}</div>${button("next", "next", "primary")}
+      ${card && !frenchG2Unavailable(card) ? feedback(card, true, locale) + vocabularyAttribution(card) : ""}</div>${button("next", "next", "primary")}
       ${unit.phase === "practice" && !result.correct && unit.records[card.id].errors >= learningRules.deferAfterErrors
         ? button("defer", "defer") : ""}`;
     if (result.autoAt !== null && !document.hidden) {

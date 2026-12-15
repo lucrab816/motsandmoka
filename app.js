@@ -123,7 +123,15 @@ const builtIn = originalCards.map(card => {
   return { ...card, ...replacement, id: card.id };
 }).concat(vocabularyCards.filter(card => !replacedVocabularyIds.has(card.id)), germanSprachgefuehlCards, classroomVocabularyCards, frenchLessonCards);
 builtIn.push(...independentFrenchA1V4, ...independentFrenchA2V03, ...independentFrenchB1R2);
-builtIn.push(...independentFrenchB2R1);
+builtIn.push(...independentFrenchB2R1, ...independentFrenchG2Cards);
+const frenchAdvancedQuizArchive = [...independentFrenchB2R1, ...independentFrenchG2Cards];
+function frenchG2Unavailable(card) {
+  return Boolean(card?.frenchG2Hold || frenchG2InactiveIds.has(card?.id) || (card?.independentFrenchG2 && !independentFrenchG2Enabled));
+}
+function legacyFrenchG2(card) {
+  return independentFrenchG2Enabled && card.language === "fr" && ["C1", "C2"].includes(card.level) &&
+    !card.custom && !card.independentFrenchG2 && card.source !== "课堂词汇" && !card.id.startsWith("fr-classroom-");
+}
 // Internal G1: only change deck membership; keep all persisted IDs untouched.
 const italianG1Archive = new Set();
 const italianG1PreviousLevels = new Map();
@@ -333,6 +341,7 @@ function needsConsolidation(progress, day) {
 }
 
 function canStudy(card) {
+  if (frenchG2Unavailable(card)) return false;
   if (card.custom) return true;
   if (card.language === "it") {
     // Keep unreconciled advanced examples and their review history, but exclude them from new draws.
@@ -374,7 +383,7 @@ function isBeginnerReviewCard(card, history = state.history) {
     Boolean(history[card.id]?.classroomIntro);
 }
 function reviewCardInScope(card, current = state) {
-  return Boolean(card && card.language === current.language &&
+  return Boolean(card && !frenchG2Unavailable(card) && card.language === current.language &&
     (card.language === "de" && !germanCardInScope(card) ? false :
       card.level === current.levels[current.language] || isBeginnerReviewCard(card, current.history)));
 }
@@ -399,6 +408,8 @@ function selections() {
     return progress?.introduced === day && (card.level === level || progress.classroomIntro);
   }).length;
   const reviewCards = scopedCards.filter(card => reviewCardInScope(card));
+  const parkedHistory = scopedCards.filter(card => card.level === level && frenchG2Unavailable(card) &&
+    (state.history[card.id] || state.learningPending[card.id]));
   const reviewedToday = reviewCards.filter(card => {
     const progress = state.history[card.id];
     return Boolean(progress && (progress.consolidatedOn === day ||
@@ -406,20 +417,22 @@ function selections() {
         dayKey(new Date(progress.reviewedAt)) === day)));
   });
   const selected = scopedCards.filter(card => card.level === level &&
-    !italianG1Archive.has(card.id) &&
+    !frenchG2Unavailable(card) && !italianG1Archive.has(card.id) &&
+    (!legacyFrenchG2(card) || state.history[card.id] || state.learningPending[card.id]) &&
     (!legacyFrenchB2(card) || state.history[card.id] || state.learningPending[card.id]) &&
     (!independentFrenchA2Enabled || !legacyFrenchA2(card) || state.history[card.id] || state.learningPending[card.id]) &&
     (!independentFrenchB1Enabled || !legacyFrenchB1(card) || state.history[card.id] || state.learningPending[card.id])).sort((a, b) => Number(Boolean(b.source)) - Number(Boolean(a.source)));
   const studyCards = selected.filter(canStudy);
   const deferred = selected.filter(card => state.learningPending[card.id] && !state.history[card.id] &&
-    (canStudy(card) || (independentFrenchA2Enabled && legacyFrenchA2(card)) ||
+    (canStudy(card) || legacyFrenchG2(card) || (independentFrenchA2Enabled && legacyFrenchA2(card)) ||
       (independentFrenchB1Enabled && legacyFrenchB1(card)) || legacyFrenchB2(card)));
   const eligible = studyCards.filter(card => !state.history[card.id] && !state.learningPending[card.id] &&
     (independentFrenchA2Enabled ? !legacyFrenchA2(card) : !card.independentA2V03) &&
-    (independentFrenchB1Enabled ? !legacyFrenchB1(card) : !card.independentB1R2) && !legacyFrenchB2(card));
+    (independentFrenchB1Enabled ? !legacyFrenchB1(card) : !card.independentB1R2) && !legacyFrenchB2(card) && !legacyFrenchG2(card));
   const eligibleById = new Map(eligible.map(card => [card.id, card]));
   const batchKey = [day, state.language, level].join("/") +
     (state.language === "fr" && level === "B2" ? "/r1" : "") +
+    (state.language === "fr" && independentFrenchG2Enabled && ["C1", "C2"].includes(level) ? "/g2" : "") +
     (independentFrenchA2Enabled && state.language === "fr" && level === "A2" ? "/v03" : "") +
     (independentFrenchB1Enabled && state.language === "fr" && level === "B1" ? "/r2" : "");
   // Keep the existing daily draw for the whole course and stable draws for its filters.
@@ -440,6 +453,7 @@ function selections() {
   return {
     languageCards,
     selected,
+    parkedHistory,
     learned: selected.filter(card => state.history[card.id]),
     pendingConsolidation: reviewCards.filter(card => needsConsolidation(state.history[card.id], day)),
     due: reviewCards.filter(card => isDue(state.history[card.id], day, now.getTime())),
@@ -464,7 +478,7 @@ function germanCardInScope(card) {
 const trainingRoundSize = 10;
 
 function trainingCandidates(learned, excluded = new Set()) {
-  return learned.filter(card => !excluded.has(card.id));
+  return learned.filter(card => !frenchG2Unavailable(card) && !excluded.has(card.id));
 }
 
 function begin(cards) {
@@ -482,9 +496,14 @@ function prepareQuestion() {
   Object.assign(session, { answer: null, mode: "", solution: "", options: [], targetHint: "",
     listening: false, spelling: false, recall: false, cloze: false, unavailable: false });
   if (!card) return;
+  if (frenchG2Unavailable(card)) {
+    session.unavailable = true;
+    return;
+  }
   const locale = MokaLocale.get();
   const meaning = learningMeaning(card, locale).trim();
-  const candidates = card.independentB2R1 ? independentFrenchB2R1 :
+  const candidates = card.independentFrenchG2 ? independentFrenchG2Cards :
+    card.independentB2R1 ? independentFrenchB2R1 :
     card.independentB1R2 ? independentFrenchB1R2 :
     card.independentA2V03 ? independentFrenchA2V03 :
     card.independentA1V4 ? independentFrenchA1V4 : selections().languageCards;
@@ -496,7 +515,9 @@ function prepareQuestion() {
     slot === 2 && meaning ? "meaningWord" : card.picture ? "pictureWord" : "cloze";
   const setSpelling = () => {
     // Don't turn an ambiguous translation into an unfair open-answer question.
-    if (!meaning || cohort.some(other => other.id !== card.id && quizEquivalent(card, other, "meaningWord"))) return false;
+    const openAnswerPool = independentFrenchG2Enabled && (card.independentFrenchG2 || card.independentB2R1)
+      ? frenchAdvancedQuizArchive.filter(other => !frenchG2Unavailable(other)) : cohort;
+    if (!meaning || openAnswerPool.some(other => other.id !== card.id && quizEquivalent(card, other, "meaningWord"))) return false;
     const germanCloze = card.germanCategory && learningCloze(card);
     session.spelling = true;
     session.mode = "spelling";
@@ -537,7 +558,7 @@ function vocabularyAttribution(card) {
 }
 
 function independentA1GenderAttr(card) {
-  if (!card.independentA1V4 && !card.independentA2V03 && !card.independentB1R2 && !card.independentB2R1) return "";
+  if (!card.independentA1V4 && !card.independentA2V03 && !card.independentB1R2 && !card.independentB2R1 && !card.independentFrenchG2) return "";
   const label = { 阳性: "masculine", 阴性: "feminine", 阴性或阳性: "both" }[card.gender];
   return label ? ' data-fr-a1-gender="' + label + '"' : "";
 }
@@ -956,7 +977,7 @@ function renderApp() {
     return;
   }
 
-  const { due, pendingConsolidation, fresh, selected, learned, hasStudyCards, goalReached, deferred, reviewedToday, extraAvailable } = selections();
+  const { due, pendingConsolidation, fresh, selected, learned, hasStudyCards, goalReached, deferred, reviewedToday, extraAvailable, parkedHistory } = selections();
   const resumeReview = hasReviewCheckpoint();
   const regularReviewOpen = resumeReview || due.length > 0 || pendingConsolidation.length > 0;
   const canReplayReview = !regularReviewOpen && reviewedToday.length > 0;
@@ -1020,6 +1041,8 @@ function renderApp() {
       <details class="card" ${unlearned.some(card => card.id === returnWord) ? "open" : ""}><summary>未学过 · ${unlearned.length} 张</summary>
         ${unlearned.length ? unlearned.map(card => dictionaryCard(card)).join("") : '<p class="muted">这个等级没有未学过的词卡。</p>'}
       </details>
+      ${parkedHistory.length ? `<details class="card"><summary>${uiText("暂缓词卡（保留记录）", "Paused cards (progress retained)")}</summary>
+        <ul>${parkedHistory.map(card => `<li lang="fr" id="word-${escapeHtml(card.id)}">${escapeHtml(card.term || uiText("已归档词卡", "Archived card"))}</li>`).join("")}</ul></details>` : ""}
       ${["it","fr"].includes(state.language) ? `<details class="card"><summary>课堂词汇 · ${lessonCards.length} 张</summary>
         ${lessonCards.length ? lessonCards.map(card => dictionaryCard(card, state.history[card.id] ? "已学" : "未学")).join("")
           : '<p class="muted">补充词卡待审校后导入。</p>'}</details>` : ""}
@@ -1165,7 +1188,7 @@ function studyVoice(locale) {
 }
 
 function speak(card, sentence, button) {
-  if (!card || !button) return;
+  if (!card || !button || frenchG2Unavailable(card)) return;
   speakText(sentence ? fullSentence(card) : card.term, card.language, button, 0.9);
 }
 
