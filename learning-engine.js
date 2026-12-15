@@ -95,8 +95,34 @@ for (const [a, b] of spanishQuizPolicy?.blockedPairs ?? []) {
   spanishA1Blocks.get(b).add(a);
 }
 const spanishA1NewIds = new Set(spanishQuizPolicy?.newCardIds ?? []);
+// Reviewed Spanish B1 distractor policy. All pairs are bidirectional; context-only
+// pairs are not treated as synonyms outside cloze (including listenCloze).
+const spanishB1QuizPolicy = typeof spanishB1Reviewed === "undefined" ? null : spanishB1Reviewed;
+const spanishB1ReviewedIds = new Set(spanishB1QuizPolicy?.cardIds ?? []);
+function spanishB1BlockMap(pairs) {
+  const map = new Map();
+  for (const [a, b] of pairs ?? []) {
+    if (!spanishB1ReviewedIds.has(a) || !spanishB1ReviewedIds.has(b)) continue;
+    for (const [id, other] of [[a, b], [b, a]]) {
+      if (!map.has(id)) map.set(id, new Set());
+      map.get(id).add(other);
+    }
+  }
+  return map;
+}
+const spanishB1Blocks = spanishB1BlockMap(spanishB1QuizPolicy?.blockedPairs);
+const spanishB1ClozeBlocks = spanishB1BlockMap(spanishB1QuizPolicy?.clozeBlockedPairs);
+function spanishB1CardReady(card) {
+  return Boolean(card?.independentSpanishB1 && card.language === "es" && card.level === "B1" && spanishB1ReviewedIds.has(card.id));
+}
+function spanishB1PairBlocked(a, b, mode) {
+  return spanishB1CardReady(a) && spanishB1CardReady(b) && (
+    spanishB1Blocks.get(a.id)?.has(b.id) ||
+    ((mode === "cloze" || mode === "listenCloze") && spanishB1ClozeBlocks.get(a.id)?.has(b.id)));
+}
 const quizChoiceRevision = 1;
 function quizChoiceRevisionFor(card) {
+  if (card?.independentSpanishB1) return 4;
   if (card?.independentSpanishA1) return 3;
   return independentFrenchG2Enabled && (card?.independentB2R1 || card?.independentFrenchG2)
     ? 2 : quizChoiceRevision;
@@ -165,7 +191,7 @@ function quizIdentity(card) {
 }
 const quizIntersects = (left, right) => [...left].some(key => right.has(key));
 function quizEquivalent(a, b, mode) {
-  if (a.id === b.id || italianReviewedBlocks.get(a.id)?.has(b.id) ||
+  if (a.id === b.id || spanishB1PairBlocked(a, b, mode) || italianReviewedBlocks.get(a.id)?.has(b.id) ||
       (a.independentSpanishA1 && b.independentSpanishA1 &&
       spanishA1Blocks.get(a.id)?.has(b.id))) return true;
   const left = quizIdentity(a), right = quizIdentity(b);
@@ -177,7 +203,8 @@ function quizEquivalent(a, b, mode) {
     [...right.labels].some(key => left.risk.has(a.language + "/" + key)) ||
     [...left.labels].some(key => right.risk.has(b.language + "/" + key)) ||
     quizIntersects(left.zh, right.zh) || quizIntersects(left.en, right.en) ||
-    ((listeningModes.has(mode) || (independentFrenchG2Enabled && mode === "cloze" &&
+    ((listeningModes.has(mode) || (mode === "cloze" && spanishB1CardReady(a) && spanishB1CardReady(b)) ||
+      (independentFrenchG2Enabled && mode === "cloze" &&
       (a.independentFrenchG2 || a.independentB2R1 || b.independentFrenchG2 || b.independentB2R1))) &&
       Boolean(left.ipa && left.ipa === right.ipa)) ||
     (mode === "pictureWord" && Boolean(left.picture && left.picture === right.picture)) ||
@@ -185,12 +212,14 @@ function quizEquivalent(a, b, mode) {
 }
 function quizCohort(card, candidate) {
   return card.language === candidate.language && !frenchG2Unavailable(candidate) &&
+    Boolean(card.independentSpanishB1) === Boolean(candidate.independentSpanishB1) &&
+    (!card.independentSpanishB1 || (spanishB1CardReady(card) && spanishB1CardReady(candidate))) &&
     (!(card.independentFrenchG2 || card.independentItalianAdvanced) || card.level === candidate.level) &&
     ["independentA1V4", "independentA2V03", "independentB1R2", "independentB2R1", "independentFrenchG2", "independentItalianAdvanced"]
     .every(flag => Boolean(card[flag]) === Boolean(candidate[flag]));
 }
 function learningQuestion(mode, card, pool, locale, keep = () => true) {
-  if (frenchG2Unavailable(card)) return null;
+  if (frenchG2Unavailable(card) || (card.independentSpanishB1 && !spanishB1CardReady(card))) return null;
   const meaning = item => learningMeaning(item, locale);
   const wantsMeaning = mode === "wordMeaning" || mode === "listenMeaning";
   const optionText = mode === "cloze" ? item => learningCloze(item)?.answer || item.term
