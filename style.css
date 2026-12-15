@@ -247,7 +247,9 @@ body:has(nav:not([hidden]) button[aria-current="page"]:not([data-page="today"]))
 .unit-card .unit-intro{font:500 15px/1.5 system-ui,sans-serif;opacity:.8}
 .unit-card .unit-heading{font:500 18px/1.4 system-ui,sans-serif;color:#786F82}
 .unit-card .prompt{overflow-wrap:anywhere;font-family:system-ui,sans-serif}
-.unit-card .card-source a{opacity:.8}
+.card-source{margin:8px 0 0;font:400 12px/1.5 system-ui,sans-serif;color:#5f556c;overflow-wrap:anywhere}
+.card-source-line{display:block}
+.card-source a{color:inherit;text-decoration:underline;text-underline-offset:2px}
 .unit-hint summary,.unit-hint p{font-size:15px;opacity:.8}
 .unit-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:18px 0}
 .unit-stats>div{background:#f1ebf8;border-radius:12px;padding:12px;min-width:0}

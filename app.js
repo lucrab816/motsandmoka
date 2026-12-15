@@ -586,10 +586,44 @@ function wordAudioButton(card) {
   return `<button type="button" data-say="${escapeHtml(card.id)}" aria-label="播放 ${escapeHtml(card.term)} 的发音" class="word-play"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><path d="M6 4Q6 2 8 3L21 11Q23 12 21 13L8 21Q6 22 6 20Z"/></svg></button>`;
 }
 
-function vocabularyAttribution(card) {
-  if (card.source === "KELLY") return '<p class="card-source"><small><a href="https://ssharoff.github.io/kelly/">KELLY</a> · <a href="https://creativecommons.org/licenses/by-nc-sa/2.0/">CC BY-NC-SA 2.0</a></small></p>';
-  if (card.source === "FLELex") return '<p class="card-source"><small><a href="https://cental.uclouvain.be/cefrlex/flelex/download/">FLELex · CC BY-NC-SA 4.0</a></small></p>';
-  return "";
+// Display-only provenance: retain legacy source, identity and level data as-is.
+const vocabularySourceRegistry = new Map([
+  ["KELLY", { link: "https://ssharoff.github.io/kelly/", license: "CC BY-NC-SA 2.0",
+    licenseLink: "https://creativecommons.org/licenses/by-nc-sa/2.0/", regraded: true }],
+  ["FLELex", { link: "https://cental.uclouvain.be/cefrlex/flelex/download/", license: "CC BY-NC-SA 4.0",
+    licenseLink: "https://creativecommons.org/licenses/by-nc-sa/4.0/" }]
+]);
+// This list is verified by the published datasets, not by a language, a level or a card's spelling.
+// Future reviewed imports may explicitly supply sourceProvenance: "verified-original".
+const verifiedOriginalVocabularyIds = new Set([
+  ...importedItalianAdvancedCards, ...independentItalianAdvanced, ...independentSpanishA1,
+  ...independentFrenchA1V4, ...independentFrenchA2V03, ...independentFrenchB1R2,
+  ...independentFrenchB2R1, ...independentFrenchG2Cards
+].filter(card => card.source === "Mots & Moka").map(card => card.id));
+
+function vocabularyAttribution(card, locale = state.meaningLocale) {
+  if (card.custom) return "";
+  const english = locale === "en";
+  const l = (zh, en) => english ? en : zh;
+  const source = typeof card.source === "string" ? card.source.trim() : "";
+  const entry = vocabularySourceRegistry.get(source);
+  const row = (key, value) => `<span class="card-source-line"><span>${key}</span> ${value}</span>`;
+  const link = (url, label) => `<a href="${url}">${escapeHtml(label)}</a>`;
+  const container = (kind, body) => `<p class="card-source" data-provenance="${kind}" lang="${english ? "en" : "zh-CN"}">${body}</p>`;
+  if (entry) {
+    const grading = entry.regraded ? l("Mots &amp; Moka · 自主分级", "Mots &amp; Moka · Independently graded") : "";
+    const header = grading ? `<span class="card-source-line">${grading}</span>` : "";
+    const cardEditor = row(l("词卡整理：", "Card editing:"), "Mots &amp; Moka");
+    return container("third-party", header + row(l("词表来源：", "Word list:"), `${link(entry.link, source)} · ${link(entry.licenseLink, entry.license)}`) + cardEditor);
+  }
+  if (source === "Mots & Moka" &&
+      (verifiedOriginalVocabularyIds.has(card.id) || card.sourceProvenance === "verified-original")) {
+    return container("original", l("Mots &amp; Moka · 自主词库", "Mots &amp; Moka · Original vocabulary"));
+  }
+  if (source === "课堂词汇") return container("classroom", l("课堂词汇", "Classroom vocabulary"));
+  return container("unverified", source
+    ? row(l("资料标注：", "Source label:"), `${escapeHtml(source)} · ${l("来源待核实", "provenance unverified")}`)
+    : l("来源未标注", "Source not recorded"));
 }
 
 function independentA1GenderAttr(card) {
@@ -632,7 +666,7 @@ function feedback(card, showWord = true, locale = state.meaningLocale) {
     <p class="card-meaning">${meanings.join(" · ")}</p>
     <div class="example"><div class="flex example-original"><p lang="${card.language}">${escapeHtml(fullSentence(card))}</p><button type="button" class="example-play" data-sentence="${escapeHtml(card.id)}" aria-label="${english ? "Play example" : "播放例句"}"></button></div>
     ${translations.map(text => `<p class="muted example-translation">${text}</p>`).join("")}</div>
-    ${note ? `<p class="muted">${escapeHtml(note)}</p>` : ""}`;
+    ${note ? `<p class="muted">${escapeHtml(note)}</p>` : ""}${vocabularyAttribution(card, locale)}`;
 }
 
 function levelOptions(language) {
