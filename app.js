@@ -482,7 +482,8 @@ function selections() {
     : languageCards;
   const seenToday = languageCards.filter(card => {
     const progress = state.history[card.id];
-    return progress?.introduced === day && (card.level === level || progress.classroomIntro);
+    // Classroom words are reviewable, but do not shorten a vocabulary session.
+    return progress?.introduced === day && card.level === level && !progress.classroomIntro;
   }).length;
   const reviewCards = scopedCards.filter(card => reviewCardInScope(card));
   const parkedHistory = scopedCards.filter(card => card.level === level && frenchG2Unavailable(card) &&
@@ -516,7 +517,7 @@ function selections() {
   const drawKey = state.language !== "de" || state.germanModule === "all" ? batchKey
     : `${batchKey}/${state.germanModule}/${state.germanModule === "sprachgefuehl" ? state.germanCategory : "all"}`;
   state.dailyDraws ??= {};
-  // The target sizes the daily vocabulary batch. Classroom completions can exceed it.
+  // The target is for vocabulary study; classroom completions still enter review.
   const remaining = Math.max(0, state.dailyGoal - seenToday);
   const savedDraw = state.dailyDraws[drawKey] ?? [];
   const pending = savedDraw.filter(id => eligibleById.has(id));
