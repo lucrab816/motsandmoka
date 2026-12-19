@@ -7,7 +7,13 @@ const spanishA2Available = typeof spanishA2CardReady === "function" &&
   spanishA2Reviewed.blockedPairs?.length === 137 && spanishA2Reviewed.clozeBlockedPairs?.length === 1204 &&
   new Set(spanishA2Cards.map(row => row.candidate_id)).size === 1602 &&
   spanishA2Cards.every(row => spanishA2CardReady({id: row.candidate_id, level: row.level, language: "es", independentSpanishA2: true}));
-const courseLevels = { fr: levels, it: levels, de: ["C2"], es: spanishA2Available ? ["A1", "A2", "B1"] : ["A1", "B1"] };
+const spanishB2Available = typeof spanishB2CardReady === "function" &&
+  typeof spanishB2Cards !== "undefined" && spanishB2Cards.length === 1511 &&
+  typeof spanishB2Reviewed !== "undefined" && spanishB2Reviewed.cardIds?.length === 1511 &&
+  spanishB2Reviewed.pairs?.length === 357 && new Set(spanishB2Reviewed.cardIds).size === 1511 &&
+  new Set(spanishB2Cards.map(row => row.candidate_id)).size === 1511 &&
+  spanishB2Cards.every(row => spanishB2CardReady({id: row.candidate_id, level: row.level, language: "es", independentSpanishB2: true}));
+const courseLevels = { fr: levels, it: levels, de: ["C2"], es: ["A1", ...(spanishA2Available ? ["A2"] : []), "B1", ...(spanishB2Available ? ["B2"] : [])] };
 const speechLocales = { fr: "fr-FR", it: "it-IT", de: "de-DE", es: "es-ES" };
 const uiText = MokaLocale.t;
 const interfaceLocaleToggle = document.querySelector("#interface-locale-toggle");
@@ -173,6 +179,18 @@ const independentSpanishA2 = (spanishA2Available ? spanishA2Cards : []).map(row 
   number: row.number
 }));
 builtIn.push(...independentSpanishA2);
+const independentSpanishB2 = (spanishB2Available ? spanishB2Cards : []).map(row => ({
+  ...vocabularyCard(row, row.candidate_id, "Mots & Moka", "es"),
+  independentSpanishB2: true,
+  term: spanishA1DisplayTerm(row),
+  pos: ({pronominal_verb: "verb", expression: "phrase"})[row.pos] ?? row.pos,
+  ipa: row.ipa.replace(/^\/(.*)\/$/u, "$1"),
+  example: row.example,
+  number: row.number
+}));
+builtIn.push(...independentSpanishB2);
+const spanishB2OpenAnswerArchive = [...independentSpanishA1, ...independentSpanishA2, ...independentSpanishB1, ...independentSpanishB2];
+
 const independentItalianAdvanced = (typeof italianAdvancedReviewed === "undefined" ? [] : italianAdvancedReviewed.cards).map(row => ({
   ...vocabularyCard(row, row.candidate_id, "Mots & Moka", "it"),
   independentItalianAdvanced: true,
@@ -565,6 +583,7 @@ function prepareQuestion() {
     card.independentSpanishA1 ? independentSpanishA1 :
     card.independentSpanishB1 ? independentSpanishB1 :
     card.independentSpanishA2 ? independentSpanishA2 :
+    card.independentSpanishB2 ? independentSpanishB2 :
     card.independentFrenchG2 ? independentFrenchG2Cards :
     card.independentB2R1 ? independentFrenchB2R1 :
     card.independentB1R2 ? independentFrenchB1R2 :
@@ -580,7 +599,8 @@ function prepareQuestion() {
     // Don't turn an ambiguous translation into an unfair open-answer question.
     const openAnswerPool = independentFrenchG2Enabled && (card.independentFrenchG2 || card.independentB2R1)
       ? frenchAdvancedQuizArchive.filter(other => !frenchG2Unavailable(other))
-      : card.independentItalianAdvanced ? builtIn.filter(other => other.language === "it" && ["C1", "C2"].includes(other.level)) : cohort;
+      : card.independentItalianAdvanced ? builtIn.filter(other => other.language === "it" && ["C1", "C2"].includes(other.level))
+      : card.independentSpanishB2 ? spanishB2OpenAnswerArchive : cohort;
     if (!meaning || openAnswerPool.some(other => other.id !== card.id && quizEquivalent(card, other, "meaningWord"))) return false;
     const germanCloze = card.germanCategory && learningCloze(card);
     session.spelling = true;
@@ -625,7 +645,7 @@ const vocabularySourceRegistry = new Map([
 // This list is verified by the published datasets, not by a language, a level or a card's spelling.
 // Future reviewed imports may explicitly supply sourceProvenance: "verified-original".
 const verifiedOriginalVocabularyIds = new Set([
-  ...importedItalianAdvancedCards, ...independentItalianAdvanced, ...independentSpanishA1, ...independentSpanishB1, ...independentSpanishA2,
+  ...importedItalianAdvancedCards, ...independentItalianAdvanced, ...independentSpanishA1, ...independentSpanishB1, ...independentSpanishA2, ...independentSpanishB2,
   ...independentFrenchA1V4, ...independentFrenchA2V03, ...independentFrenchB1R2,
   ...independentFrenchB2R1, ...independentFrenchG2Cards
 ].filter(card => card.source === "Mots & Moka").map(card => card.id));
@@ -656,7 +676,7 @@ function vocabularyAttribution(card, locale = state.meaningLocale) {
 }
 
 function independentA1GenderAttr(card) {
-  if (!card.independentA1V4 && !card.independentA2V03 && !card.independentB1R2 && !card.independentB2R1 && !card.independentFrenchG2 && !card.independentSpanishA1 && !card.independentSpanishB1 && !card.independentSpanishA2) return "";
+  if (!card.independentA1V4 && !card.independentA2V03 && !card.independentB1R2 && !card.independentB2R1 && !card.independentFrenchG2 && !card.independentSpanishA1 && !card.independentSpanishB1 && !card.independentSpanishA2 && !card.independentSpanishB2) return "";
   const label = { 阳性: "masculine", 阴性: "feminine", 阴性或阳性: "both" }[card.gender];
   return label ? ' data-fr-a1-gender="' + label + '"' : "";
 }
@@ -703,11 +723,35 @@ function levelOptions(language) {
     `<option ${level === state.levels[language] ? "selected" : ""}>${level}</option>`).join("");
 }
 
+const welcomeKey = "mots-moka-welcome-v1";
+let welcomeComplete = false;
+try { welcomeComplete = localStorage.getItem(welcomeKey) === "1"; } catch {}
+
+function renderWelcome() {
+  navigation.hidden = true;
+  view.innerHTML = `<section class="card welcome-card" aria-labelledby="welcome-title">
+    <img class="welcome-mascot" src="assets/moka-mascot.png" alt="">
+    <h1 id="welcome-title" tabindex="-1"><span lang="zh-CN">欢迎来到 Mots &amp; Moka</span>
+      <span class="welcome-en" lang="en">Welcome to Mots &amp; Moka</span></h1>
+    <div class="welcome-copy">
+      <p lang="zh-CN">挑一门想学的语言，每天翻几张词卡、听听发音就好。剩下的复习交给我们，快忘了会提醒你。</p>
+      <p lang="en">Just grab a language and flip a few cards a day. Every word comes with audio and an example, and we'll nudge you right before it slips away.</p>
+    </div>
+    <fieldset class="welcome-language">
+      <legend><span lang="zh-CN">选择界面语言</span><span aria-hidden="true"> · </span><span lang="en">Choose your interface language</span></legend>
+      <div class="welcome-actions">
+        <button type="button" class="primary" data-welcome-locale="zh" lang="zh-CN">中文</button>
+        <button type="button" class="primary" data-welcome-locale="en" lang="en">English</button>
+      </div>
+    </fieldset>
+  </section>`;
+}
+
 function renderPlan() {
   const firstVisit = !state.setupComplete;
   navigation.hidden = true;
   view.innerHTML = `<section class="card hero plan">
-    <h1>${firstVisit ? "制定你的学习计划" : "学习设置"}</h1>
+    <h1 id="study-plan-title" tabindex="-1">${firstVisit ? "制定你的学习计划" : "学习设置"}</h1>
     <form id="learning-plan">
       <label class="field">学习语言
         <select name="language" required>${Object.entries(languages).map(([id, name]) =>
@@ -1071,6 +1115,10 @@ function renderApp() {
     view.innerHTML = `<p class="muted" role="status">${escapeHtml(message)}</p>`;
     return;
   }
+  if (!state.setupComplete && !welcomeComplete && !Object.keys(state.history).length) {
+    renderWelcome();
+    return;
+  }
   if (!state.setupComplete || editingPlan) {
     renderPlan();
     return;
@@ -1420,6 +1468,19 @@ for (const button of interfaceLocaleButtons) {
 document.addEventListener("click", event => {
   const button = event.target.closest("button");
   if (!button) return;
+  const welcomeLocale = button.dataset.welcomeLocale;
+  if ((welcomeLocale === "zh" || welcomeLocale === "en") && view.contains(button) &&
+      !state.setupComplete && !checkingAccount && !accountPlanStatus) {
+    welcomeComplete = true;
+    try { localStorage.setItem(welcomeKey, "1"); } catch {}
+    editingPlan = false;
+    MokaLocale.set(welcomeLocale);
+    state.meaningLocale = MokaLocale.get();
+    render();
+    view.querySelector("#study-plan-title")?.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+    return;
+  }
   const { level, plan, page: target, start, study: studyMode, option, say, sentence, verbCard, verbLookup, verbAudio, spellingKey } = button.dataset;
   const { unit, unitChoice, unitSerial } = button.dataset;
   if (unit === "report" && activeLearningUnit()?.phase === "complete") {

@@ -209,7 +209,7 @@ function localizedLearningUnit() {
       const pool = learningPool();
       const audio = Boolean(window.speechSynthesis && window.SpeechSynthesisUtterance);
       const mode = question.mode === "listenCloze" ? "cloze" : question.mode;
-      const sameMode = card && (!listeningModes.has(question.mode) || audio) && learningQuestion(mode, card, pool, locale);
+      const sameMode = card && (!listeningModes.has(question.mode) || audio) && learningQuestion(mode, card, pool, locale, undefined, card.independentSpanishB2 ? question.mode : mode);
       unit.serial = Math.max(unit.serial ?? 0, question.serial ?? 0);
       if (sameMode) {
         unit.current = { ...sameMode, mode: question.mode, serial: ++unit.serial,
