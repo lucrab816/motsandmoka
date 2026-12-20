@@ -13,7 +13,19 @@ const spanishB2Available = typeof spanishB2CardReady === "function" &&
   spanishB2Reviewed.pairs?.length === 357 && new Set(spanishB2Reviewed.cardIds).size === 1511 &&
   new Set(spanishB2Cards.map(row => row.candidate_id)).size === 1511 &&
   spanishB2Cards.every(row => spanishB2CardReady({id: row.candidate_id, level: row.level, language: "es", independentSpanishB2: true}));
-const courseLevels = { fr: levels, it: levels, de: ["C2"], es: ["A1", ...(spanishA2Available ? ["A2"] : []), "B1", ...(spanishB2Available ? ["B2"] : [])] };
+const spanishC1Available = typeof spanishC1CardReady === "function" &&
+  typeof spanishC1Cards !== "undefined" && spanishC1Cards.length === 710 &&
+  typeof spanishC1Reviewed !== "undefined" && spanishC1Reviewed.ids.length === 710 &&
+  spanishC1Reviewed.pairs.length === 400 &&
+  new Set(spanishC1Cards.map(row => row.candidate_id)).size === 710 &&
+  spanishC1Cards.every(row => spanishC1CardReady({id: row.candidate_id, level: row.level, language: "es", independentSpanishC1: true}));
+const spanishC2Available = typeof spanishC2CardReady === "function" &&
+  typeof spanishC2Cards !== "undefined" && spanishC2Cards.length === 447 &&
+  typeof spanishC2Reviewed !== "undefined" && spanishC2Reviewed.ids.length === 447 &&
+  spanishC2Reviewed.pairs.length === 220 &&
+  new Set(spanishC2Cards.map(row => row.candidate_id)).size === 447 &&
+  spanishC2Cards.every(row => spanishC2CardReady({id: row.candidate_id, level: row.level, language: "es", independentSpanishC2: true}));
+const courseLevels = { fr: levels, it: levels, de: ["C2"], es: ["A1", ...(spanishA2Available ? ["A2"] : []), "B1", ...(spanishB2Available ? ["B2"] : []), ...(spanishC1Available ? ["C1"] : []), ...(spanishC2Available ? ["C2"] : [])] };
 const speechLocales = { fr: "fr-FR", it: "it-IT", de: "de-DE", es: "es-ES" };
 const uiText = MokaLocale.t;
 const interfaceLocaleToggle = document.querySelector("#interface-locale-toggle");
@@ -189,6 +201,28 @@ const independentSpanishB2 = (spanishB2Available ? spanishB2Cards : []).map(row 
   number: row.number
 }));
 builtIn.push(...independentSpanishB2);
+const independentSpanishC1 = (spanishC1Available ? spanishC1Cards : []).map(row => ({
+  ...vocabularyCard(row, row.candidate_id, "Mots & Moka", "es"),
+  independentSpanishC1: true,
+  term: spanishA1DisplayTerm(row),
+  pos: ({pronominal_verb: "verb", expression: "phrase"})[row.pos] ?? row.pos,
+  ipa: row.ipa.replace(/^\/(.*)\/$/u, "$1"),
+  example: row.example,
+  number: row.number
+}));
+builtIn.push(...independentSpanishC1);
+const independentSpanishC2 = (spanishC2Available ? spanishC2Cards : []).map(row => ({
+  ...vocabularyCard(row, row.candidate_id, "Mots & Moka", "es"),
+  independentSpanishC2: true,
+  term: spanishA1DisplayTerm(row),
+  pos: ({pronominal_verb: "verb", expression: "phrase"})[row.pos] ?? row.pos,
+  ipa: row.ipa.replace(/^\/(.*)\/$/u, "$1"),
+  example: row.example,
+  number: row.number
+}));
+builtIn.push(...independentSpanishC2);
+const spanishC1OpenAnswerArchive = [...independentSpanishA1, ...independentSpanishA2, ...independentSpanishB1, ...independentSpanishB2, ...independentSpanishC1];
+const spanishC2OpenAnswerArchive = [...spanishC1OpenAnswerArchive, ...independentSpanishC2];
 const spanishB2OpenAnswerArchive = [...independentSpanishA1, ...independentSpanishA2, ...independentSpanishB1, ...independentSpanishB2];
 
 const independentItalianAdvanced = (typeof italianAdvancedReviewed === "undefined" ? [] : italianAdvancedReviewed.cards).map(row => ({
@@ -584,6 +618,8 @@ function prepareQuestion() {
     card.independentSpanishA1 ? independentSpanishA1 :
     card.independentSpanishB1 ? independentSpanishB1 :
     card.independentSpanishA2 ? independentSpanishA2 :
+    card.independentSpanishC2 ? independentSpanishC2 :
+    card.independentSpanishC1 ? independentSpanishC1 :
     card.independentSpanishB2 ? independentSpanishB2 :
     card.independentFrenchG2 ? independentFrenchG2Cards :
     card.independentB2R1 ? independentFrenchB2R1 :
@@ -601,7 +637,7 @@ function prepareQuestion() {
     const openAnswerPool = independentFrenchG2Enabled && (card.independentFrenchG2 || card.independentB2R1)
       ? frenchAdvancedQuizArchive.filter(other => !frenchG2Unavailable(other))
       : card.independentItalianAdvanced ? builtIn.filter(other => other.language === "it" && ["C1", "C2"].includes(other.level))
-      : card.independentSpanishB2 ? spanishB2OpenAnswerArchive : cohort;
+      : card.independentSpanishC2 ? spanishC2OpenAnswerArchive : card.independentSpanishC1 ? spanishC1OpenAnswerArchive : card.independentSpanishB2 ? spanishB2OpenAnswerArchive : cohort;
     if (!meaning || openAnswerPool.some(other => other.id !== card.id && quizEquivalent(card, other, "meaningWord"))) return false;
     const germanCloze = card.germanCategory && learningCloze(card);
     session.spelling = true;
@@ -646,7 +682,7 @@ const vocabularySourceRegistry = new Map([
 // This list is verified by the published datasets, not by a language, a level or a card's spelling.
 // Future reviewed imports may explicitly supply sourceProvenance: "verified-original".
 const verifiedOriginalVocabularyIds = new Set([
-  ...importedItalianAdvancedCards, ...independentItalianAdvanced, ...independentSpanishA1, ...independentSpanishB1, ...independentSpanishA2, ...independentSpanishB2,
+  ...importedItalianAdvancedCards, ...independentItalianAdvanced, ...independentSpanishA1, ...independentSpanishB1, ...independentSpanishA2, ...independentSpanishB2, ...independentSpanishC1, ...independentSpanishC2,
   ...independentFrenchA1V4, ...independentFrenchA2V03, ...independentFrenchB1R2,
   ...independentFrenchB2R1, ...independentFrenchG2Cards
 ].filter(card => card.source === "Mots & Moka").map(card => card.id));
@@ -677,7 +713,7 @@ function vocabularyAttribution(card, locale = state.meaningLocale) {
 }
 
 function independentA1GenderAttr(card) {
-  if (!card.independentA1V4 && !card.independentA2V03 && !card.independentB1R2 && !card.independentB2R1 && !card.independentFrenchG2 && !card.independentSpanishA1 && !card.independentSpanishB1 && !card.independentSpanishA2 && !card.independentSpanishB2) return "";
+  if (!card.independentA1V4 && !card.independentA2V03 && !card.independentB1R2 && !card.independentB2R1 && !card.independentFrenchG2 && !card.independentSpanishA1 && !card.independentSpanishB1 && !card.independentSpanishA2 && !card.independentSpanishB2 && !card.independentSpanishC1 && !card.independentSpanishC2) return "";
   const label = { 阳性: "masculine", 阴性: "feminine", 阴性或阳性: "both" }[card.gender];
   return label ? ' data-fr-a1-gender="' + label + '"' : "";
 }
