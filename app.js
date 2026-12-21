@@ -26,7 +26,8 @@ const spanishC2Available = typeof spanishC2CardReady === "function" &&
   new Set(spanishC2Cards.map(row => row.candidate_id)).size === 447 &&
   spanishC2Cards.every(row => spanishC2CardReady({id: row.candidate_id, level: row.level, language: "es", independentSpanishC2: true}));
 const germanA1A2Available = typeof germanA1A2Ready === "function" && germanA1A2Ready();
-const courseLevels = { fr: levels, it: levels, de: germanA1A2Available ? ["A1", "A2", "C2"] : ["C2"], es: ["A1", ...(spanishA2Available ? ["A2"] : []), "B1", ...(spanishB2Available ? ["B2"] : []), ...(spanishC1Available ? ["C1"] : []), ...(spanishC2Available ? ["C2"] : [])] };
+const germanB1B2Available = germanA1A2Available && typeof germanB1B2Ready === "function" && germanB1B2Ready();
+const courseLevels = { fr: levels, it: levels, de: germanA1A2Available ? ["A1", "A2", ...(germanB1B2Available ? ["B1", "B2"] : []), "C2"] : ["C2"], es: ["A1", ...(spanishA2Available ? ["A2"] : []), "B1", ...(spanishB2Available ? ["B2"] : []), ...(spanishC1Available ? ["C1"] : []), ...(spanishC2Available ? ["C2"] : [])] };
 const speechLocales = { fr: "fr-FR", it: "it-IT", de: "de-DE", es: "es-ES" };
 const uiText = MokaLocale.t;
 const interfaceLocaleToggle = document.querySelector("#interface-locale-toggle");
@@ -259,7 +260,7 @@ if (typeof italianG1Internal !== "undefined") {
     }
   }
 }
-const independentGermanA1A2 = (germanA1A2Available ? germanA1A2Release.cards : []).map(row => ({
+const independentGermanA1A2 = [...(germanA1A2Available ? germanA1A2Release.cards : []), ...(germanB1B2Available ? germanB1B2Review.cards : [])].map(row => ({
   ...vocabularyCard(row, row.candidate_id, "Mots & Moka", "de"),
   independentGermanA1A2: true,
   ipa: row.ipa.replace(/^\/(.*)\/$/u, "$1"),
@@ -644,6 +645,7 @@ function prepareQuestion() {
     slot === 2 && meaning ? "meaningWord" : card.picture ? "pictureWord" : "cloze";
   const setSpelling = () => {
     // Don't turn an ambiguous translation into an unfair open-answer question.
+    if (germanB1B2Special(card)) return false;
     const openAnswerPool = card.independentGermanA1A2 ? independentGermanA1A2 :
       independentFrenchG2Enabled && (card.independentFrenchG2 || card.independentB2R1)
       ? frenchAdvancedQuizArchive.filter(other => !frenchG2Unavailable(other))

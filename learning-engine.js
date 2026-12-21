@@ -243,6 +243,28 @@ function germanA1A2Ready() {
     d.allPairs.length === 325 && d.clozePairs.length === 931 &&
     [...d.allPairs, ...d.clozePairs].every(([a,b]) => a !== b && germanA1A2Ids.has(a) && germanA1A2Ids.has(b)));
 }
+const germanB1B2Policy = typeof germanB1B2Review === "undefined" ? null : germanB1B2Review;
+const germanB1B2Ids = new Set(germanB1B2Policy?.cards?.map(row => row.candidate_id) ?? []);
+function germanB1B2Ready() {
+  const d = germanB1B2Policy;
+  const ids = new Set([...germanA1A2Ids, ...germanB1B2Ids]);
+  return Boolean(d && ids.size === 4499 && germanB1B2Ids.size === 2385 && d.cards.length === 2385 &&
+    d.cards.filter(c => c.level==="B1").length===1092 && d.cards.filter(c => c.level==="B2").length===1293 &&
+    d.pairs.length===1331 && new Set(d.pairs.map(([a,b])=>[a,b].sort().join("/"))).size===1331 &&
+    d.pairs.every(([a,b])=>a!==b && ids.has(a) && ids.has(b)) &&
+    Object.keys(d.special).length===83 && Object.keys(d.special).every(id=>germanB1B2Ids.has(id)));
+}
+const germanB1B2Active = germanA1A2Ready() && germanB1B2Ready();
+const germanB1B2Risk = new Map();
+for (const [a,b] of germanB1B2Active ? germanB1B2Policy.pairs : []) {
+  for (const [id,peer] of [[a,b],[b,a]]) {
+    if (!germanB1B2Risk.has(id)) germanB1B2Risk.set(id,new Set());
+    germanB1B2Risk.get(id).add(peer);
+  }
+}
+function germanB1B2Special(card) {
+  return Boolean(germanB1B2Active && card?.independentGermanA1A2 && Object.hasOwn(germanB1B2Policy.special,card.id));
+}
 const germanA1A2AllBlocks = new Map(), germanA1A2ClozeBlocks = new Map();
 for (const [map,pairs] of [[germanA1A2AllBlocks,germanA1A2Policy?.allPairs],[germanA1A2ClozeBlocks,germanA1A2Policy?.clozePairs]]) {
   for (const [a,b] of pairs ?? []) {
@@ -258,12 +280,12 @@ function germanA1A2IsCloze(mode) {
 }
 function germanA1A2PairBlocked(a,b,mode) {
   return Boolean(a?.independentGermanA1A2 && b?.independentGermanA1A2 &&
-    (germanA1A2AllBlocks.get(a.id)?.has(b.id) ||
+    (germanB1B2Risk.get(a.id)?.has(b.id) || germanA1A2AllBlocks.get(a.id)?.has(b.id) ||
       (germanA1A2IsCloze(mode) && germanA1A2ClozeBlocks.get(a.id)?.has(b.id))));
 }
 function germanA1A2OptionBlocks(card,mode,optionText) {
   if (!card.independentGermanA1A2) return new Set();
-  return new Set([...(germanA1A2AllBlocks.get(card.id) ?? []),
+  return new Set([...(germanB1B2Risk.get(card.id) ?? []), ...(germanA1A2AllBlocks.get(card.id) ?? []),
     ...(germanA1A2IsCloze(mode) ? germanA1A2ClozeBlocks.get(card.id) ?? [] : [])]
     .flatMap(id => {
       const other = builtInById.get(id);
@@ -272,7 +294,7 @@ function germanA1A2OptionBlocks(card,mode,optionText) {
 }
 const quizChoiceRevision = 1;
 function quizChoiceRevisionFor(card) {
-  if (card?.independentGermanA1A2) return 9;
+  if (card?.independentGermanA1A2) return germanB1B2Active ? 10 : 9;
   if (card?.independentSpanishC2) return 8;
   if (card?.independentSpanishC1) return 7;
   if (card?.independentSpanishB2) return 6;
