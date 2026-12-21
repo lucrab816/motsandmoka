@@ -231,8 +231,48 @@ function spanishC2OptionBlocks(card, optionText) {
     return other && spanishC2PairBlocked(card,other) ? [quizLabelKey(optionText(other))] : [];
   }).filter(Boolean));
 }
+// Review scope follows the adjudicated German risk table: same-risk cards are
+// blocked both ways, but context-only alternatives are not treated as synonyms.
+const germanA1A2Policy = typeof germanA1A2Release === "undefined" ? null : germanA1A2Release;
+const germanA1A2Ids = new Set(germanA1A2Policy?.cards?.map(row => row.candidate_id) ?? []);
+function germanA1A2Ready() {
+  const d = germanA1A2Policy;
+  return Boolean(d && germanA1A2Ids.size === 2114 && d.cards.length === 2114 &&
+    d.cards.filter(c => c.level === "A1").length === 932 &&
+    d.cards.filter(c => c.level === "A2").length === 1182 &&
+    d.allPairs.length === 325 && d.clozePairs.length === 931 &&
+    [...d.allPairs, ...d.clozePairs].every(([a,b]) => a !== b && germanA1A2Ids.has(a) && germanA1A2Ids.has(b)));
+}
+const germanA1A2AllBlocks = new Map(), germanA1A2ClozeBlocks = new Map();
+for (const [map,pairs] of [[germanA1A2AllBlocks,germanA1A2Policy?.allPairs],[germanA1A2ClozeBlocks,germanA1A2Policy?.clozePairs]]) {
+  for (const [a,b] of pairs ?? []) {
+    if (a === b || !germanA1A2Ids.has(a) || !germanA1A2Ids.has(b)) continue;
+    for (const [id,peer] of [[a,b],[b,a]]) {
+      if (!map.has(id)) map.set(id,new Set());
+      map.get(id).add(peer);
+    }
+  }
+}
+function germanA1A2IsCloze(mode) {
+  return mode === "cloze" || mode === "listenCloze";
+}
+function germanA1A2PairBlocked(a,b,mode) {
+  return Boolean(a?.independentGermanA1A2 && b?.independentGermanA1A2 &&
+    (germanA1A2AllBlocks.get(a.id)?.has(b.id) ||
+      (germanA1A2IsCloze(mode) && germanA1A2ClozeBlocks.get(a.id)?.has(b.id))));
+}
+function germanA1A2OptionBlocks(card,mode,optionText) {
+  if (!card.independentGermanA1A2) return new Set();
+  return new Set([...(germanA1A2AllBlocks.get(card.id) ?? []),
+    ...(germanA1A2IsCloze(mode) ? germanA1A2ClozeBlocks.get(card.id) ?? [] : [])]
+    .flatMap(id => {
+      const other = builtInById.get(id);
+      return other && germanA1A2PairBlocked(card,other,mode) ? [quizLabelKey(optionText(other))] : [];
+    }).filter(Boolean));
+}
 const quizChoiceRevision = 1;
 function quizChoiceRevisionFor(card) {
+  if (card?.independentGermanA1A2) return 9;
   if (card?.independentSpanishC2) return 8;
   if (card?.independentSpanishC1) return 7;
   if (card?.independentSpanishB2) return 6;
@@ -306,7 +346,7 @@ function quizIdentity(card) {
 }
 const quizIntersects = (left, right) => [...left].some(key => right.has(key));
 function quizEquivalent(a, b, mode) {
-  if (a.id === b.id || spanishC2PairBlocked(a,b) || spanishC1PairBlocked(a,b) || spanishB2PairBlocked(a, b, mode) || spanishA2PairBlocked(a, b, mode) || spanishB1PairBlocked(a, b, mode) || italianReviewedBlocks.get(a.id)?.has(b.id) ||
+  if (a.id === b.id || germanA1A2PairBlocked(a,b,mode) || spanishC2PairBlocked(a,b) || spanishC1PairBlocked(a,b) || spanishB2PairBlocked(a, b, mode) || spanishA2PairBlocked(a, b, mode) || spanishB1PairBlocked(a, b, mode) || italianReviewedBlocks.get(a.id)?.has(b.id) ||
       (a.independentSpanishA1 && b.independentSpanishA1 &&
       spanishA1Blocks.get(a.id)?.has(b.id))) return true;
   const left = quizIdentity(a), right = quizIdentity(b);
@@ -331,6 +371,8 @@ function quizEquivalent(a, b, mode) {
 }
 function quizCohort(card, candidate) {
   return card.language === candidate.language && !frenchG2Unavailable(candidate) &&
+    Boolean(card.independentGermanA1A2) === Boolean(candidate.independentGermanA1A2) &&
+    (!card.independentGermanA1A2 || card.level === candidate.level) &&
     Boolean(card.independentSpanishC2) === Boolean(candidate.independentSpanishC2) &&
     (!card.independentSpanishC2 || (spanishC2CardReady(card) && spanishC2CardReady(candidate))) &&
     Boolean(card.independentSpanishC1) === Boolean(candidate.independentSpanishC1) &&
@@ -378,7 +420,7 @@ function learningQuestion(mode, card, pool, locale, keep = () => true, spanishB2
   // If a valid alternate has the same displayed spelling as another row, block
   // that label too; it cannot safely be reintroduced under a different card ID.
   const keyOf = value => quizLabelKey(value);
-  const blocked = new Set([keyOf(answer), ...spanishB2OptionBlocks(card, spanishB2RiskMode, optionText), ...spanishC1OptionBlocks(card, optionText), ...spanishC2OptionBlocks(card, optionText)]);
+  const blocked = new Set([keyOf(answer), ...spanishB2OptionBlocks(card, spanishB2RiskMode, optionText), ...spanishC1OptionBlocks(card, optionText), ...spanishC2OptionBlocks(card, optionText), ...germanA1A2OptionBlocks(card, mode, optionText)]);
   for (const other of cohort) {
     if (quizEquivalent(card, other, mode) || (spanishB2CardReady(card) && spanishB2PairBlocked(card, other, spanishB2RiskMode))) blocked.add(keyOf(optionText(other)));
   }
@@ -388,7 +430,7 @@ function learningQuestion(mode, card, pool, locale, keep = () => true, spanishB2
     const key = keyOf(value);
     if (!key || blocked.has(key) || !keep(value) ||
         (prompt && (mode === "meaningWord" || wantsMeaning) && key === keyOf(prompt))) continue;
-    if (usedCards.some(item => quizEquivalent(item, other, mode) || spanishC2OptionBlocks(item, optionText).has(key) || spanishC2OptionBlocks(other, optionText).has(keyOf(optionText(item))) || (spanishC1CardReady(card) && (spanishC1OptionBlocks(item, optionText).has(key) || spanishC1OptionBlocks(other, optionText).has(keyOf(optionText(item))))) || (spanishB2CardReady(card) && (spanishB2PairBlocked(item, other, spanishB2RiskMode) || spanishB2OptionBlocks(item, spanishB2RiskMode, optionText).has(key) || spanishB2OptionBlocks(other, spanishB2RiskMode, optionText).has(keyOf(optionText(item))))))) continue;
+    if (usedCards.some(item => quizEquivalent(item, other, mode) || (card.independentGermanA1A2 && (germanA1A2OptionBlocks(item,mode,optionText).has(key) || germanA1A2OptionBlocks(other,mode,optionText).has(keyOf(optionText(item))))) || spanishC2OptionBlocks(item, optionText).has(key) || spanishC2OptionBlocks(other, optionText).has(keyOf(optionText(item))) || (spanishC1CardReady(card) && (spanishC1OptionBlocks(item, optionText).has(key) || spanishC1OptionBlocks(other, optionText).has(keyOf(optionText(item))))) || (spanishB2CardReady(card) && (spanishB2PairBlocked(item, other, spanishB2RiskMode) || spanishB2OptionBlocks(item, spanishB2RiskMode, optionText).has(key) || spanishB2OptionBlocks(other, spanishB2RiskMode, optionText).has(keyOf(optionText(item))))))) continue;
     if (wantsMeaning && options.some(label => quizIntersects(quizGlossKeys(label, locale === "en"), quizGlossKeys(value, locale === "en")))) continue;
     if (cloze && !reviewed && card.language === "fr" && pos === "verb") {
       const target = keyOf(answer), targetLemma = keyOf(card.lemma || card.term);

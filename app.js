@@ -25,7 +25,8 @@ const spanishC2Available = typeof spanishC2CardReady === "function" &&
   spanishC2Reviewed.pairs.length === 220 &&
   new Set(spanishC2Cards.map(row => row.candidate_id)).size === 447 &&
   spanishC2Cards.every(row => spanishC2CardReady({id: row.candidate_id, level: row.level, language: "es", independentSpanishC2: true}));
-const courseLevels = { fr: levels, it: levels, de: ["C2"], es: ["A1", ...(spanishA2Available ? ["A2"] : []), "B1", ...(spanishB2Available ? ["B2"] : []), ...(spanishC1Available ? ["C1"] : []), ...(spanishC2Available ? ["C2"] : [])] };
+const germanA1A2Available = typeof germanA1A2Ready === "function" && germanA1A2Ready();
+const courseLevels = { fr: levels, it: levels, de: germanA1A2Available ? ["A1", "A2", "C2"] : ["C2"], es: ["A1", ...(spanishA2Available ? ["A2"] : []), "B1", ...(spanishB2Available ? ["B2"] : []), ...(spanishC1Available ? ["C1"] : []), ...(spanishC2Available ? ["C2"] : [])] };
 const speechLocales = { fr: "fr-FR", it: "it-IT", de: "de-DE", es: "es-ES" };
 const uiText = MokaLocale.t;
 const interfaceLocaleToggle = document.querySelector("#interface-locale-toggle");
@@ -258,6 +259,14 @@ if (typeof italianG1Internal !== "undefined") {
     }
   }
 }
+const independentGermanA1A2 = (germanA1A2Available ? germanA1A2Release.cards : []).map(row => ({
+  ...vocabularyCard(row, row.candidate_id, "Mots & Moka", "de"),
+  independentGermanA1A2: true,
+  ipa: row.ipa.replace(/^\/(.*)\/$/u, "$1"),
+  example: row.example,
+  number: row.number
+}));
+builtIn.push(...independentGermanA1A2);
 const builtInById = new Map(builtIn.map(card => [card.id, card]));
 const germanModules = {
   all: "全部",
@@ -495,7 +504,7 @@ function isBeginnerReviewCard(card, history = state.history) {
 }
 function reviewCardInScope(card, current = state) {
   return Boolean(card && !frenchG2Unavailable(card) && card.language === current.language &&
-    (card.language === "de" && !germanCardInScope(card) ? false :
+    (card.language === "de" && current.levels.de === "C2" && !germanCardInScope(card, current) ? false :
       card.level === current.levels[current.language] || isBeginnerReviewCard(card, current.history)));
 }
 function reviewStillDue(card, history = state.history, now = new Date()) {
@@ -548,7 +557,7 @@ function selections() {
     (independentFrenchA2Enabled && state.language === "fr" && level === "A2" ? "/v03" : "") +
     (independentFrenchB1Enabled && state.language === "fr" && level === "B1" ? "/r2" : "");
   // Keep the existing daily draw for the whole course and stable draws for its filters.
-  const drawKey = state.language !== "de" || state.germanModule === "all" ? batchKey
+  const drawKey = state.language !== "de" || level !== "C2" || state.germanModule === "all" ? batchKey
     : `${batchKey}/${state.germanModule}/${state.germanModule === "sprachgefuehl" ? state.germanCategory : "all"}`;
   state.dailyDraws ??= {};
   // The target is for vocabulary study; classroom completions still enter review.
@@ -579,10 +588,10 @@ function selections() {
   };
 }
 
-function germanCardInScope(card) {
-  if (state.germanModule === "wortschatz") return !card.germanCategory && !card.custom;
-  if (state.germanModule === "sprachgefuehl") {
-    return card.germanCategory && (state.germanCategory === "all" || card.germanCategory === state.germanCategory);
+function germanCardInScope(card, current = state) {
+  if (current.germanModule === "wortschatz") return !card.germanCategory && !card.custom;
+  if (current.germanModule === "sprachgefuehl") {
+    return card.germanCategory && (current.germanCategory === "all" || card.germanCategory === current.germanCategory);
   }
   return true;
 }
@@ -614,7 +623,8 @@ function prepareQuestion() {
   }
   const locale = MokaLocale.get();
   const meaning = learningMeaning(card, locale).trim();
-  const candidates = card.independentItalianAdvanced ? independentItalianAdvanced :
+  const candidates = card.independentGermanA1A2 ? independentGermanA1A2 :
+    card.independentItalianAdvanced ? independentItalianAdvanced :
     card.independentSpanishA1 ? independentSpanishA1 :
     card.independentSpanishB1 ? independentSpanishB1 :
     card.independentSpanishA2 ? independentSpanishA2 :
@@ -634,7 +644,8 @@ function prepareQuestion() {
     slot === 2 && meaning ? "meaningWord" : card.picture ? "pictureWord" : "cloze";
   const setSpelling = () => {
     // Don't turn an ambiguous translation into an unfair open-answer question.
-    const openAnswerPool = independentFrenchG2Enabled && (card.independentFrenchG2 || card.independentB2R1)
+    const openAnswerPool = card.independentGermanA1A2 ? independentGermanA1A2 :
+      independentFrenchG2Enabled && (card.independentFrenchG2 || card.independentB2R1)
       ? frenchAdvancedQuizArchive.filter(other => !frenchG2Unavailable(other))
       : card.independentItalianAdvanced ? builtIn.filter(other => other.language === "it" && ["C1", "C2"].includes(other.level))
       : card.independentSpanishC2 ? spanishC2OpenAnswerArchive : card.independentSpanishC1 ? spanishC1OpenAnswerArchive : card.independentSpanishB2 ? spanishB2OpenAnswerArchive : cohort;
@@ -684,7 +695,7 @@ const vocabularySourceRegistry = new Map([
 const verifiedOriginalVocabularyIds = new Set([
   ...importedItalianAdvancedCards, ...independentItalianAdvanced, ...independentSpanishA1, ...independentSpanishB1, ...independentSpanishA2, ...independentSpanishB2, ...independentSpanishC1, ...independentSpanishC2,
   ...independentFrenchA1V4, ...independentFrenchA2V03, ...independentFrenchB1R2,
-  ...independentFrenchB2R1, ...independentFrenchG2Cards
+  ...independentFrenchB2R1, ...independentFrenchG2Cards, ...independentGermanA1A2
 ].filter(card => card.source === "Mots & Moka").map(card => card.id));
 
 function vocabularyAttribution(card, locale = state.meaningLocale) {

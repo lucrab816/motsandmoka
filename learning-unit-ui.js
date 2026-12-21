@@ -48,14 +48,14 @@ function unitText(key, locale = state.meaningLocale) {
 
 function reviewScope(current = state) {
   const language = current.language;
-  return "review/" + language + (language === "de"
+  return "review/" + language + (language === "de" && current.levels.de === "C2"
     ? "/" + current.germanModule + "/" + current.germanCategory : "/" + current.levels[language]);
 }
 function learningScope() {
   const language = state.language;
   const level = state.levels[language];
   if (page === "review") return reviewScope();
-  return language === "de" ? [language, level, state.germanModule, state.germanCategory].join("/")
+  return language === "de" && level === "C2" ? [language, level, state.germanModule, state.germanCategory].join("/")
     : [language, level].join("/");
 }
 
