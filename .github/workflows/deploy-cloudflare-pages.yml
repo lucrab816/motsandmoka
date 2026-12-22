@@ -1,0 +1,138 @@
+name: Deploy Mots & Moka to Cloudflare Pages
+
+# Main is the existing approved-public release branch. Draft branches and PRs
+# never deploy. Deployment infrastructure changes on main are intentional releases.
+"on":
+  push:
+    branches: [main]
+    paths:
+      - COPYRIGHT.md
+      - LICENSES.md
+      - app.js
+      - assets/fr-mp3/fr05_scene1.mp3
+      - assets/fr-mp3/fr05_scene2.mp3
+      - assets/fr-mp3/french_lesson_02_dialogue.mp3
+      - assets/fr-mp3/french_lesson_03_dialogue.mp3
+      - assets/fr-mp3/french_lesson_04_dialogue.mp3
+      - assets/fr-mp3/french_lesson_06a.mp3
+      - assets/fr-mp3/french_lesson_06b_raw.mp3
+      - assets/fr-mp3/french_lesson_06c_raw.mp3
+      - assets/fr-mp3/french_lesson_07_dialogue.mp3
+      - assets/fr-mp3/french_lesson_08_dialogue.mp3
+      - assets/fr-mp3/french_lesson_09_dialogue.mp3
+      - assets/fr-mp3/french_lesson_10_dialogue.mp3
+      - assets/french_lesson_01_dialogue_a.mp3
+      - assets/french_lesson_01_dialogue_b.mp3
+      - assets/italian_lesson_01_dialogue.mp3
+      - assets/italian_lesson_02_dialogue.mp3
+      - assets/italian_lesson_03_dialogue.mp3
+      - assets/italian_lesson_04_dialogue.mp3
+      - assets/italian_lesson_05_dialogue.mp3
+      - assets/italian_lesson_06_dialogue.mp3
+      - assets/italian_lesson_07_dialogue.mp3
+      - assets/italian_lesson_08_dialogue.mp3
+      - assets/italian_lesson_09_dialogue.mp3
+      - assets/italian_lesson_10_dialogue_a.mp3
+      - assets/italian_lesson_10_dialogue_b.mp3
+      - assets/italian_lesson_10_dialogue_c.mp3
+      - assets/italian_lesson_10_dialogue_d.mp3
+      - assets/italiano-da-zero-ciao.webp
+      - assets/moka-mascot.png
+      - check-in.js
+      - classroom.js
+      - copyright.html
+      - de-a1a2-reviewed.js
+      - de-b1b2-reviewed.js
+      - es-a1.js
+      - es-a2-reviewed.js
+      - es-b1.js
+      - es-b2-reviewed.js
+      - es-c1-reviewed.js
+      - es-c2-reviewed.js
+      - fr-a1-mode.js
+      - fr-a1-v4.js
+      - fr-a2-mode.js
+      - fr-a2-v03.js
+      - fr-b1-r2-mode.js
+      - fr-b1-r2.js
+      - fr-b2-r1.js
+      - fr-g2-data.js
+      - fr-g2-mode.js
+      - french-a2-supplement.js
+      - french-a2.js
+      - french-b1.js
+      - index.html
+      - interface-locale.js
+      - it-c1c2-r1.js
+      - italian-a1.js
+      - italian-advanced.js
+      - italian-g1-internal.js
+      - italian-supplement.js
+      - learning-engine.js
+      - learning-unit-ui.js
+      - lessons/classroom-numbers.js
+      - lessons/classroom-vocabulary.js
+      - lessons/francais-01.js
+      - lessons/italiano-da-zero.json
+      - progress-sync.js
+      - style.css
+      - verbs.js
+      - words.js
+      - .github/workflows/deploy-cloudflare-pages.yml
+      - scripts/cloudflare-public-files.txt
+      - scripts/build-cloudflare-pages.py
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: motsandmoka-cloudflare-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.repository == 'lucrab816/motsandmoka' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out approved release
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Build and verify public-only directory
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          python3 scripts/build-cloudflare-pages.py build "$RUNNER_TEMP/moka-public"
+      - name: Confirm release is still current main
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+      - name: Confirm exact existing production project
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          python3 scripts/build-cloudflare-pages.py preflight
+      - name: Deploy reviewed static assets to existing Pages project
+        uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4.1.3
+        env:
+          CI: 'true'
+          WRANGLER_SEND_METRICS: 'false'
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          packageManager: npm
+          wranglerVersion: '4.176.2'
+          command: pages deploy ${{ runner.temp }}/moka-public --project-name=motsandmoka --branch=main --commit-hash=${{ github.sha }} --commit-dirty=false
+      - name: Verify live public bytes (no credentials)
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/build-cloudflare-pages.py verify "$RUNNER_TEMP/moka-public"
