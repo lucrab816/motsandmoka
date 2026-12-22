@@ -4,8 +4,10 @@ const frenchG2Loopback = typeof location !== "undefined" && ["localhost", "127.0
 // One-toggle rollback retains the full active index and archive ID-only stubs.
 const frenchG2ProductionEnabled = true;
 const frenchG2ProductionLocation = typeof location !== "undefined" &&
-  location.origin === "https://lucrab816.github.io" &&
-  ["/motsandmoka/", "/motsandmoka/index.html"].includes(location.pathname);
+  ((location.origin === "https://lucrab816.github.io" &&
+    ["/motsandmoka/", "/motsandmoka/index.html"].includes(location.pathname)) ||
+   (location.origin === "https://motsandmoka.pages.dev" &&
+    ["/", "/index.html"].includes(location.pathname)));
 const independentFrenchG2Enabled = (frenchG2Loopback || (frenchG2ProductionEnabled && frenchG2ProductionLocation)) &&
   new URLSearchParams(location.search).get("g2") !== "off";
 // The isolated rehearsal must never request the real sync SDK or backend.
