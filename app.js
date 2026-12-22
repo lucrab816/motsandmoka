@@ -1099,7 +1099,22 @@ function dailyWord(selected, date = new Date()) {
 }
 
 const quickLocales = document.querySelectorAll("[data-quick]");
+function renderMigrationNotice(current = window.location) {
+  const notice = document.querySelector("#migration-notice");
+  if (!notice) return;
+  // Keep the old site usable, and never advertise migration on the new domain.
+  const legacy = current.origin === "https://lucrab816.github.io" &&
+    ["/motsandmoka/", "/motsandmoka/index.html"].includes(current.pathname);
+  notice.hidden = !legacy;
+  if (!legacy) return;
+  notice.lang = MokaLocale.get() === "en" ? "en" : "zh-CN";
+  notice.querySelector("p").textContent = uiText(
+    "我们搬家啦！旧站仍可学习。请先在这里登录并同步学习记录，再用同一账号登录新站。",
+    "We've moved! You can still study here. Sign in and sync your progress here first, then sign in on the new site with the same account.");
+  notice.querySelector("a").textContent = uiText("前往新站 ↗", "Visit the new site ↗");
+}
 function render() {
+  renderMigrationNotice();
   for (const button of quickLocales) button.setAttribute("aria-pressed", String(button.dataset.quick === MokaLocale.get()));
   try { renderApp(); }
   finally { MokaLocale.refresh(view); MokaLocale.refresh(navigation); }

@@ -557,3 +557,9 @@ html[lang="zh-CN"] .daily-word blockquote .muted{font-size:14px}
 .welcome-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .welcome-actions button{min-height:48px;padding:8px 10px;border-radius:20px;font-size:.9375rem;font-weight:650}
 @media (max-width:365px){.welcome-card{padding-inline:16px}.welcome-actions{gap:7px}.welcome-actions button{font-size:.875rem;padding-inline:5px}}
+
+/* Migration note on the legacy site, in the normal header flow. */
+#migration-notice:not([hidden]){display:flex;flex-wrap:wrap;align-items:center;gap:3px 12px;margin:10px 0 0;padding:8px 11px;background:#f5effa;border:1px solid #e4d8f6;border-radius:10px;color:#493564;font-size:13px;line-height:1.45}
+#migration-notice p{flex:1 1 270px;margin:0}
+#migration-notice a{color:#6332a8;font-weight:650;text-decoration:underline;text-underline-offset:2px;white-space:nowrap}
+#migration-notice a:focus-visible{outline:2px solid var(--focus);outline-offset:3px;border-radius:2px}

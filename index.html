@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mots &amp; Moka · 多语单词手帐</title>
-<link rel="stylesheet" href="style.css?v=50-welcome">
+<link rel="stylesheet" href="style.css?v=51-migration">
 <script defer src="interface-locale.js?v=4-es-a1"></script>
 <script defer src="words.js"></script>
 <script defer src="italian-a1.js"></script>
@@ -40,7 +40,7 @@
 <script defer src="fr-b2-r1.js?v=1"></script>
 <script defer src="check-in.js?v=2-calendar-stamp"></script>
 <script defer src="italian-g1-internal.js"></script>
-<script defer src="app.js?v=de-retire-c2-20261222"></script>
+<script defer src="app.js?v=legacy-migration-20261222"></script>
 <script defer src="progress-sync.js?v=12-cf-primary"></script>
 </head>
 <body>
@@ -73,6 +73,10 @@
       <span>设置</span>
     </button>
   </div>
+  <aside id="migration-notice" lang="zh-CN" hidden>
+    <p>我们搬家啦！旧站仍可学习。请先在这里登录并同步学习记录，再用同一账号登录新站。</p>
+    <a href="https://motsandmoka.pages.dev/" target="_blank" rel="noopener">前往新站 ↗</a>
+  </aside>
 </header>
 <dialog id="settings-dialog" class="app-dialog" aria-labelledby="settings-title">
   <button type="button" class="settings-backdrop" tabindex="-1" aria-hidden="true"></button>
