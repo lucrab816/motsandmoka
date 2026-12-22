@@ -1,16 +1,18 @@
 (() => {
   const projectUrl = "https://clvzynpzrmfbszqqgwmn.supabase.co";
-  const siteUrl = "https://lucrab816.github.io/motsandmoka/";
+  const legacySiteUrl = "https://lucrab816.github.io/motsandmoka/";
+  const cloudflareSiteUrl = "https://motsandmoka.pages.dev/";
+  const production = [cloudflareSiteUrl, legacySiteUrl].map(url => new URL(url)).find(url =>
+    location.origin === url.origin && [url.pathname, url.pathname + "index.html"].includes(location.pathname));
+  const siteUrl = production?.href ?? cloudflareSiteUrl;
   const publishableKey = "sb_publishable_pX5aqU9jJzhoAzctGGkhcA_EFQ-oQ0y";
   if (!projectUrl || !publishableKey) return;
 
   // This is the only destination allowed to send real reset emails. The
   // private review site exercises the UI without contacting Auth for resets.
-  const production = new URL(siteUrl);
-  const productionReset = location.origin === production.origin &&
-    [production.pathname, production.pathname + "index.html"].includes(location.pathname);
+  const productionReset = Boolean(production);
   const authPreview = !productionReset && document.documentElement.hasAttribute("data-moka-auth-preview");
-  const resetRedirect = new URL("?reset-password=1", production).href;
+  const resetRedirect = new URL("?reset-password=1", siteUrl).href;
   const incoming = new URL(location.href);
   const recoveryLink = incoming.searchParams.get("reset-password") === "1";
   const fragment = new URLSearchParams(incoming.hash.slice(1));

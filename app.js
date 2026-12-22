@@ -27,7 +27,7 @@ const spanishC2Available = typeof spanishC2CardReady === "function" &&
   spanishC2Cards.every(row => spanishC2CardReady({id: row.candidate_id, level: row.level, language: "es", independentSpanishC2: true}));
 const germanA1A2Available = typeof germanA1A2Ready === "function" && germanA1A2Ready();
 const germanB1B2Available = germanA1A2Available && typeof germanB1B2Ready === "function" && germanB1B2Ready();
-const courseLevels = { fr: levels, it: levels, de: germanA1A2Available ? ["A1", "A2", ...(germanB1B2Available ? ["B1", "B2"] : []), "C2"] : ["C2"], es: ["A1", ...(spanishA2Available ? ["A2"] : []), "B1", ...(spanishB2Available ? ["B2"] : []), ...(spanishC1Available ? ["C1"] : []), ...(spanishC2Available ? ["C2"] : [])] };
+const courseLevels = { fr: levels, it: levels, de: germanA1A2Available ? ["A1", "A2", ...(germanB1B2Available ? ["B1", "B2"] : [])] : ["A1"], es: ["A1", ...(spanishA2Available ? ["A2"] : []), "B1", ...(spanishB2Available ? ["B2"] : []), ...(spanishC1Available ? ["C1"] : []), ...(spanishC2Available ? ["C2"] : [])] };
 const speechLocales = { fr: "fr-FR", it: "it-IT", de: "de-DE", es: "es-ES" };
 const uiText = MokaLocale.t;
 const interfaceLocaleToggle = document.querySelector("#interface-locale-toggle");
@@ -45,13 +45,11 @@ const storageKey = "parole-local-v1";
 let activeStorageKey = storageKey;
 const defaults = {
   language: "fr",
-  levels: { fr: "A2", it: "A2", de: "C2", es: "A1" },
+  levels: { fr: "A2", it: "A2", de: "A1", es: "A1" },
   dailyGoal: learningRules.unitSize,
   meaningLocale: "zh",
   learningSessions: {},
   learningPending: {},
-  germanModule: "all",
-  germanCategory: "all",
   setupComplete: false,
   history: {},
   custom: [],
@@ -61,7 +59,9 @@ let storageError = false;
 let state = structuredClone(defaults);
 function restoreStudyState(saved) {
   return { ...structuredClone(defaults), ...saved, meaningLocale: MokaLocale.get(),
-    levels: { ...defaults.levels, ...saved?.levels, es: courseLevels.es.includes(saved?.levels?.es) ? saved.levels.es : "A1" } };
+    levels: { ...defaults.levels, ...saved?.levels,
+      de: courseLevels.de.includes(saved?.levels?.de) ? saved.levels.de : "A1",
+      es: courseLevels.es.includes(saved?.levels?.es) ? saved.levels.es : "A1" } };
 }
 try {
   state = restoreStudyState(JSON.parse(localStorage.getItem(storageKey)));
@@ -70,7 +70,7 @@ try {
 }
 
 const originalCards = Object.entries(decks).flatMap(([language, groups]) =>
-  Object.entries(groups).flatMap(([level, rows]) =>
+  Object.entries(groups).filter(([level]) => language !== "de" || level !== "C2").flatMap(([level, rows]) =>
     rows.map(([term, zh, en, sentence, exampleZh, exampleEn, picture, source, ipa], index) =>
       ({ id: [language, level, index].join("-"), language, level, term, zh, en, sentence, exampleZh, exampleEn, picture, source, ipa }))
   )
@@ -110,8 +110,7 @@ const vocabularyCards = [
   ...importedFrenchB1Cards.filter(card => card.sourceRow !== 7241).map(card => {
     const { sourceRow, example } = card;
     return { ...vocabularyCard(card, `fr-flelex-${sourceRow}`, "FLELex", "fr"), sourceRow, example };
-  }),
-  ...importedGermanC2Cards.map(card => vocabularyCard(card, `de-c2-${card.sourceRow}`, "German C2", "de"))
+  })
 ];
 function vocabularyKey(card) {
   return [card.source, card.language, card.level, card.term.toLowerCase().replace(/’/g, "'")].join("/");
@@ -122,18 +121,6 @@ for (const card of vocabularyCards) {
   vocabularyByTerm.set(key, vocabularyByTerm.has(key) ? null : card);
 }
 const replacedVocabularyIds = new Set();
-const germanCategories = {
-  idioms: { label: "Redewendungen · 地道习语", lastRow: 60 },
-  collocations: { label: "Kollokationen · 高级搭配", lastRow: 100 },
-  synonyms: { label: "Synonyme · 近义词辨析", lastRow: 130 },
-  register: { label: "Sprachregister · 语域与语气", lastRow: 155 },
-  argumentation: { label: "Argumentation · 高级论述表达", lastRow: 180 }
-};
-const germanSprachgefuehlCards = importedGermanSprachgefuehlCards.map(card => ({
-  ...vocabularyCard(card, `de-c2-sprachgefuehl-${String(card.sourceRow).padStart(3, "0")}`, "Sprachgefühl", "de"),
-  example: card.example,
-  germanCategory: Object.keys(germanCategories).find(category => card.sourceRow <= germanCategories[category].lastRow)
-}));
 const builtIn = originalCards.map(card => {
   // The original label card and the reviewed noun share the same meaning.
   if (card.id === "fr-B1-4") {
@@ -149,7 +136,7 @@ const builtIn = originalCards.map(card => {
   if (!replacement || replacedVocabularyIds.has(replacement.id)) return card;
   replacedVocabularyIds.add(replacement.id);
   return { ...card, ...replacement, id: card.id };
-}).concat(vocabularyCards.filter(card => !replacedVocabularyIds.has(card.id)), germanSprachgefuehlCards, classroomVocabularyCards, frenchLessonCards);
+}).concat(vocabularyCards.filter(card => !replacedVocabularyIds.has(card.id)), classroomVocabularyCards, frenchLessonCards);
 builtIn.push(...independentFrenchA1V4, ...independentFrenchA2V03, ...independentFrenchB1R2);
 builtIn.push(...independentFrenchB2R1, ...independentFrenchG2Cards);
 function spanishA1DisplayTerm(row) {
@@ -269,12 +256,6 @@ const independentGermanA1A2 = [...(germanA1A2Available ? germanA1A2Release.cards
 }));
 builtIn.push(...independentGermanA1A2);
 const builtInById = new Map(builtIn.map(card => [card.id, card]));
-const germanModules = {
-  all: "全部",
-  wortschatz: "Wortschatz · 基础词汇",
-  sprachgefuehl: "Sprachgefühl · 德语语感"
-};
-const germanBaseCount = builtIn.filter(card => card.language === "de" && card.level === "C2" && !card.germanCategory).length;
 let page = "today";
 let session = null;
 
@@ -461,8 +442,12 @@ function needsConsolidation(progress, day) {
   return progress?.introduced === day && progress.consolidatedOn !== day;
 }
 
+// Retired German C2 history/custom data remains stored but is never scheduled.
+function germanCardAvailable(card) {
+  return card.language !== "de" || courseLevels.de.includes(card.level);
+}
 function canStudy(card) {
-  if (frenchG2Unavailable(card)) return false;
+  if (!germanCardAvailable(card) || frenchG2Unavailable(card)) return false;
   if (card.custom) return true;
   if (card.language === "it") {
     // Keep unreconciled advanced examples and their review history, but exclude them from new draws.
@@ -504,9 +489,8 @@ function isBeginnerReviewCard(card, history = state.history) {
     Boolean(history[card.id]?.classroomIntro);
 }
 function reviewCardInScope(card, current = state) {
-  return Boolean(card && !frenchG2Unavailable(card) && card.language === current.language &&
-    (card.language === "de" && current.levels.de === "C2" && !germanCardInScope(card, current) ? false :
-      card.level === current.levels[current.language] || isBeginnerReviewCard(card, current.history)));
+  return Boolean(card && germanCardAvailable(card) && !frenchG2Unavailable(card) && card.language === current.language &&
+    (card.level === current.levels[current.language] || isBeginnerReviewCard(card, current.history)));
 }
 function reviewStillDue(card, history = state.history, now = new Date()) {
   const progress = history[card.id], day = dayKey(now);
@@ -515,22 +499,19 @@ function reviewStillDue(card, history = state.history, now = new Date()) {
 
 function selections() {
   const languageCards = [...state.custom, ...builtIn].filter(card =>
-    card.language === state.language && (independentFrenchA1Enabled || !card.independentA1V4) &&
+    card.language === state.language && germanCardAvailable(card) && (independentFrenchA1Enabled || !card.independentA1V4) &&
     (independentFrenchA2Enabled || !card.independentA2V03 || state.history[card.id] || state.learningPending[card.id]) &&
     (independentFrenchB1Enabled || !card.independentB1R2 || state.history[card.id] || state.learningPending[card.id]));
   const now = new Date();
   const day = dayKey(now);
   const level = state.levels[state.language];
-  const scopedCards = state.language === "de" && level === "C2"
-    ? languageCards.filter(germanCardInScope)
-    : languageCards;
   const seenToday = languageCards.filter(card => {
     const progress = state.history[card.id];
     // Classroom words are reviewable, but do not shorten a vocabulary session.
     return progress?.introduced === day && card.level === level && !progress.classroomIntro;
   }).length;
-  const reviewCards = scopedCards.filter(card => reviewCardInScope(card));
-  const parkedHistory = scopedCards.filter(card => card.level === level && frenchG2Unavailable(card) &&
+  const reviewCards = languageCards.filter(card => reviewCardInScope(card));
+  const parkedHistory = languageCards.filter(card => card.level === level && frenchG2Unavailable(card) &&
     (state.history[card.id] || state.learningPending[card.id]));
   const reviewedToday = reviewCards.filter(card => {
     const progress = state.history[card.id];
@@ -538,7 +519,7 @@ function selections() {
       (progress.introduced !== day && Number.isFinite(progress.reviewedAt) &&
         dayKey(new Date(progress.reviewedAt)) === day)));
   });
-  const selected = scopedCards.filter(card => card.level === level &&
+  const selected = languageCards.filter(card => card.level === level &&
     !frenchG2Unavailable(card) && !italianG1Archive.has(card.id) &&
     (!legacyFrenchG2(card) || state.history[card.id] || state.learningPending[card.id]) &&
     (!legacyFrenchB2(card) || state.history[card.id] || state.learningPending[card.id]) &&
@@ -557,9 +538,7 @@ function selections() {
     (state.language === "fr" && independentFrenchG2Enabled && ["C1", "C2"].includes(level) ? "/g2" : "") +
     (independentFrenchA2Enabled && state.language === "fr" && level === "A2" ? "/v03" : "") +
     (independentFrenchB1Enabled && state.language === "fr" && level === "B1" ? "/r2" : "");
-  // Keep the existing daily draw for the whole course and stable draws for its filters.
-  const drawKey = state.language !== "de" || level !== "C2" || state.germanModule === "all" ? batchKey
-    : `${batchKey}/${state.germanModule}/${state.germanModule === "sprachgefuehl" ? state.germanCategory : "all"}`;
+  const drawKey = batchKey;
   state.dailyDraws ??= {};
   // The target is for vocabulary study; classroom completions still enter review.
   const remaining = Math.max(0, state.dailyGoal - seenToday);
@@ -587,14 +566,6 @@ function selections() {
     deferred,
     fresh: pending.slice(0, remaining).map(id => eligibleById.get(id))
   };
-}
-
-function germanCardInScope(card, current = state) {
-  if (current.germanModule === "wortschatz") return !card.germanCategory && !card.custom;
-  if (current.germanModule === "sprachgefuehl") {
-    return card.germanCategory && (current.germanCategory === "all" || card.germanCategory === current.germanCategory);
-  }
-  return true;
 }
 
 const trainingRoundSize = 10;
@@ -1085,23 +1056,6 @@ function levelButtons() {
     .map(level => `<button type="button" data-level="${level}" aria-pressed="${level === active}">${level}${level === active ? '<span aria-hidden="true"> ★</span>' : ""}</button>`).join("")}</div>`;
 }
 
-function germanCoursePicker() {
-  if (state.language !== "de" || state.levels.de !== "C2") return "";
-  const moduleCounts = { all: germanBaseCount + germanSprachgefuehlCards.length, wortschatz: germanBaseCount, sprachgefuehl: germanSprachgefuehlCards.length };
-  const option = (id, label, count, active) =>
-    `<option value="${id}" ${id === active ? "selected" : ""}>${label} · ${count} 张</option>`;
-  return `<div class="german-course-picker">
-    <label class="field">德语 C2 模块<select data-german-module>
-      ${Object.entries(germanModules).map(([id, label]) => option(id, label, moduleCounts[id], state.germanModule)).join("")}
-    </select></label>
-    ${state.germanModule === "sprachgefuehl" ? `<label class="field">语感分类<select data-german-category>
-      ${option("all", "全部语感分类", germanSprachgefuehlCards.length, state.germanCategory)}
-      ${Object.entries(germanCategories).map(([id, category]) => option(id, category.label,
-        germanSprachgefuehlCards.filter(card => card.germanCategory === id).length, state.germanCategory)).join("")}
-    </select></label>` : ""}
-  </div>`;
-}
-
 function sessionProgress(done, total) {
   const percent = 100 * done / total;
   return `<div class="session-progress">
@@ -1229,7 +1183,7 @@ function renderApp() {
     const lessonCards = state.language === "fr" ? frenchLessonCards : classroomVocabularyCards;
     const unlearned = selected.filter(card => !state.history[card.id]);
     const reviewedFrenchA2 = independentFrenchA2Enabled && state.language === "fr" && state.levels.fr === "A2";
-    view.innerHTML = `<h1 class="dictionary-title">词库</h1>${germanCoursePicker()}<p class="muted dictionary-meta">${languages[state.language]} · ${state.levels[state.language]} · ${reviewedFrenchA2 ? independentFrenchA2V03.length : selected.length} 张卡${reviewedFrenchA2 ? " · 自主词库" : ""}</p>
+    view.innerHTML = `<h1 class="dictionary-title">词库</h1><p class="muted dictionary-meta">${languages[state.language]} · ${state.levels[state.language]} · ${reviewedFrenchA2 ? independentFrenchA2V03.length : selected.length} 张卡${reviewedFrenchA2 ? " · 自主词库" : ""}</p>
       ${verbTables[state.language] ? '<button type="button" class="card verb-entry" data-page="verbs">查询动词变位 <span aria-hidden="true">→</span></button>' : ""}
       <section aria-label="已学过的词">
         <h2>已学过 · ${learned.length} 张</h2>
@@ -1254,7 +1208,7 @@ function renderApp() {
       <label class="field">音标（IPA，可选）<input name="ipa" maxlength="160"></label>
       <p class="muted" id="form-message" role="status"></p><button class="primary">保存到当前等级</button></form></details>`;
   } else if (page === "review") {
-    view.innerHTML = `<h1 class="review-title">复习</h1>${germanCoursePicker()}
+    view.innerHTML = `<h1 class="review-title">复习</h1>
       <div class="counts overview-counts"><div><strong>${pendingConsolidation.length}</strong>今日待巩固 <span aria-hidden="true">🌱</span></div><div><strong>${due.length}</strong>到期旧词 <span aria-hidden="true">⏰</span></div></div>
       ${regularReviewOpen ? `<button type="button" class="wide review-action" data-study="review">${regularReviewLabel}</button>`
         : canReplayReview ? `<button type="button" class="wide review-action" data-study="replay">${replayReviewLabel}</button>` : ""}`;
@@ -1262,7 +1216,6 @@ function renderApp() {
     view.innerHTML = `<h1 class="review-title">训练中心</h1>
       <section class="card hero training-card">
         <h2>单词答题训练</h2>
-        ${germanCoursePicker()}
         ${learned.length ? `<p class="muted">已学词卡 ${learned.length} 张</p>`
           : '<p class="muted">学过一张卡后，就可以开始训练。</p>'}
         <button type="button" class="primary wide" data-start="training" ${learned.length ? "" : "disabled"}>开始训练</button>
@@ -1309,23 +1262,12 @@ function renderApp() {
 }
 
 view.addEventListener("change", event => {
-  const control = event.target;
-  if (control.matches("[data-german-module], [data-german-category]")) {
-    const moduleControl = control.hasAttribute("data-german-module");
-    const value = control.value;
-    if (moduleControl && Object.hasOwn(germanModules, value)) state.germanModule = value;
-    else if (!moduleControl && (value === "all" || Object.hasOwn(germanCategories, value))) state.germanCategory = value;
-    else return;
-    save();
-    render();
-    view.querySelector(moduleControl ? "[data-german-module]" : "[data-german-category]")?.focus({ preventScroll: true });
-    return;
-  }
   if (event.target.name !== "language" || event.target.form?.id !== "learning-plan") return;
   event.target.form.elements.level.innerHTML = levelOptions(event.target.value);
 });
 
 function selectCourse(language, level, dailyGoal = state.dailyGoal) {
+  if (!courseLevels[language]?.includes(level)) return;
   pauseLearningUnit();
   state.language = language;
   state.levels[language] = level;
