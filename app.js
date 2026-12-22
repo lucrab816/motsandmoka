@@ -1090,20 +1090,192 @@ const nounArticles = {
   es: /^(?:el|la|los|las|un|una|unos|unas) /i,
 };
 
-function correctTrainingAnswer() {
-  if (!session.spelling) return session.answer === session.solution;
-  const card = session.queue[0];
-  const normalize = card.language !== "de" ? normalizeVerb : value => {
-    const text = value.normalize("NFC");
-    return session.cloze ? text.trim().replace(/\s+/g, " ") : text;
+// Intentionally small lists of audited spellings; never strip all diacritics or
+// generate gender/number variants mechanically. The deck's stored answer stays unchanged.
+const practiceFrenchOrthography = [
+  ["abîmer", "abimer", "verb"], // Académie française A9A0066
+  ["coûter", "couter", "verb"], // A9C4693
+  ["paraître", "paraitre", "verb"], // A9P0487
+  ["coût", "cout", "noun"], // A9C4688
+  ["goût", "gout", "noun"], // A9G1111
+  ["mûre", "mure", "noun"] // A9M3189
+];
+const practiceMinorAccent = {
+  fr: new Map([["école","ecole"],["déjà","deja"],["hôtel","hotel"],
+    ["hôpital","hopital"],["médecin","medecin"],["énergie","energie"],["déménager","demenager"]]),
+  es: new Map([["árbol","arbol"],["canción","cancion"],["corazón","corazon"],["difícil","dificil"],
+    ["fácil","facil"],["información","informacion"],["café","cafe"]]),
+  it: new Map([["città","citta"],["caffè","caffe"],["qualità","qualita"],["università","universita"]])
+};
+const practiceOmissibleMarks = {
+  fr: /[\u0300\u0301\u0302]/u,
+  it: /[\u0300\u0301]/u,
+  es: /\u0301/u
+};
+const practiceMeaningChanging = {
+  fr: new Set(["a","ca","cote","cru","des","du","foret","jeune","la","mais","mur","ou","sur"]),
+  it: new Set(["capacita","che","da","di","e","la","li","ne","pero","se","si","te","perche"]),
+  es: new Set(["animo","aun","como","de","deposito","el","esta","este","habito","ingles","mas","medico",
+    "mi","musica","papá","papa","practico","publico","que","quien","revolver","se","si","solo","te","telefono","termino","tu"])
+};
+const practiceRegularGenderExceptions = {
+  fr: new Set(["vieux","mieux","deux"]),
+  it: new Set(["avocado","incinto","incinta","macho","rosa","viola","fucsia"]),
+  es: new Set(["macho","hembra","modelo","monstruo","rosa"])
+};
+const practiceSurfaceIndex = new Map();
+
+function practiceIndexedCollision(card, surface) {
+  const { language } = card;
+  if (!practiceSurfaceIndex.has(language)) {
+    const index = new Map();
+    for (const candidate of typeof builtIn === "undefined" ? [] : builtIn) {
+      if (candidate.language !== language) continue;
+      for (const raw of [candidate.term, candidate.lemma, candidate.clozeAnswer]) {
+        if (typeof raw !== "string" || !raw.trim()) continue;
+        const key = normalizeVerb(raw);
+        for (const form of new Set([key, key.replace(nounArticles[language] ?? /(?!) /u, "")])) {
+          if (!index.has(form)) index.set(form, new Set());
+          index.get(form).add(candidate);
+        }
+      }
+    }
+    practiceSurfaceIndex.set(language, index);
+  }
+  return [...practiceSurfaceIndex.get(language).get(surface) ?? []].some(other =>
+    other !== card && (!card.id || other.id !== card.id) &&
+    // An editorial duplicate of the same sense is not a competing word form.
+    !(other.lemma && card.lemma && normalizeVerb(other.lemma) === normalizeVerb(card.lemma) &&
+      normalizedPos(other.pos) === normalizedPos(card.pos) &&
+      ((other.zh && other.zh === card.zh) || (other.en && other.en === card.en))));
+}
+
+function practiceMissingAccent(card, part, expected, answer) {
+  if (practiceMinorAccent[card.language]?.get(expected) === answer) return !practiceIndexedCollision(card, answer);
+  const mark = practiceOmissibleMarks[card.language];
+  const allowedPart = ["noun","adjective","adverb","proper"].includes(part);
+  if (!mark || !allowedPart || !/^\p{L}{4,}$/u.test(expected) || !/^\p{L}{4,}$/u.test(answer) ||
+      practiceMeaningChanging[card.language]?.has(answer) || practiceIndexedCollision(card, answer)) return false;
+  const original = expected.normalize("NFD");
+  for (let i = 1; i < original.length; i++) {
+    if (mark.test(original[i]) && /[aeiou]/u.test(original[i - 1]) &&
+        (original.slice(0, i) + original.slice(i + 1)).normalize("NFC") === answer) return true;
+  }
+  return false;
+}
+
+// A small, regular subset only: OQLF (French feminine formation), RAE
+// (adjectives in -o), and Treccani (genere e numero degli aggettivi).
+function practiceRegularFeminine(card, part, expected, answer) {
+  const {language, gender, number} = card;
+  if (part !== "adjective" || gender || (number && !["sg","singular"].includes(number)) ||
+      !/^\p{L}{4,}$/u.test(expected) || practiceRegularGenderExceptions[language]?.has(expected)) return "";
+  const form = language === "fr" ? (/é$/u.test(expected) ? expected + "e" : expected.replace(/eux$/u, "euse"))
+    : ["it","es"].includes(language) ? expected.replace(/o$/u, "a") : expected;
+  return form !== expected && form === answer && !practiceIndexedCollision(card, answer) ? "feminine" : "";
+}
+const practiceArticleSensitive = {
+  fr: new Set(["tour","livre","poste","manche","voile","mémoire","moule","vase","mode","physique"]),
+  it: new Set(["fine","fronte","capitale","radio","eco"]),
+  es: new Set(["capital","cura","orden","cometa","corte","frente","papa","pendiente","margen"]),
+  de: new Set(["See","Band","Leiter","Kiefer","Gehalt","Steuer","Mark","Tor","Schild","Mangel","Tau"])
+};
+
+function practiceFrenchVariant(expected, answer, part, card) {
+  const lemma = normalizeVerb(card.lemma || card.term || "");
+  // A feminine answer is valid for this adjective only if no form was requested.
+  // "mur" is another lemma, and a plural is not a citation-form answer.
+  if (part === "adjective" && !card.gender && !card.number && lemma === "mûr" && expected === "mûr") {
+    return answer === "mûre" ? "feminine" : answer === "mure" ? "feminine-reform" : "";
+  }
+  return practiceFrenchOrthography.some(([standard, revised, pos]) => part === pos &&
+    [standard, revised].includes(lemma) &&
+    ((expected === standard && answer === revised) || (expected === revised && answer === standard))) ? "reform" : "";
+}
+
+function practiceSpellingVerdict(card, solution, response, contextual = false) {
+  const correct = { kind: "correct" }, wrong = { kind: "wrong" };
+  if (!card || typeof solution !== "string" || typeof response !== "string") return wrong;
+  const { language } = card;
+  const normalize = language !== "de" ? normalizeVerb :
+    text => text.normalize("NFC").trim().replace(/\s+/g, " ");
+  const expected = normalize(solution), answer = normalize(response);
+  if (!expected || !answer) return wrong;
+  if (answer === expected) return correct;
+  // A typed gap requests a particular form. No article, accent or alternate
+  // form leniency here. Multiple-choice and every other study feature are separate.
+  if (contextual) return wrong;
+  const part = normalizedPos(card.pos);
+  const knownGender = card.gender || nounGenders[language]?.[card.term];
+  const noun = part === "noun" || (!card.pos && Boolean(knownGender));
+  const split = (text, userInput = false) => {
+    const articles = userInput && language === "de"
+      ? /^(?:der|die|das|den|dem|des|ein|eine|einen|einem|einer|eines) /i
+      : nounArticles[language];
+    const article = noun && articles ? text.match(articles)?.[0] ?? "" : "";
+    return { article: article.trim().toLowerCase(), head: text.slice(article.length) };
   };
-  const expected = normalize(session.solution);
-  const answer = normalize(session.answer);
-  if (answer === expected) return true;
-  if (session.cloze || !nounArticles[card.language]) return false;
-  const noun = normalizedPos(card.pos) === "noun" ||
-    (!card.pos && (card.gender || nounGenders[card.language]?.[card.term]));
-  return Boolean(noun && answer && answer === expected.replace(nounArticles[card.language], ""));
+  const expectedParts = split(expected);
+  // Only ignore an extra final full stop, never an internal separator, apostrophe,
+  // hyphen, multiple stops, or a missing mark in an official answer.
+  const finalStop = /\p{L}\.$/u.test(answer);
+  const typed = split(finalStop ? answer.slice(0, -1) : answer, true);
+  if (!typed.head || !expectedParts.head) return wrong;
+  const same = typed.head === expectedParts.head;
+  const variant = same ? "" : (language === "fr" && practiceFrenchVariant(expectedParts.head, typed.head, part, card)) ||
+    practiceRegularFeminine(card, part, expectedParts.head, typed.head);
+  const accent = !same && !variant && practiceMissingAccent(card, part, expectedParts.head, typed.head);
+  if (!same && !variant && !accent) return wrong;
+  let article = false;
+  if (typed.article && typed.article !== expectedParts.article) {
+    // Don't infer a correct article where the reference doesn't show one, and
+    // don't forgive changes known to flip the meaning of the noun.
+    if (!expectedParts.article || practiceArticleSensitive[language]?.has(expectedParts.head)) return wrong;
+    article = true;
+  }
+  // German case remains significant, including the article if explicitly written.
+  if (language === "de" && noun && typed.article && !article &&
+      !answer.startsWith(expectedParts.article + " ")) return wrong;
+  const gender = knownGender || ({
+    fr: { le:"阳性", la:"阴性", un:"阳性", une:"阴性" },
+    it: { il:"阳性", lo:"阳性", la:"阴性", i:"阳性", gli:"阳性", le:"阴性", un:"阳性", uno:"阳性", una:"阴性" },
+    es: { el:"阳性", la:"阴性", los:"阳性", las:"阴性", un:"阳性", una:"阴性" },
+    de: { der:"阳性", das:"中性", ...(["sg", "singular"].includes(card.number) ? { die:"阴性" } : {}) }
+  }[language]?.[expectedParts.article] ?? "");
+  return { kind: article || accent || finalStop ? "near" : "correct", variant, article, accent, finalStop, gender };
+}
+
+function trainingAnswerVerdict() {
+  if (!session.spelling) return { kind: session.answer === session.solution ? "correct" : "wrong" };
+  return practiceSpellingVerdict(session.queue[0], session.solution, session.answer, session.cloze);
+}
+
+function correctTrainingAnswer() {
+  return trainingAnswerVerdict().kind !== "wrong";
+}
+
+function practiceSpellingFeedback(card, result) {
+  if (!session.spelling || !result || result.kind === "wrong") return "";
+  const hints = [];
+  if (result.article) {
+    const genders = {
+      阳性: uiText("阳性", "masculine"), 阴性: uiText("阴性", "feminine"), 中性: uiText("中性", "neuter"),
+      阴性或阳性: uiText("阴性或阳性", "masculine or feminine")
+    };
+    const gender = genders[result.gender];
+    hints.push(uiText("词写对了，注意本卡的冠词", "The noun is right. Note the article on this card") +
+      (gender ? ` (${gender})` : "") + ":");
+  }
+  if (result.accent) hints.push(uiText("记得加上重音符号。", "Remember the accent mark."));
+  if (result.finalStop) hints.push(uiText("词条末尾不需要句号。", "The word or phrase doesn’t need a final period."));
+  if (result.variant === "feminine" || result.variant === "feminine-reform") {
+    hints.push(uiText("这是该形容词可用的阴性形式。", "That’s a valid feminine form of this adjective."));
+  }
+  if (result.variant === "reform" || result.variant === "feminine-reform") {
+    hints.push(uiText("1990 年法语正字法也认可这种写法。", "This spelling is also accepted under the 1990 French spelling reform."));
+  }
+  return hints.length ? `<p class="practice-spelling-note">${hints.join(" ")}${result.kind === "near"
+    ? ` <strong lang="${card.language}">${escapeHtml(session.solution)}</strong>` : ""}</p>` : "";
 }
 
 function renderSpelling(card, answered) {
@@ -1263,7 +1435,9 @@ function renderApp() {
       </section>`;
     } else {
       const answered = session.answer !== null;
-      const correct = answered && correctTrainingAnswer();
+      const verdict = answered ? trainingAnswerVerdict() : null;
+      const correct = answered && verdict.kind !== "wrong";
+      const near = verdict?.kind === "near";
       const cue = session.cloze && !session.spelling && !card.quickAdd && frenchTextCue(card, state.meaningLocale);
       const wordMeaning = session.mode === "wordMeaning";
       const meaningChoice = wordMeaning || session.listening;
@@ -1276,7 +1450,7 @@ function renderApp() {
           const highlight = answered && (option === session.solution ? "correct" : option === session.answer ? "incorrect" : "");
           return `<button lang="${meaningChoice ? quizMeaningLanguage(card, MokaLocale.get()) : card.language}" data-option="${escapeHtml(option)}" class="${highlight || ""}" ${answered ? "disabled" : ""}>${escapeHtml(option)}</button>`;
         }).join("")}</div>`}
-        ${answered ? `<div class="training-answer" aria-live="polite"><h2 class="answer-result ${correct ? "answer-success" : "answer-error"}">${correct ? "✓ 答对了" : session.targetHint ? "稍后再练本卡的目标表达" : "稍后再练这张卡"}</h2>${feedback(card)}</div><button class="primary wide" data-next>继续</button>` : ""}
+        ${answered ? `<div class="training-answer" aria-live="polite"><h2 class="answer-result ${near ? "answer-near" : correct ? "answer-success" : "answer-error"}">${near ? uiText("基本正确", "Almost right") : correct ? "✓ 答对了" : session.targetHint ? "稍后再练本卡的目标表达" : "稍后再练这张卡"}</h2>${practiceSpellingFeedback(card, verdict)}${feedback(card)}</div><button class="primary wide" data-next>继续</button>` : ""}
         </section>`;
     }
   } else if (page === "verbs" && verbTables[state.language]) {
