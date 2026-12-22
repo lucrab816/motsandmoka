@@ -67,10 +67,10 @@ progress{width:100%;accent-color:var(--primary)}
 .dictionary-meta{font-size:15px}
 .dictionary-card{position:relative;padding-block:0}
 .dictionary-card:has(>details[open]){padding-bottom:clamp(17px,4vw,27px)}
-.dictionary-card summary{display:flex;align-items:center;gap:6px;min-height:48px;padding:7px 52px 7px 0;font-size:18px;overflow-wrap:anywhere;list-style:none}
-.dictionary-card summary::-webkit-details-marker{display:none}
-.dictionary-card summary::before{content:"";flex:0 0 8px;height:9px;background:currentColor;clip-path:polygon(0 0,100% 50%,0 100%)}
-.dictionary-card details[open]>summary::before{transform:rotate(90deg)}
+.dictionary-card > details > summary{display:flex;align-items:center;gap:6px;min-height:48px;padding:7px 52px 7px 0;font-size:18px;overflow-wrap:anywhere;list-style:none}
+.dictionary-card > details > summary::-webkit-details-marker{display:none}
+.dictionary-card > details > summary::before{content:"";flex:0 0 8px;height:9px;background:currentColor;clip-path:polygon(0 0,100% 50%,0 100%)}
+.dictionary-card > details[open] > summary::before{transform:rotate(90deg)}
 .dictionary-audio{position:absolute;display:flex;top:6.5px;right:clamp(17px,4vw,27px)}
 .dictionary-audio button{min-height:35px;height:35px;padding-block:0;border-radius:15px;font-size:15px}
 .dictionary-card :is(.card-meaning,.example-translation){font-size:14px;opacity:.8}
@@ -148,7 +148,7 @@ main{flex:1 0 auto;padding-top:10px}
 .overview-counts div span{position:absolute;right:11px;bottom:10px;font-size:19px}
 .dictionary-title,.review-title,.verb-search-card>h1{font-family:system-ui,sans-serif;font-weight:500}
 .review-title,.verb-search-card>h1{font-size:25px}
-.verb-search-card>button{margin-bottom:8px}
+.verb-back{display:block;margin:0 0 8px}
 .training-card{border-radius:15px}
 .training-card h2{margin-bottom:4px}
 .training-card p{margin:0 0 6px}
@@ -208,6 +208,9 @@ button[data-start="training-next"]:disabled{opacity:.5;cursor:default}
 .check-in-week small{font-size:11px;white-space:nowrap}
 nav{z-index:1;background:#fdfbfff5;border-radius:16px 16px 0 0;box-shadow:0 -4px 16px #5637830a}
 nav button{display:grid;justify-items:center;gap:2px;line-height:1.2;border-color:transparent;background:transparent;color:#65586f;font-size:13px}
+#navigation button:hover:not(:disabled){border-color:transparent}
+#navigation button:focus:not(:focus-visible){outline:none}
+#navigation button{-webkit-tap-highlight-color:transparent}
 nav button span{font-size:20px;line-height:1}
 nav button[aria-current]{background:#efe6fb;border-color:transparent;color:#6332a8;font-weight:700}
 .in-session header,.in-session #sync-notice{display:none}
@@ -250,8 +253,8 @@ body:has(nav:not([hidden]) button[aria-current="page"]:not([data-page="today"]))
 .card-source{margin:8px 0 0;font:400 12px/1.5 system-ui,sans-serif;color:#5f556c;overflow-wrap:anywhere}
 .card-source-line{display:block}
 .card-source a{color:inherit;text-decoration:underline;text-underline-offset:2px}
-.card-source-details summary{cursor:pointer;width:fit-content}
-.card-source-details[open] summary{margin-bottom:4px}
+.card-source-details > summary{cursor:pointer;width:fit-content;font:400 12px/1.5 system-ui,sans-serif;color:var(--muted);white-space:nowrap;padding-block:5px}
+.card-source-details[open] > summary{margin-bottom:4px}
 .dictionary-source{margin:0 0 12px}
 .unit-hint summary,.unit-hint p{font-size:15px;opacity:.8}
 .unit-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:18px 0}

@@ -61,8 +61,19 @@ function makeLearningUnit(cards, locale, now) {
 function verifiedEnglish(text) {
   return typeof text === "string" && !/[\u3400-\u9fff]/u.test(text) ? text.trim() : "";
 }
+function quickAddMeaningLocale(card, locale) {
+  if (!card.quickAdd) return locale;
+  if (locale === "en" && !verifiedEnglish(card.en) && card.zh) return "zh";
+  if (locale !== "en" && !card.zh && verifiedEnglish(card.en)) return "en";
+  return locale;
+}
+
+function quizMeaningLanguage(card, locale) {
+  return quickAddMeaningLocale(card, locale) === "en" ? "en" : "zh-CN";
+}
+
 function learningMeaning(card, locale) {
-  return locale === "en" ? verifiedEnglish(card.en) : (card.zh || "");
+  return quickAddMeaningLocale(card, locale) === "en" ? verifiedEnglish(card.en) : (card.zh || "");
 }
 
 const italianReviewedQuiz = typeof italianAdvancedReviewed === "undefined" ? null : italianAdvancedReviewed;
@@ -392,6 +403,11 @@ function quizEquivalent(a, b, mode) {
     (mode === "cloze" && Boolean(a.sentence && quizLabelKey(a.sentence) === quizLabelKey(b.sentence)));
 }
 function quizCohort(card, candidate) {
+  // New personal cards may draw from reviewed cards at their own level, but must
+  // not become unreviewed distractors for any existing or reviewed question.
+  if (candidate.quickAdd && !card.quickAdd) return false;
+  if (card.quickAdd) return card.language === candidate.language && card.level === candidate.level &&
+    !candidate.custom && typeof candidate.term === "string" && canStudy(candidate) && !frenchG2Unavailable(candidate);
   return card.language === candidate.language && !frenchG2Unavailable(candidate) &&
     Boolean(card.independentGermanA1A2) === Boolean(candidate.independentGermanA1A2) &&
     (!card.independentGermanA1A2 || card.level === candidate.level) &&
@@ -413,6 +429,7 @@ function learningQuestion(mode, card, pool, locale, keep = () => true, spanishB2
   if (frenchG2Unavailable(card) || (card.independentSpanishC2 && !spanishC2CardReady(card)) || (card.independentSpanishC1 && !spanishC1CardReady(card)) || (card.independentSpanishB2 && !spanishB2CardReady(card)) ||
       (card.independentSpanishB1 && !spanishB1CardReady(card)) ||
       (card.independentSpanishA2 && !spanishA2CardReady(card))) return null;
+  if (card.quickAdd) locale = quickAddMeaningLocale(card, locale);
   const meaning = item => learningMeaning(item, locale);
   const wantsMeaning = mode === "wordMeaning" || mode === "listenMeaning";
   const optionText = mode === "cloze" ? item => learningCloze(item)?.answer || item.term
@@ -474,6 +491,7 @@ function setLearningQuestion(unit, card, pool, hasAudio, fallback = false) {
   if (frenchG2Unavailable(card)) return false;
   const record = unit.records[card.id];
   if (!hasAudio) record.audioUnavailable = true;
+  if (card.quickAdd) return setQuickAddQuestion(unit, card, pool, record, fallback);
   const preferred = shuffle(learningModes.filter(mode => !record.audioUnavailable || !listeningModes.has(mode)));
   const needsListening = !record.audioUnavailable && record.streak.length >= learningRules.correctInARow - 1 &&
     !record.streak.some(mode => listeningModes.has(mode));
@@ -507,6 +525,29 @@ function setLearningQuestion(unit, card, pool, hasAudio, fallback = false) {
   return false;
 }
 
+function setQuickAddQuestion(unit, card, pool, record, fallback) {
+  const available = [];
+  for (const mode of shuffle(learningModes)) {
+    if (record.audioUnavailable && listeningModes.has(mode)) continue;
+    const question = learningQuestion(mode, card, pool, unit.locale);
+    if (!question) continue;
+    if (mode === "cloze" && unit.listenNext && !record.audioUnavailable) question.mode = "listenCloze";
+    available.push(question);
+  }
+  if (!available.length) return false;
+  const distinctRequired = Math.min(learningRules.distinctModes, new Set(available.map(q => q.mode)).size);
+  const listeningRequired = available.some(q => listeningModes.has(q.mode));
+  const streak = new Set(record.streak);
+  const needsListening = listeningRequired && record.streak.length >= learningRules.correctInARow - 1 &&
+    !record.streak.some(mode => listeningModes.has(mode));
+  const rank = q => Number(streak.has(q.mode)) * 4 + Number(q.mode === record.lastMode) * 2 +
+    Number(needsListening && !listeningModes.has(q.mode)) * 8;
+  const next = available.sort((a, b) => rank(a) - rank(b))[0];
+  if (next.mode === "cloze" || next.mode === "listenCloze") unit.listenNext = !unit.listenNext;
+  unit.current = { ...next, serial: ++unit.serial, fallback, distinctRequired, listeningRequired };
+  return true;
+}
+
 function applyLearningAnswer(unit, answer, now) {
   const question = unit.current;
   if (!question || unit.feedback || !question.options.includes(answer) ||
@@ -521,8 +562,8 @@ function applyLearningAnswer(unit, answer, now) {
     unit.correct++;
     record.streak.push(question.mode);
     if (record.streak.length >= learningRules.correctInARow &&
-        new Set(record.streak).size >= learningRules.distinctModes &&
-        (record.audioUnavailable || record.streak.some(mode => listeningModes.has(mode)))) {
+        new Set(record.streak).size >= (question.distinctRequired ?? learningRules.distinctModes) &&
+        (record.audioUnavailable || question.listeningRequired === false || record.streak.some(mode => listeningModes.has(mode)))) {
       record.status = "passed";
     }
   } else {

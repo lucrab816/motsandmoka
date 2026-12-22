@@ -256,6 +256,11 @@ const independentGermanA1A2 = [...(germanA1A2Available ? germanA1A2Release.cards
 }));
 builtIn.push(...independentGermanA1A2);
 const builtInById = new Map(builtIn.map(card => [card.id, card]));
+// Vocabulary is fixed after startup; navigation need only scan the chosen language.
+const builtInByLanguage = builtIn.reduce((groups, card) => {
+  (groups[card.language] ??= []).push(card);
+  return groups;
+}, Object.create(null));
 let page = "today";
 let session = null;
 
@@ -383,6 +388,7 @@ function escapeHtml(value = "") {
 
 function fullSentence(card) {
   if (card.example) return card.example;
+  if (!card.sentence) return "";
   if (card.clozeAnswer) return card.sentence.replace("___", () => card.clozeAnswer);
   const firstWord = card.term.match(/^(le |la |il |i |les |l’)/i);
   const term = firstWord && !card.custom ? card.term.slice(firstWord[0].length) : card.term;
@@ -498,27 +504,27 @@ function reviewStillDue(card, history = state.history, now = new Date()) {
 }
 
 function selections() {
-  const languageCards = [...state.custom, ...builtIn].filter(card =>
+  const languageCards = [...state.custom, ...(builtInByLanguage[state.language] ?? [])].filter(card =>
     card.language === state.language && germanCardAvailable(card) && (independentFrenchA1Enabled || !card.independentA1V4) &&
     (independentFrenchA2Enabled || !card.independentA2V03 || state.history[card.id] || state.learningPending[card.id]) &&
     (independentFrenchB1Enabled || !card.independentB1R2 || state.history[card.id] || state.learningPending[card.id]));
   const now = new Date();
   const day = dayKey(now);
   const level = state.levels[state.language];
-  const seenToday = languageCards.filter(card => {
+  let seenToday = 0;
+  const pendingConsolidation = [], due = [], reviewedToday = [], parkedHistory = [];
+  for (const card of languageCards) {
     const progress = state.history[card.id];
     // Classroom words are reviewable, but do not shorten a vocabulary session.
-    return progress?.introduced === day && card.level === level && !progress.classroomIntro;
-  }).length;
-  const reviewCards = languageCards.filter(card => reviewCardInScope(card));
-  const parkedHistory = languageCards.filter(card => card.level === level && frenchG2Unavailable(card) &&
-    (state.history[card.id] || state.learningPending[card.id]));
-  const reviewedToday = reviewCards.filter(card => {
-    const progress = state.history[card.id];
-    return Boolean(progress && (progress.consolidatedOn === day ||
-      (progress.introduced !== day && Number.isFinite(progress.reviewedAt) &&
-        dayKey(new Date(progress.reviewedAt)) === day)));
-  });
+    if (progress?.introduced === day && card.level === level && !progress.classroomIntro) seenToday++;
+    if (card.level === level && (progress || state.learningPending[card.id]) && frenchG2Unavailable(card)) parkedHistory.push(card);
+    // Cards without progress never appear in any of the three review results.
+    if (!progress || !reviewCardInScope(card)) continue;
+    if (needsConsolidation(progress, day)) pendingConsolidation.push(card);
+    if (isDue(progress, day, now.getTime())) due.push(card);
+    if (progress.consolidatedOn === day || (progress.introduced !== day && Number.isFinite(progress.reviewedAt) &&
+      dayKey(new Date(progress.reviewedAt)) === day)) reviewedToday.push(card);
+  }
   const selected = languageCards.filter(card => card.level === level &&
     !frenchG2Unavailable(card) && !italianG1Archive.has(card.id) &&
     (!legacyFrenchG2(card) || state.history[card.id] || state.learningPending[card.id]) &&
@@ -556,8 +562,8 @@ function selections() {
     selected,
     parkedHistory,
     learned: selected.filter(card => state.history[card.id]),
-    pendingConsolidation: reviewCards.filter(card => needsConsolidation(state.history[card.id], day)),
-    due: reviewCards.filter(card => isDue(state.history[card.id], day, now.getTime())),
+    pendingConsolidation,
+    due,
     hasStudyCards: studyCards.length > 0,
     goalReached: remaining === 0,
     reviewedToday,
@@ -595,7 +601,7 @@ function prepareQuestion() {
   }
   const locale = MokaLocale.get();
   const meaning = learningMeaning(card, locale).trim();
-  const candidates = card.independentGermanA1A2 ? independentGermanA1A2 :
+  const candidates = card.quickAdd ? selections().languageCards : card.independentGermanA1A2 ? independentGermanA1A2 :
     card.independentItalianAdvanced ? independentItalianAdvanced :
     card.independentSpanishA1 ? independentSpanishA1 :
     card.independentSpanishB1 ? independentSpanishB1 :
@@ -609,6 +615,7 @@ function prepareQuestion() {
     card.independentA2V03 ? independentFrenchA2V03 :
     card.independentA1V4 ? independentFrenchA1V4 : selections().languageCards;
   const cohort = candidates.filter(other => quizCohort(card, other));
+  const meaningLocale = card.quickAdd ? quickAddMeaningLocale(card, locale) : locale;
   const hasAudio = Boolean(window.speechSynthesis && window.SpeechSynthesisUtterance);
   const slot = (session.completed + (session.skipped || 0)) % 4;
   const spellingSlot = slot === 3 || (session.total < 4 && slot === session.total - 1);
@@ -637,7 +644,7 @@ function prepareQuestion() {
     const target = mode === "cloze" ? learningCloze(card)?.answer : card.term;
     const hint = target && ["cloze", "meaningWord"].includes(mode) &&
       ["synonyms", "argumentation"].includes(card.germanCategory) ? germanInitials(target) : "";
-    const question = learningQuestion(mode, card, cohort, locale,
+    const question = learningQuestion(mode, card, cohort, meaningLocale,
       option => !hint || germanInitials(option) !== hint);
     if (!question) continue;
     Object.assign(session, { mode, solution: question.answer, options: question.options,
@@ -688,8 +695,8 @@ function vocabularyAttribution(card, locale = state.meaningLocale) {
     const header = status ? `<span class="card-source-line">${status}</span>` : "";
     const attribution = row(l("词表来源：", "Word list:"), `${link(entry.link, source)} · ${link(entry.licenseLink, entry.license)}`);
     const cardEditor = row(l("教学整理：", "Teaching edits:"), "Mots &amp; Moka");
-    return `<div class="card-source" data-provenance="third-party" lang="${english ? "en" : "zh-CN"}">${header}
-      <details class="card-source-details"><summary>${licenceLabel} · ${escapeHtml(source)}</summary>${attribution}${cardEditor}</details></div>`;
+    return `<div class="card-source" data-provenance="third-party" lang="${english ? "en" : "zh-CN"}">
+      <details class="card-source-details"><summary>${licenceLabel}</summary>${header}${attribution}${cardEditor}</details></div>`;
   }
   if (source === "Mots & Moka" &&
       (verifiedOriginalVocabularyIds.has(card.id) || card.sourceProvenance === "verified-original")) {
@@ -705,15 +712,9 @@ function vocabularyAttribution(card, locale = state.meaningLocale) {
     : l("来源未标注", "Source not recorded"));
 }
 
-function dictionaryVocabularyAttribution(language, locale = MokaLocale.get()) {
-  if (language !== "fr" && language !== "it") return "";
+function dictionaryVocabularyAttribution(locale = MokaLocale.get()) {
   const english = locale === "en";
-  const label = english
-    ? (language === "fr" ? "Mots & Moka · Independently selected and graded with reference to CEFR"
-      : "Mots & Moka · Project grading, with independent additions")
-    : (language === "fr" ? "Mots & Moka · 参考 CEFR 能力描述，自主选编与分级"
-      : "Mots & Moka · 项目分级与自主增补");
-  return `<p class="card-source dictionary-source" lang="${english ? "en" : "zh-CN"}">${escapeHtml(label)} · <a href="./copyright.html#vocabulary-method">${english ? "Sources & licences" : "来源与授权"}</a></p>`;
+  return `<p class="card-source dictionary-source" lang="${english ? "en" : "zh-CN"}"><a href="./copyright.html#vocabulary-method">${english ? "Vocabulary sources & licences" : "词库来源与授权"}</a></p>`;
 }
 
 function independentA1GenderAttr(card) {
@@ -748,14 +749,19 @@ function feedback(card, showWord = true, locale = state.meaningLocale) {
   const english = locale === "en";
   const zh = text => `<span lang="zh-CN">${escapeHtml(text)}</span>`;
   const en = text => `<span lang="en">${escapeHtml(text)}</span>`;
-  const meanings = english ? [en(learningMeaning(card, "en") || "English meaning not yet available.")] : [zh(card.zh), en(card.en)];
-  const translations = english ? [en(verifiedEnglish(card.exampleEn) || "English example translation not yet available.")] : [zh(card.exampleZh), en(card.exampleEn)];
-  const note = english ? verifiedEnglish(card.noteEn || card.note) : card.note;
+  const meanings = card.quickAdd
+    ? (english && verifiedEnglish(card.en) ? [en(card.en)] : [card.zh && zh(card.zh), verifiedEnglish(card.en) && en(card.en)].filter(Boolean))
+    : english ? [en(learningMeaning(card, "en") || "English meaning not yet available.")] : [zh(card.zh), en(card.en)];
+  const translations = card.quickAdd
+    ? (english && verifiedEnglish(card.exampleEn) ? [en(card.exampleEn)] : [card.exampleZh && zh(card.exampleZh), verifiedEnglish(card.exampleEn) && en(card.exampleEn)].filter(Boolean))
+    : english ? [en(verifiedEnglish(card.exampleEn) || "English example translation not yet available.")] : [zh(card.exampleZh), en(card.exampleEn)];
+  const note = card.quickAdd ? card.note : english ? verifiedEnglish(card.noteEn || card.note) : card.note;
+  const example = fullSentence(card);
   return `${showWord ? `<div class="flex"><p class="word" lang="${card.language}">${escapeHtml(card.term)}</p>${wordAudioButton(card)}</div>` : ""}
     ${metadata ? `<small class="word-meta"${independentA1GenderAttr(card)}>${escapeHtml(metadata)}</small>` : ""}
     <p class="card-meaning">${meanings.join(" · ")}</p>
-    <div class="example"><div class="flex example-original"><p lang="${card.language}">${escapeHtml(fullSentence(card))}</p><button type="button" class="example-play" data-sentence="${escapeHtml(card.id)}" aria-label="${english ? "Play example" : "播放例句"}"></button></div>
-    ${translations.map(text => `<p class="muted example-translation">${text}</p>`).join("")}</div>
+    ${card.quickAdd && !example && !translations.length ? "" : `<div class="example">${!card.quickAdd || example ? `<div class="flex example-original"><p lang="${card.language}">${escapeHtml(example)}</p><button type="button" class="example-play" data-sentence="${escapeHtml(card.id)}" aria-label="${english ? "Play example" : "播放例句"}"></button></div>` : ""}
+    ${translations.map(text => `<p class="muted example-translation">${text}</p>`).join("")}</div>`}
     ${note ? `<p class="muted">${escapeHtml(note)}</p>` : ""}${vocabularyAttribution(card, locale)}`;
 }
 
@@ -809,6 +815,54 @@ function renderPlan() {
       ${firstVisit ? "" : '<button type="button" class="wide" data-plan="cancel">取消</button>'}
     </form>
   </section>`;
+}
+
+// New personal cards keep the existing custom record shape and never invent a field.
+function quickAddForm() {
+  const field = (name, zh, en, length = 300, extra = "") => `<label class="field">${uiText(zh, en)}<input name="${name}" maxlength="${length}" ${extra}></label>`;
+  return `<details class="card quick-add"><summary>${uiText("添加表达", "Add a word or phrase")}</summary><form id="add-word">
+    ${field("term", "词或表达（必填）", "Word or phrase (required)", 300, "required")}
+    <p class="muted" id="custom-meaning-hint">${uiText("中文和英文释义填一个就可以。", "Add a meaning in Chinese, English, or both.")}</p>
+    ${field("zh", "中文释义", "Chinese meaning", 300, 'lang="zh-CN" aria-describedby="custom-meaning-hint"')}
+    ${field("en", "英文释义", "English meaning", 300, 'lang="en" aria-describedby="custom-meaning-hint"')}
+    <details><summary>${uiText("更多信息（可选）", "More details (optional)")}</summary>
+      ${field("example", "例句", "Example sentence", 300, 'aria-describedby="custom-example-hint"')}
+      <p class="muted" id="custom-example-hint">${uiText("可直接填完整例句，或用 ___ 代替整个词条来做填空。", "Enter a full sentence, or replace the entire expression with ___ for a gap exercise.")}</p>
+      ${field("exampleZh", "例句的中文翻译", "Chinese example translation")}
+      ${field("exampleEn", "例句的英文翻译", "English example translation")}
+      ${field("ipa", "音标（IPA）", "Pronunciation (IPA)", 160)}
+      <label class="field">${uiText("词性", "Part of speech")}<select name="pos">
+        <option value="">${uiText("不填写", "Not specified")}</option>${Object.entries(posLabels).map(([key, labels]) =>
+          `<option value="${key}">${labels[MokaLocale.get() === "en" ? 1 : 0]}</option>`).join("")}</select></label>
+      <label class="field">${uiText("性别", "Grammatical gender")}<select name="gender">
+        <option value="">${uiText("不填写", "Not specified")}</option><option value="阳性">${uiText("阳性", "Masculine")}</option><option value="阴性">${uiText("阴性", "Feminine")}</option><option value="中性">${uiText("中性", "Neuter")}</option><option value="阴性或阳性">${uiText("阴性或阳性", "Masculine or feminine")}</option></select></label>
+      ${field("note", "备注", "Note")}
+    </details>
+    <p class="muted" id="form-message" role="status"></p><button class="primary" type="submit">${uiText("保存到当前等级", "Save to current level")}</button>
+  </form></details>`;
+}
+
+function quickAddExample(source, term) {
+  if (!source) return { sentence: "" };
+  const blankCount = (source.match(/___/gu) ?? []).length;
+  const meaningfulContext = text => /[\p{L}\p{N}]/u.test(text);
+  const literal = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const matcher = () => new RegExp(`(?<![\\p{L}\\p{M}\\p{N}'’])${literal}(?![\\p{L}\\p{M}\\p{N}'’])`, "giu");
+  // A single deliberate blank stands for the exact saved expression, not a guessed form.
+  if (blankCount === 1 && meaningfulContext(source.replace("___", ""))) {
+    const example = source.replace("___", () => term);
+    if ([...example.matchAll(matcher())].length !== 1) return { sentence: "", example };
+    return { sentence: source, example, clozeAnswer: term };
+  }
+  if (blankCount) return null;
+  const matches = [...source.matchAll(matcher())];
+  if (matches.length === 1) {
+    const {index, 0:clozeAnswer} = matches[0];
+    const before = source.slice(0, index), after = source.slice(index + clozeAnswer.length);
+    if (meaningfulContext(before + after)) return { sentence: before + "___" + after, example: source, clozeAnswer };
+  }
+  // An ordinary example is still useful to read/hear, even without a reliable gap.
+  return { sentence: "", example: source };
 }
 
 function dictionaryCard(card, status) {
@@ -992,8 +1046,8 @@ function renderVerbs() {
   const language = state.language;
   const searchExamples = { fr: "aller 或 vais", it: "andare 或 andiamo", de: "gehen 或 gegangen" };
   const results = findVerbs(language, verbQuery);
-  view.innerHTML = `<section class="card hero verb-search-card">
-    <button type="button" data-page="words">返回词库</button>
+  view.innerHTML = `<button type="button" class="verb-back" data-page="words">${uiText("返回", "Back")}</button>
+  <section class="card hero verb-search-card">
     <h1>${languages[language]}动词变位</h1>
     <form id="verb-search">
       <label class="field">动词原形或变位<input type="search" name="verb" maxlength="80"
@@ -1140,7 +1194,20 @@ function render() {
   finally { MokaLocale.refresh(view); MokaLocale.refresh(navigation); }
 }
 
+// Render closed vocabulary sections only when disclosed; keep back-to-card navigation eager.
+let dictionaryDeferredLists = null;
+view.addEventListener("toggle", event => {
+  const section = event.target;
+  const key = section.dataset?.dictionaryList;
+  if (!key || !section.open || !view.contains(section) || !dictionaryDeferredLists?.[key]) return;
+  const renderCards = dictionaryDeferredLists[key];
+  delete dictionaryDeferredLists[key];
+  section.insertAdjacentHTML("beforeend", renderCards());
+  MokaLocale.refresh(section);
+}, true);
+
 function renderApp() {
+  dictionaryDeferredLists = null;
   classroomNumbers.stop();
   if (page !== "classroom" || editingPlan || checkingAccount || !state.setupComplete) classroom.stopDialogue();
   const inSession = Boolean(learningOpen || session?.queue.length);
@@ -1197,17 +1264,17 @@ function renderApp() {
     } else {
       const answered = session.answer !== null;
       const correct = answered && correctTrainingAnswer();
-      const cue = session.cloze && !session.spelling && frenchTextCue(card, state.meaningLocale);
+      const cue = session.cloze && !session.spelling && !card.quickAdd && frenchTextCue(card, state.meaningLocale);
       const wordMeaning = session.mode === "wordMeaning";
       const meaningChoice = wordMeaning || session.listening;
       view.innerHTML = `<section class="card learning-card unit-card">
         ${sessionProgress(session.completed + session.skipped + Number(correct), session.total)}
         <h1 class="unit-heading">${cue ? cue.title : session.spelling ? (session.cloze ? "按例句填空" : "看中文默写") : session.listening ? "听音选词义" : session.recall ? uiText("看释义选词", "Choose the word") : wordMeaning ? uiText("看单词选释义", "Choose the meaning") : session.mode === "pictureWord" ? "看图选词" : "选出合适的表达"}</h1>
-        ${cue ? cue.html : session.listening ? `<div class="play-prompt"><button type="button" class="play-button" data-say="${escapeHtml(card.id)}" aria-label="播放单词发音"><span aria-hidden="true">▶</span></button></div>` : session.recall || (session.spelling && !session.cloze) ? `<p class="prompt">${escapeHtml(learningMeaning(card, MokaLocale.get()))}</p>` : wordMeaning ? `<p class="prompt" lang="${card.language}">${escapeHtml(card.term)}</p>` : session.mode === "pictureWord" ? `<div class="picture" role="img" aria-label="${escapeHtml(learningMeaning(card, MokaLocale.get()))}">${card.picture}</div>` : `<p class="prompt" lang="${card.language}">${escapeHtml(card.sentence)}</p>`}
+        ${cue ? cue.html : session.listening ? `<div class="play-prompt"><button type="button" class="play-button" data-say="${escapeHtml(card.id)}" aria-label="播放单词发音"><span aria-hidden="true">▶</span></button></div>` : session.recall || (session.spelling && !session.cloze) ? `<p class="prompt" lang="${quizMeaningLanguage(card, MokaLocale.get())}">${escapeHtml(learningMeaning(card, MokaLocale.get()))}</p>` : wordMeaning ? `<p class="prompt" lang="${card.language}">${escapeHtml(card.term)}</p>` : session.mode === "pictureWord" ? `<div class="picture" role="img" aria-label="${escapeHtml(learningMeaning(card, MokaLocale.get()))}">${card.picture}</div>` : `<p class="prompt" lang="${card.language}">${escapeHtml(card.sentence)}</p>`}
         ${session.targetHint && !answered ? `<p class="muted">请使用本卡的目标表达。首字母提示 <strong lang="de">${escapeHtml(session.targetHint)}</strong></p>` : ""}
         ${session.spelling ? renderSpelling(card, answered) : `<div class="choices">${session.options.map(option => {
           const highlight = answered && (option === session.solution ? "correct" : option === session.answer ? "incorrect" : "");
-          return `<button lang="${meaningChoice ? document.documentElement.lang : card.language}" data-option="${escapeHtml(option)}" class="${highlight || ""}" ${answered ? "disabled" : ""}>${escapeHtml(option)}</button>`;
+          return `<button lang="${meaningChoice ? quizMeaningLanguage(card, MokaLocale.get()) : card.language}" data-option="${escapeHtml(option)}" class="${highlight || ""}" ${answered ? "disabled" : ""}>${escapeHtml(option)}</button>`;
         }).join("")}</div>`}
         ${answered ? `<div class="training-answer" aria-live="polite"><h2 class="answer-result ${correct ? "answer-success" : "answer-error"}">${correct ? "✓ 答对了" : session.targetHint ? "稍后再练本卡的目标表达" : "稍后再练这张卡"}</h2>${feedback(card)}</div><button class="primary wide" data-next>继续</button>` : ""}
         </section>`;
@@ -1218,31 +1285,31 @@ function renderApp() {
     const lessonCards = state.language === "fr" ? frenchLessonCards : classroomVocabularyCards;
     const unlearned = selected.filter(card => !state.history[card.id]);
     const reviewedFrenchA2 = independentFrenchA2Enabled && state.language === "fr" && state.levels.fr === "A2";
+    const showUnlearned = unlearned.some(card => card.id === returnWord);
+    const showLessonCards = Boolean(returnWord && lessonCards.some(card => card.id === returnWord));
+    const renderUnlearned = () => unlearned.length ? unlearned.map(card => dictionaryCard(card)).join("")
+      : '<p class="muted">这个等级没有未学过的词卡。</p>';
+    const renderLessonCards = () => lessonCards.length
+      ? lessonCards.map(card => dictionaryCard(card, state.history[card.id] ? "已学" : "未学")).join("")
+      : '<p class="muted">补充词卡待审校后导入。</p>';
+    dictionaryDeferredLists = { ...(showLessonCards ? {} : { lessons: renderLessonCards }),
+      ...(showUnlearned ? {} : { unlearned: renderUnlearned }) };
     view.innerHTML = `<h1 class="dictionary-title">词库</h1><p class="muted dictionary-meta">${languages[state.language]} · ${state.levels[state.language]} · ${reviewedFrenchA2 ? independentFrenchA2V03.length : selected.length} 张卡</p>
-      ${dictionaryVocabularyAttribution(state.language)}
       ${verbTables[state.language] ? '<button type="button" class="card verb-entry" data-page="verbs">查询动词变位 <span aria-hidden="true">→</span></button>' : ""}
       <section aria-label="已学过的词">
         <h2>已学过 · ${learned.length} 张</h2>
         ${learned.length ? learned.map(card => dictionaryCard(card)).join("") : '<p class="muted">学完的词会出现在这里。</p>'}
       </section>
-      <details class="card" ${unlearned.some(card => card.id === returnWord) ? "open" : ""}><summary>未学过 · ${unlearned.length} 张</summary>
-        ${unlearned.length ? unlearned.map(card => dictionaryCard(card)).join("") : '<p class="muted">这个等级没有未学过的词卡。</p>'}
+      <details class="card" data-dictionary-list="unlearned" ${showUnlearned ? "open" : ""}><summary>未学过 · ${unlearned.length} 张</summary>
+        ${showUnlearned ? renderUnlearned() : ""}
       </details>
       ${parkedHistory.length ? `<details class="card"><summary>${uiText("暂缓词卡（保留记录）", "Paused cards (progress retained)")}</summary>
         <ul>${parkedHistory.map(card => `<li lang="fr" id="word-${escapeHtml(card.id)}">${escapeHtml(card.term || uiText("已归档词卡", "Archived card"))}</li>`).join("")}</ul></details>` : ""}
-      ${["it","fr"].includes(state.language) ? `<details class="card"><summary>课堂词汇 · ${lessonCards.length} 张</summary>
-        ${lessonCards.length ? lessonCards.map(card => dictionaryCard(card, state.history[card.id] ? "已学" : "未学")).join("")
-          : '<p class="muted">补充词卡待审校后导入。</p>'}</details>` : ""}
+      ${["it","fr"].includes(state.language) ? `<details class="card" data-dictionary-list="lessons" ${showLessonCards ? "open" : ""}><summary>课堂词汇 · ${lessonCards.length} 张</summary>
+        ${showLessonCards ? renderLessonCards() : ""}</details>` : ""}
       ${state.language === "fr" && state.levels.fr === "A2" && !independentFrenchA2Enabled ? `<details class="card"><summary>FLELex A2 原始词表（${flelexA2.length} 个词形）</summary><p>来源：François 等（2014），Pintard 与 François（2020），FLELex / Beacco，CC BY-NC-SA 4.0。已补齐释义和例句的词可用于学习。</p><p lang="fr">${flelexA2.map(escapeHtml).join(" · ")}</p></details>` : ""}
-      <details class="card"><summary>添加表达</summary><form id="add-word">
-      ${Object.entries({ term: "词或表达（名词可带冠词）", zh: "中文释义", en: "英文释义", sentence: "例句（用 ___ 代替完整词条，包含冠词）", exampleZh: "例句中文", exampleEn: "例句英文" }).map(([name,label]) =>
-        `<label class="field">${label}<input required name="${name}" maxlength="300"></label>`).join("")}
-      <label class="field">词性 · Part of speech
-        <select name="pos" required><option value="">请选择</option>${Object.entries(posLabels).map(([key, labels]) =>
-          `<option value="${key}">${labels[state.meaningLocale === "en" ? 1 : 0]}</option>`).join("")}</select>
-      </label>
-      <label class="field">音标（IPA，可选）<input name="ipa" maxlength="160"></label>
-      <p class="muted" id="form-message" role="status"></p><button class="primary">保存到当前等级</button></form></details>`;
+      ${quickAddForm()}
+      ${dictionaryVocabularyAttribution()}`;
   } else if (page === "review") {
     view.innerHTML = `<h1 class="review-title">复习</h1>
       <div class="counts overview-counts"><div><strong>${pendingConsolidation.length}</strong>今日待巩固 <span aria-hidden="true">🌱</span></div><div><strong>${due.length}</strong>到期旧词 <span aria-hidden="true">⏰</span></div></div>
@@ -1289,8 +1356,6 @@ function renderApp() {
         : !hasStudyCards ? '<p>这个等级暂时没有可学词卡。</p>' : ""}
       ${deferred.length && (!activeLearningUnit() || activeLearningUnit().phase === "complete")
         ? `<button type="button" class="wide" data-study="strengthen">${unitText("strengthen")} · ${deferred.length}</button>` : ""}
-      ${activeLearningUnit()?.phase === "complete"
-        ? `<button type="button" class="wide" data-unit="report">${unitText("complete")}</button>` : ""}
       ${checkIn.week()}
       ${dailyWord(selected)}`;
   }
@@ -1383,7 +1448,8 @@ function cardSpeechText(card, text) {
 
 function speak(card, sentence, button) {
   if (!card || !button || frenchG2Unavailable(card)) return;
-  speakText(cardSpeechText(card, sentence ? fullSentence(card) : card.term), card.language, button, 0.9);
+  const text = sentence ? fullSentence(card) : card.term;
+  if (text) speakText(cardSpeechText(card, text), card.language, button, 0.9);
 }
 
 function speakText(text, language, button, rate, callbacks = {}) {
@@ -1528,10 +1594,7 @@ document.addEventListener("click", event => {
   }
   const { level, plan, page: target, start, study: studyMode, option, say, sentence, verbCard, verbLookup, verbAudio, spellingKey } = button.dataset;
   const { unit, unitChoice, unitSerial } = button.dataset;
-  if (unit === "report" && activeLearningUnit()?.phase === "complete") {
-    learningOpen = true;
-    render();
-  } else if (unit === "exit") {
+  if (unit === "exit") {
     pauseLearningUnit();
     stopStudySounds();
     render();
@@ -1674,23 +1737,42 @@ view.addEventListener("submit", event => {
   }
   if (event.target.id !== "add-word") return;
   event.preventDefault();
-  const data = Object.fromEntries([...new FormData(event.target)].map(([key, value]) => [key, value.trim()]));
+  const data = Object.fromEntries([...new FormData(event.target)].map(([key, value]) => [key, value.trim().normalize("NFC")]));
   const message = view.querySelector("#form-message");
-  const { ipa, ...requiredFields } = data;
-  if (!normalizedPos(data.pos) || Object.values(requiredFields).some(value => !value) || data.sentence.split("___").length !== 2) {
-    message.textContent = "请填好所有字段，并在例句里放一个 ___。";
+  const { term, zh, en, pos, gender, ipa, note, example, exampleZh, exampleEn } = data;
+  if (!term || !/\p{L}|\p{N}/u.test(term) || /___/u.test(term) || (!zh && !verifiedEnglish(en))) {
+    message.textContent = uiText("请填写词或表达，并至少填写一种释义。", "Enter a word or phrase and at least one meaning.");
+    event.target.elements[term ? "zh" : "term"].focus();
     return;
   }
-  const { languageCards } = selections();
-  if (languageCards.some(card => card.term.toLocaleLowerCase() === data.term.toLocaleLowerCase())) {
-    message.textContent = "这个表达已经在当前语言的词库里。";
+  if (en && !verifiedEnglish(en)) {
+    message.textContent = uiText("英文释义请使用英文；中文请填在中文释义栏。", "Use English in the English meaning field, and Chinese in the Chinese meaning field.");
+    event.target.elements.en.focus();
+    return;
+  }
+  const exampleFields = quickAddExample(example, term);
+  if (!exampleFields) {
+    message.textContent = uiText("填空例句只可使用一个 ___，且空格前后需有例句内容。", "A gap example must contain exactly one ___ and some sentence context.");
+    event.target.elements.example.focus();
+    return;
+  }
+  const { language, levels: selectedLevels } = state;
+  const key = value => typeof value === "string" ? learningTextKey(value) : "";
+  if ([...builtIn, ...state.custom].some(card => card.language === language && key(card.term) === key(term))) {
+    message.textContent = uiText("这个表达已经在当前语言的词库里。", "This expression is already in this language’s vocabulary.");
+    event.target.elements.term.focus();
     return;
   }
   const id = "custom-" + Date.now() + "-" + Math.random().toString(36).slice(2);
-  state.custom.unshift({ ...requiredFields, ipa: ipa.replace(/^\/|\/$/g, "").trim(), id, custom: true, language: state.language, level: state.levels[state.language] });
-  save();
+  const card = { id, custom: true, quickAdd: true, language, level: selectedLevels[language], term, zh, en,
+    ...exampleFields, exampleZh, exampleEn, pos: normalizedPos(pos), gender, ipa: ipa.replace(/^\/|\/$/g, "").trim(), note };
+  if (!persistStudyState(current => ({ ...current, custom: [card, ...current.custom] }))) {
+    message.textContent = uiText("没能保存，请稍后重试。", "Couldn’t save. Please try again.");
+    return;
+  }
+  globalThis.scheduleProgressSync?.();
   render();
-  view.insertAdjacentHTML("afterbegin", '<p role="status">已加入词库。</p>');
+  view.insertAdjacentHTML("afterbegin", `<p role="status">${uiText("已加入词库。", "Added to vocabulary.")}</p>`);
 });
 
 document.addEventListener("visibilitychange", () => {

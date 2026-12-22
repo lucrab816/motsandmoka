@@ -207,7 +207,7 @@ function localizedLearningUnit() {
       const pool = learningPool();
       const audio = Boolean(window.speechSynthesis && window.SpeechSynthesisUtterance);
       const mode = question.mode === "listenCloze" ? "cloze" : question.mode;
-      const sameMode = card && (!listeningModes.has(question.mode) || audio) && learningQuestion(mode, card, pool, locale, undefined, card.independentSpanishB2 ? question.mode : mode);
+      const sameMode = card && !card.quickAdd && (!listeningModes.has(question.mode) || audio) && learningQuestion(mode, card, pool, locale, undefined, card.independentSpanishB2 ? question.mode : mode);
       unit.serial = Math.max(unit.serial ?? 0, question.serial ?? 0);
       if (sameMode) {
         unit.current = { ...sameMode, mode: question.mode, serial: ++unit.serial,
@@ -503,7 +503,7 @@ function renderLearningUnit(unit) {
       }, Math.max(0, result.autoAt - Date.now()));
     }
   } else {
-    const cue = question.mode === "cloze" && frenchTextCue(card, locale);
+    const cue = question.mode === "cloze" && !card.quickAdd && frenchTextCue(card, locale);
     const listeningPrompt = typeof question.prompt === "string" ? stripFrenchSpeaker(question.prompt) : "";
     const onlyExpression = /^(?:[\p{L} .’'-]+[:：]\s*)?___[\p{P}\s]*$/u.test(listeningPrompt.trim());
     const realGap = question.mode === "listenCloze" && listeningPrompt.includes("___") && !onlyExpression &&
@@ -512,13 +512,16 @@ function renderLearningUnit(unit) {
     const audioGap = realGap && question.played ? listeningPrompt : "";
     const listening = listeningModes.has(question.mode);
     const meaningChoice = ["wordMeaning", "listenMeaning"].includes(question.mode);
-    const meaningLang = locale === "en" ? "en" : "zh-CN";
+    const meaningLang = quizMeaningLanguage(card, locale);
+    const hint = card.quickAdd ? (locale === "en" && verifiedEnglish(card.exampleEn) ? card.exampleEn : card.exampleZh || verifiedEnglish(card.exampleEn))
+      : locale === "en" ? verifiedEnglish(card.exampleEn) || "English hint not yet available." : card.exampleZh;
+    const hintLang = card.quickAdd && hint ? (hint === card.exampleZh ? "zh-CN" : "en") : meaningLang;
     content = `<h1 class="unit-heading" tabindex="-1">${cue ? cue.title : t(titleMode)}</h1>
       ${question.fallback ? `<p class="muted" role="status">${t("fallback")}</p>` : ""}
       ${cue ? cue.html : listening ? `<div class="play-prompt"><button type="button" class="play-button" data-unit-play aria-label="${t("play")}"><span aria-hidden="true">▶</span></button></div>`
         : `<p class="prompt" lang="${question.mode === "meaningWord" ? meaningLang : card.language}">${escapeHtml(question.prompt)}</p>`}
       ${audioGap ? `<p class="prompt">${escapeHtml(audioGap)}</p>` : ""}
-      ${!cue && ["cloze", "listenCloze"].includes(question.mode) ? `<details class="unit-hint"><summary>💡 ${locale === "en" ? "Hint" : "提示"}</summary><p lang="${meaningLang}">${escapeHtml(locale === "en" ? verifiedEnglish(card.exampleEn) || "English hint not yet available." : card.exampleZh)}</p></details>` : ""}
+      ${!cue && ["cloze", "listenCloze"].includes(question.mode) && (!card.quickAdd || hint) ? `<details class="unit-hint"><summary>💡 ${locale === "en" ? "Hint" : "提示"}</summary><p lang="${hintLang}">${escapeHtml(hint)}</p></details>` : ""}
       ${!listening || question.played ? `<div class="choices">${question.options.map((option, index) => `<button type="button" data-unit-choice="${index}" data-unit-serial="${question.serial}"
         lang="${meaningChoice ? meaningLang : card.language}">${escapeHtml(option)}</button>`).join("")}</div>` : ""}`;
   }
