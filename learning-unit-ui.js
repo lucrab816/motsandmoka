@@ -397,7 +397,10 @@ function playLearningQuestion(button) {
       else view.querySelector("[data-unit-play]")?.focus({ preventScroll: true });
     }
   }
-  speakText(question.mode === "listenCloze" ? (card.language === "fr" ? stripFrenchSpeaker(fullSentence(card)) : fullSentence(card)) : card.term, card.language, button, 0.9, {
+  const text = question.mode === "listenCloze"
+    ? (card.language === "fr" ? stripFrenchSpeaker(fullSentence(card)) : fullSentence(card))
+    : card.term;
+  speakText(cardSpeechText(card, text), card.language, button, 0.9, {
     onPlayed: () => changeAudio("played"),
     onFailure: () => changeAudio("failed")
   });

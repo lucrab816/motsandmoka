@@ -250,6 +250,9 @@ body:has(nav:not([hidden]) button[aria-current="page"]:not([data-page="today"]))
 .card-source{margin:8px 0 0;font:400 12px/1.5 system-ui,sans-serif;color:#5f556c;overflow-wrap:anywhere}
 .card-source-line{display:block}
 .card-source a{color:inherit;text-decoration:underline;text-underline-offset:2px}
+.card-source-details summary{cursor:pointer;width:fit-content}
+.card-source-details[open] summary{margin-bottom:4px}
+.dictionary-source{margin:0 0 12px}
 .unit-hint summary,.unit-hint p{font-size:15px;opacity:.8}
 .unit-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:18px 0}
 .unit-stats>div{background:#f1ebf8;border-radius:12px;padding:12px;min-width:0}

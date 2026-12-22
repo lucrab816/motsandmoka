@@ -661,7 +661,7 @@ const vocabularySourceRegistry = new Map([
   ["KELLY", { link: "https://ssharoff.github.io/kelly/", license: "CC BY-NC-SA 2.0",
     licenseLink: "https://creativecommons.org/licenses/by-nc-sa/2.0/", regraded: true }],
   ["FLELex", { link: "https://cental.uclouvain.be/cefrlex/flelex/download/", license: "CC BY-NC-SA 4.0",
-    licenseLink: "https://creativecommons.org/licenses/by-nc-sa/4.0/" }]
+    licenseLink: "https://creativecommons.org/licenses/by-nc-sa/4.0/", legacy: true }]
 ]);
 // This list is verified by the published datasets, not by a language, a level or a card's spelling.
 // Future reviewed imports may explicitly supply sourceProvenance: "verified-original".
@@ -680,20 +680,40 @@ function vocabularyAttribution(card, locale = state.meaningLocale) {
   const row = (key, value) => `<span class="card-source-line"><span>${key}</span> ${value}</span>`;
   const link = (url, label) => `<a href="${url}">${escapeHtml(label)}</a>`;
   const container = (kind, body) => `<p class="card-source" data-provenance="${kind}" lang="${english ? "en" : "zh-CN"}">${body}</p>`;
+  const licenceLabel = l("来源与授权", "Sources & licences");
+  const sourceGuide = link("./copyright.html#vocabulary-method", licenceLabel);
   if (entry) {
-    const grading = entry.regraded ? l("Mots &amp; Moka · 自主分级", "Mots &amp; Moka · Independently graded") : "";
-    const header = grading ? `<span class="card-source-line">${grading}</span>` : "";
-    const cardEditor = row(l("词卡整理：", "Card editing:"), "Mots &amp; Moka");
-    return container("third-party", header + row(l("词表来源：", "Word list:"), `${link(entry.link, source)} · ${link(entry.licenseLink, entry.license)}`) + cardEditor);
+    const status = entry.regraded ? l("Mots &amp; Moka · 项目分级", "Mots &amp; Moka · Project grading")
+      : entry.legacy ? l("旧版词卡", "Legacy vocabulary card") : "";
+    const header = status ? `<span class="card-source-line">${status}</span>` : "";
+    const attribution = row(l("词表来源：", "Word list:"), `${link(entry.link, source)} · ${link(entry.licenseLink, entry.license)}`);
+    const cardEditor = row(l("教学整理：", "Teaching edits:"), "Mots &amp; Moka");
+    return `<div class="card-source" data-provenance="third-party" lang="${english ? "en" : "zh-CN"}">${header}
+      <details class="card-source-details"><summary>${licenceLabel} · ${escapeHtml(source)}</summary>${attribution}${cardEditor}</details></div>`;
   }
   if (source === "Mots & Moka" &&
       (verifiedOriginalVocabularyIds.has(card.id) || card.sourceProvenance === "verified-original")) {
-    return container("original", l("Mots &amp; Moka · 自主词库", "Mots &amp; Moka · Original vocabulary"));
+    const header = l("Mots &amp; Moka · 自主词库", "Mots &amp; Moka · Original vocabulary");
+    if (card.language === "fr" || (card.language === "it" && card.independentItalianAdvanced)) {
+      return container("original", l("Mots &amp; Moka · 自主选编与分级", "Mots &amp; Moka · Independently selected and graded") + " · " + sourceGuide);
+    }
+    return container("original", card.language === "it" ? header + " · " + sourceGuide : header);
   }
   if (source === "课堂词汇") return container("classroom", l("课堂词汇", "Classroom vocabulary"));
   return container("unverified", source
     ? row(l("资料标注：", "Source label:"), `${escapeHtml(source)} · ${l("来源待核实", "provenance unverified")}`)
     : l("来源未标注", "Source not recorded"));
+}
+
+function dictionaryVocabularyAttribution(language, locale = MokaLocale.get()) {
+  if (language !== "fr" && language !== "it") return "";
+  const english = locale === "en";
+  const label = english
+    ? (language === "fr" ? "Mots & Moka · Independently selected and graded with reference to CEFR"
+      : "Mots & Moka · Project grading, with independent additions")
+    : (language === "fr" ? "Mots & Moka · 参考 CEFR 能力描述，自主选编与分级"
+      : "Mots & Moka · 项目分级与自主增补");
+  return `<p class="card-source dictionary-source" lang="${english ? "en" : "zh-CN"}">${escapeHtml(label)} · <a href="./copyright.html#vocabulary-method">${english ? "Sources & licences" : "来源与授权"}</a></p>`;
 }
 
 function independentA1GenderAttr(card) {
@@ -1198,7 +1218,8 @@ function renderApp() {
     const lessonCards = state.language === "fr" ? frenchLessonCards : classroomVocabularyCards;
     const unlearned = selected.filter(card => !state.history[card.id]);
     const reviewedFrenchA2 = independentFrenchA2Enabled && state.language === "fr" && state.levels.fr === "A2";
-    view.innerHTML = `<h1 class="dictionary-title">词库</h1><p class="muted dictionary-meta">${languages[state.language]} · ${state.levels[state.language]} · ${reviewedFrenchA2 ? independentFrenchA2V03.length : selected.length} 张卡${reviewedFrenchA2 ? " · 自主词库" : ""}</p>
+    view.innerHTML = `<h1 class="dictionary-title">词库</h1><p class="muted dictionary-meta">${languages[state.language]} · ${state.levels[state.language]} · ${reviewedFrenchA2 ? independentFrenchA2V03.length : selected.length} 张卡</p>
+      ${dictionaryVocabularyAttribution(state.language)}
       ${verbTables[state.language] ? '<button type="button" class="card verb-entry" data-page="verbs">查询动词变位 <span aria-hidden="true">→</span></button>' : ""}
       <section aria-label="已学过的词">
         <h2>已学过 · ${learned.length} 张</h2>
@@ -1343,9 +1364,26 @@ function studyVoice(locale) {
   return voice;
 }
 
+// Stress marks here are speech hints only; never change the displayed card or saved answers.
+function cardSpeechText(card, text) {
+  if (card.language !== "it" || normalizedPos(card.pos) !== "noun") return text;
+  const stress = vowel => vowel === "A" ? "À" : "à";
+  if (card.id === "it-kelly-3274" && card.term === "il portale" && card.lemma === "portale") {
+    // Match a nominal phrase (e.g. il portale, Sul portale), not the imperative pòrtale.
+    return text.replace(/(^|[^\p{L}\p{M}])((?:il|un|del|al|dal|nel|sul|col|quel|questo)\s+)(port)(a)(le)(?=$|[^\p{L}\p{M}])/giu,
+      (_, before, article, stem, vowel, ending) => before + article + stem + stress(vowel) + ending);
+  }
+  if (card.id === "it-kelly-1172" && /^l['’]affare$/u.test(card.term) && card.lemma === "affare") {
+    // Preserve the elided article and doubled f; guide just the stressed a.
+    return text.replace(/(^|[^\p{L}\p{M}])(aff)(a)(re)(?=$|[^\p{L}\p{M}])/giu,
+      (_, before, stem, vowel, ending) => before + stem + stress(vowel) + ending);
+  }
+  return text;
+}
+
 function speak(card, sentence, button) {
   if (!card || !button || frenchG2Unavailable(card)) return;
-  speakText(sentence ? fullSentence(card) : card.term, card.language, button, 0.9);
+  speakText(cardSpeechText(card, sentence ? fullSentence(card) : card.term), card.language, button, 0.9);
 }
 
 function speakText(text, language, button, rate, callbacks = {}) {

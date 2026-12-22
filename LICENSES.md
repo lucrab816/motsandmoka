@@ -6,13 +6,13 @@
 
 - 署名：KELLY Project，见 Kilgarriff et al. (2014), *Corpus-based vocabulary lists for language learners for nine languages*。[项目与署名](https://ssharoff.github.io/kelly/) · [意大利语原表 it_m3.xls](https://ssharoff.github.io/kelly/it_m3.xls)。
 - 许可：[CC BY-NC-SA 2.0 Generic](https://creativecommons.org/licenses/by-nc-sa/2.0/legalcode.en)。
-- 项目使用与改动：意大利语词表中标注 KELLY 的记录。项目筛选、重排，并对部分条目调整词形或分级、补充释义、音标、例句、译文和填空。相应的 KELLY 派生数据沿用该许可；独立词卡与原创课程不自动纳入。
+- 项目使用与改动：当前意大利语词表含标注 KELLY 的现用记录；自主增补另行标示。项目筛选、重排，并对部分条目调整词形或分级、补充释义、音标、例句、译文和填空。相应的 KELLY 派生数据沿用该许可；独立词卡与原创课程不自动纳入。
 
 ## 法语 · FLELex / Beacco（TreeTagger）
 
 - 署名：Pintard, A. & François, T. (2020), [*Combining expert knowledge with frequency information to infer CEFR levels for words*](https://aclanthology.org/2020.readi-1.11/)；基础资源：François, T., Gala, N., Watrin, P. & Fairon, C. (2014)，见 [CEFRLex 官方下载及引用](https://cental.uclouvain.be/cefrlex/flelex/download/)。
 - 许可：[CC BY-NC-SA 4.0 International](https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode.en)。
-- 项目使用与改动：标注 FLELex 的旧法语词表及相关词卡。项目筛选和重排词条，保留或整理词性和 CEFR 分级，并为部分记录补充冠词、音标、释义、例句、译文和填空。相应的 FLELex 派生数据沿用该许可；此处不授权未标为 FLELex 的独立原创内容。
+- 项目使用与改动：标注 FLELex 的旧法语词表及相关词卡，保留用于已有学习记录，不作为当前法语新词池。项目筛选和重排词条，保留或整理词性和 CEFR 分级，并为部分记录补充冠词、音标、释义、例句、译文和填空。相应的 FLELex 派生数据沿用该许可；此处不授权未标为 FLELex 的独立原创内容。
 
 对上述两项，请按各自版本保留署名、来源、许可和适用的改动说明，遵守非商业使用及相同方式共享等条款。不得以本声明添加限制，也不得暗示来源方为项目背书。不能仅凭署名或网站免费就认定其他使用场景合规。
 
