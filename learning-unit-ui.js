@@ -46,15 +46,18 @@ function unitText(key, locale = state.meaningLocale) {
   return unitCopy[key][locale === "en" ? 1 : 0];
 }
 
+function germanG1V13Suffix(current = state) {
+  return current.language === "de" && germanG1V13Active ? germanG1V13ScopeSuffix : "";
+}
 function reviewScope(current = state) {
   const language = current.language;
-  return "review/" + language + "/" + current.levels[language];
+  return "review/" + language + "/" + current.levels[language] + germanG1V13Suffix(current);
 }
 function learningScope() {
   const language = state.language;
   const level = state.levels[language];
   if (page === "review") return reviewScope();
-  return [language, level].join("/");
+  return [language, level].join("/") + germanG1V13Suffix();
 }
 
 function activeLearningUnit() {
@@ -83,9 +86,57 @@ function legacyReviewIds(unit, current = state) {
   });
 }
 
+// Preserve the original v1.2 checkpoints as backups. Recover only unfinished
+// records for the new level, so a moved card never appears in an old deck.
+// Passed cards remain represented by their stable history IDs; due review
+// records keep their progress. New questions are prepared from the new pool.
+function germanG1V13CheckpointRecords(review, current = state) {
+  const found = new Map();
+  if (!germanG1V13Suffix(current)) return found;
+  const level = current.levels.de;
+  for (const oldLevel of [level, ...courseLevels.de.filter(other => other !== level)]) {
+    const unit = current.learningSessions[(review ? "review/" : "") + "de/" + oldLevel];
+    if (!unit || Boolean(unit.review) !== review || unit.phase === "complete" || !Array.isArray(unit.ids)) continue;
+    for (const id of unit.ids) {
+      const card = learningCardFor(id), record = unit.records?.[id];
+      if (!card || card.language !== "de" || card.level !== level || !canStudy(card) ||
+          record?.status !== "pending" || !Array.isArray(record.streak) ||
+          !Number.isSafeInteger(record.attempts) || !Number.isSafeInteger(record.errors) ||
+          (review ? !reviewStillDue(card, current.history) : Boolean(current.history[id]))) continue;
+      if (found.has(id) && found.get(id).record.attempts >= record.attempts) continue;
+      found.set(id, {card, record, unit});
+    }
+  }
+  return found;
+}
+function hasGermanG1V13Checkpoint(review, current = state) {
+  return germanG1V13CheckpointRecords(review, current).size > 0;
+}
+function recoverGermanG1V13Checkpoint(review, current) {
+  const found = germanG1V13CheckpointRecords(review, current);
+  if (!found.size) return null;
+  const values = [...found.values()];
+  const unit = { ...makeLearningUnit(values.map(value => value.card), MokaLocale.get(), Date.now()),
+    review, retry: !review && values.some(value => value.unit.retry), recoveredG1V13: true };
+  unit.attempts = values.reduce((n, value) => n + value.record.attempts, 0);
+  unit.correct = values.reduce((n, value) => n + Math.max(0, value.record.attempts - value.record.errors), 0);
+  unit.elapsedMs = Math.round(values.reduce((n, value) => n + (value.unit.elapsedMs || 0) / value.unit.ids.length, 0));
+  unit.records = Object.fromEntries([...found].map(([id, value]) => {
+    const record = structuredClone(value.record);
+    if (record.readyAt > 0) record.readyAt = unit.attempts + Math.max(0, record.readyAt - value.unit.attempts);
+    return [id, record];
+  }));
+  if (review) {
+    unit.phase = "first";
+    unit.queue = [...unit.ids];
+    loadNextUnitQuestion(unit);
+  }
+  return unit;
+}
 function hasReviewCheckpoint() {
   const scoped = state.learningSessions[reviewScope()];
   if (scoped) return scoped.phase !== "complete";
+  if (hasGermanG1V13Checkpoint(true)) return true;
   const legacy = legacyReviewCheckpoint();
   const ids = legacyReviewIds(legacy);
   return ids.some(id => legacy.records[id]?.status === "pending") || ids.includes(legacy?.current?.cardId);
@@ -240,7 +291,7 @@ function openLearningUnit(cards, retry = false, review = false) {
   stopStudySounds();
   page = review ? "review" : "today";
   const existing = activeLearningUnit();
-  if (!existing && !cards.length && !(review && hasReviewCheckpoint())) return;
+  if (!existing && !cards.length && !(review && hasReviewCheckpoint()) && !hasGermanG1V13Checkpoint(review)) return;
   if (existing?.phase === "complete" && !cards.length) return;
   learningOpen = true;
   learningClock = document.hidden ? null : Date.now();
@@ -248,7 +299,8 @@ function openLearningUnit(cards, retry = false, review = false) {
     render();
   } else {
     mutateLearningUnit((_, current) => {
-      const recovered = review && !existing ? recoverReviewCheckpoint(current) : null;
+      const recovered = !existing ? recoverGermanG1V13Checkpoint(review, current) ||
+        (review ? recoverReviewCheckpoint(current) : null) : null;
       if (recovered) return recovered;
       const unit = { ...makeLearningUnit(cards, MokaLocale.get(), Date.now()), retry, review };
       if (review) {

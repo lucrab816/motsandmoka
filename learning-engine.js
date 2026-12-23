@@ -266,15 +266,32 @@ function germanB1B2Ready() {
     Object.keys(d.special).length===83 && Object.keys(d.special).every(id=>germanB1B2Ids.has(id)));
 }
 const germanB1B2Active = germanA1A2Ready() && germanB1B2Ready();
+const germanAdvancedPolicy = germanB1B2Policy?.advanced;
+const germanAdvancedIds = new Set(germanAdvancedPolicy?.cards?.map(row=>row.candidate_id) ?? []);
+function germanAdvancedReady() {
+  const d = germanAdvancedPolicy, allIds = new Set([...germanA1A2Ids, ...germanB1B2Ids, ...germanAdvancedIds]);
+  return Boolean(germanB1B2Active && d && d.cards.length===1173 && germanAdvancedIds.size===1173 && allIds.size===5672 &&
+    d.cards.filter(c=>c.level==="A2").length===1 && d.cards.filter(c=>c.level==="B1").length===11 && d.cards.filter(c=>c.level==="B2").length===80 && d.cards.filter(c=>c.level==="C1").length===869 && d.cards.filter(c=>c.level==="C2").length===212 &&
+    d.pairs.length===150 && d.pairs.every(([a,b])=>a!==b && allIds.has(a)&&allIds.has(b)) &&
+    new Set(d.pairs.map(pair=>pair.join("/"))).size===d.pairs.length &&
+    d.special.length===178 && d.special.every(id=>germanAdvancedIds.has(id)) &&
+    d.contextOnly.length===2 && d.contextOnly.every(id=>d.special.includes(id)));
+}
+const germanAdvancedActive = germanAdvancedReady();
+const germanAdvancedSpecialIds = new Set(germanAdvancedActive ? germanAdvancedPolicy.special : []);
+const germanAdvancedContextIds = new Set(germanAdvancedActive ? germanAdvancedPolicy.contextOnly : []);
+function germanContextOnly(card) {
+  return card?.language === "de" && germanAdvancedContextIds.has(card.id);
+}
 const germanB1B2Risk = new Map();
-for (const [a,b] of germanB1B2Active ? germanB1B2Policy.pairs : []) {
+for (const [a,b] of germanB1B2Active ? [...germanB1B2Policy.pairs, ...(germanAdvancedActive ? germanAdvancedPolicy.pairs : [])] : []) {
   for (const [id,peer] of [[a,b],[b,a]]) {
     if (!germanB1B2Risk.has(id)) germanB1B2Risk.set(id,new Set());
     germanB1B2Risk.get(id).add(peer);
   }
 }
 function germanB1B2Special(card) {
-  return Boolean(germanB1B2Active && card?.independentGermanA1A2 && Object.hasOwn(germanB1B2Policy.special,card.id));
+  return Boolean(germanB1B2Active && card?.independentGermanA1A2 && (Object.hasOwn(germanB1B2Policy.special,card.id) || germanAdvancedSpecialIds.has(card.id)));
 }
 const germanA1A2AllBlocks = new Map(), germanA1A2ClozeBlocks = new Map();
 for (const [map,pairs] of [[germanA1A2AllBlocks,germanA1A2Policy?.allPairs],[germanA1A2ClozeBlocks,germanA1A2Policy?.clozePairs]]) {
@@ -308,7 +325,7 @@ function quizChoiceRevisionFor(card) {
   // Any Italian question may have both members of the new reviewed family as
   // distractors; rebuild unanswered Italian checkpoints only, not feedback.
   if (card?.language === "it") return 11;
-  if (card?.independentGermanA1A2) return germanB1B2Active ? 10 : 9;
+  if (card?.independentGermanA1A2) return germanAdvancedActive ? 12 : germanB1B2Active ? 10 : 9;
   if (card?.independentSpanishC2) return 8;
   if (card?.independentSpanishC1) return 7;
   if (card?.independentSpanishB2) return 6;
@@ -431,6 +448,8 @@ function quizCohort(card, candidate) {
     .every(flag => Boolean(card[flag]) === Boolean(candidate[flag]));
 }
 function learningQuestion(mode, card, pool, locale, keep = () => true, spanishB2RiskMode = mode) {
+  // Opposite meanings and negation are only tested with full sentence context or explicit combined meaning.
+  if (germanContextOnly(card) && ["wordMeaning", "listenMeaning"].includes(mode)) return null;
   if (frenchG2Unavailable(card) || (card.independentSpanishC2 && !spanishC2CardReady(card)) || (card.independentSpanishC1 && !spanishC1CardReady(card)) || (card.independentSpanishB2 && !spanishB2CardReady(card)) ||
       (card.independentSpanishB1 && !spanishB1CardReady(card)) ||
       (card.independentSpanishA2 && !spanishA2CardReady(card))) return null;

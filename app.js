@@ -27,7 +27,27 @@ const spanishC2Available = typeof spanishC2CardReady === "function" &&
   spanishC2Cards.every(row => spanishC2CardReady({id: row.candidate_id, level: row.level, language: "es", independentSpanishC2: true}));
 const germanA1A2Available = typeof germanA1A2Ready === "function" && germanA1A2Ready();
 const germanB1B2Available = germanA1A2Available && typeof germanB1B2Ready === "function" && germanB1B2Ready();
-const courseLevels = { fr: levels, it: levels, de: germanA1A2Available ? ["A1", "A2", ...(germanB1B2Available ? ["B1", "B2"] : [])] : ["A1"], es: ["A1", ...(spanishA2Available ? ["A2"] : []), "B1", ...(spanishB2Available ? ["B2"] : []), ...(spanishC1Available ? ["C1"] : []), ...(spanishC2Available ? ["C2"] : [])] };
+// G1 v1.3: stable-ID level metadata only for the already reviewed A/B cohort.
+// Original card payloads and G2 ID/risk policies are unchanged; absent data or
+// a mismatched release leaves the previous approved grouping in place.
+const germanG1V13Moves = new Map([["de-mm-001037",["A2","A1"]],["de-mm-001038",["A2","A1"]],["de-mm-001040",["A2","A1"]],["de-mm-001041",["A2","A1"]],["de-mm-001042",["A2","A1"]],["de-mm-001129",["A2","B1"]],["de-mm-001143",["A2","B1"]],["de-mm-003305",["A2","B1"]],["de-mm-003370",["A2","A1"]],["de-mm-003829",["A2","B1"]],["de-mm-003830",["A2","B1"]],["de-mm-001335",["B1","A2"]],["de-mm-001361",["B1","A2"]],["de-mm-001373",["B1","A2"]],["de-mm-001405",["B1","A2"]],["de-mm-001406",["B1","A2"]],["de-mm-001407",["B1","A2"]],["de-mm-001543",["B1","A2"]],["de-mm-004381",["B1","A2"]],["de-mm-004408",["B1","A2"]],["de-mm-004432",["B1","A2"]],["de-mm-004441",["B1","A2"]],["de-mm-004501",["B1","A2"]],["de-mm-004510",["B1","A2"]],["de-mm-004553",["B1","A2"]],["de-mm-004557",["B1","A2"]],["de-mm-004682",["B1","A2"]],["de-mm-004689",["B1","A2"]],["de-mm-004690",["B1","A2"]],["de-mm-001783",["B2","B1"]],["de-mm-001786",["B2","B1"]],["de-mm-001787",["B2","B1"]],["de-mm-001832",["B2","B1"]],["de-mm-001889",["B2","B1"]],["de-mm-001897",["B2","B1"]],["de-mm-001900",["B2","B1"]],["de-mm-001962",["B2","B1"]],["de-mm-002016",["B2","B1"]],["de-mm-002022",["B2","B1"]],["de-mm-002056",["B2","B1"]],["de-mm-002116",["B2","B1"]],["de-mm-002158",["B2","B1"]],["de-mm-004293",["B2","B1"]],["de-mm-004366",["B2","B1"]]]);
+function germanG1V13Ready() {
+  if (!germanB1B2Available || germanG1V13Moves.size !== 44) return false;
+  const rows = [...germanA1A2Release.cards, ...germanB1B2Review.cards];
+  const ids = new Map(rows.map(row => [row.candidate_id, row]));
+  if (rows.length !== 4499 || ids.size !== 4499 ||
+      [...germanG1V13Moves].some(([id, [from, to]]) => ids.get(id)?.level !== from || from === to ||
+        !["A1", "A2", "B1", "B2"].includes(to))) return false;
+  const counts = { A1: 0, A2: 0, B1: 0, B2: 0 };
+  for (const row of rows) counts[germanG1V13Moves.get(row.candidate_id)?.[1] ?? row.level]++;
+  return counts.A1 === 938 && counts.A2 === 1189 && counts.B1 === 1094 && counts.B2 === 1278;
+}
+const germanG1V13Active = germanG1V13Ready() && new URLSearchParams(location.search).get("de-relevel") !== "off";
+const germanG1V13ScopeSuffix = "/g1-v13";
+
+
+const germanAdvancedAvailable = germanB1B2Available && typeof germanAdvancedReady === "function" && germanAdvancedReady();
+const courseLevels = { fr: levels, it: levels, de: germanA1A2Available ? ["A1", "A2", ...(germanB1B2Available ? ["B1", "B2"] : []), ...(germanAdvancedAvailable ? ["C1", "C2"] : [])] : ["A1"], es: ["A1", ...(spanishA2Available ? ["A2"] : []), "B1", ...(spanishB2Available ? ["B2"] : []), ...(spanishC1Available ? ["C1"] : []), ...(spanishC2Available ? ["C2"] : [])] };
 const speechLocales = { fr: "fr-FR", it: "it-IT", de: "de-DE", es: "es-ES" };
 const uiText = MokaLocale.t;
 const interfaceLocaleToggle = document.querySelector("#interface-locale-toggle");
@@ -247,8 +267,9 @@ if (typeof italianG1Internal !== "undefined") {
     }
   }
 }
-const independentGermanA1A2 = [...(germanA1A2Available ? germanA1A2Release.cards : []), ...(germanB1B2Available ? germanB1B2Review.cards : [])].map(row => ({
+const independentGermanA1A2 = [...(germanA1A2Available ? germanA1A2Release.cards : []), ...(germanB1B2Available ? germanB1B2Review.cards : []), ...(germanAdvancedAvailable ? germanAdvancedPolicy.cards : [])].map(row => ({
   ...vocabularyCard(row, row.candidate_id, "Mots & Moka", "de"),
+  level: germanG1V13Active ? germanG1V13Moves.get(row.candidate_id)?.[1] ?? row.level : row.level,
   independentGermanA1A2: true,
   ipa: row.ipa.replace(/^\/(.*)\/$/u, "$1"),
   example: row.example,
@@ -451,7 +472,7 @@ function needsConsolidation(progress, day) {
 
 // Retired German C2 history/custom data remains stored but is never scheduled.
 function germanCardAvailable(card) {
-  return card.language !== "de" || courseLevels.de.includes(card.level);
+  return card.language !== "de" || (courseLevels.de.includes(card.level) && !(card.level === "C2" && !card.independentGermanA1A2 && !card.germanAdvancedCustom));
 }
 function canStudy(card) {
   if (!germanCardAvailable(card) || frenchG2Unavailable(card)) return false;
@@ -545,12 +566,21 @@ function selections() {
     (state.language === "fr" && independentFrenchG2Enabled && ["C1", "C2"].includes(level) ? "/g2" : "") +
     (independentFrenchA2Enabled && state.language === "fr" && level === "A2" ? "/v03" : "") +
     (independentFrenchB1Enabled && state.language === "fr" && level === "B1" ? "/r2" : "");
-  const drawKey = batchKey;
+  const relevelDraw = germanG1V13Active && state.language === "de";
+  const drawKey = batchKey + (relevelDraw ? germanG1V13ScopeSuffix : "");
   state.dailyDraws ??= {};
   // The target is for vocabulary study; classroom completions still enter review.
   const remaining = Math.max(0, state.dailyGoal - seenToday);
-  const savedDraw = state.dailyDraws[drawKey] ?? [];
-  const pending = savedDraw.filter(id => eligibleById.has(id));
+  // Migrate eligible current-day legacy picks, prioritising this old level's
+  // draw. Old keys are never deleted or overwritten, including on rollback.
+  const savedDraw = state.dailyDraws[drawKey] ?? (relevelDraw
+    ? [level, ...courseLevels.de.filter(other => other !== level)].flatMap(oldLevel =>
+      state.dailyDraws[[day, "de", oldLevel].join("/")] ?? []) : []);
+  const pending = [...new Set(savedDraw.filter(id => eligibleById.has(id)))];
+  if (relevelDraw && !Object.hasOwn(state.dailyDraws, drawKey) && pending.length) {
+    state.dailyDraws[drawKey] = pending;
+    save();
+  }
   if (pending.length < remaining && pending.length < eligible.length) {
     const alreadyDrawn = new Set(pending);
     const extra = shuffle(eligible.filter(card => !alreadyDrawn.has(card.id))).slice(0, remaining - pending.length);
@@ -1564,7 +1594,8 @@ function renderApp() {
     view.innerHTML = classroom.renderPage(state.language);
   } else {
     const days = checkIn.observe().size;
-    const resume = activeLearningUnit() && activeLearningUnit().phase !== "complete";
+    const resume = (activeLearningUnit() && activeLearningUnit().phase !== "complete") ||
+      (!activeLearningUnit() && hasGermanG1V13Checkpoint(false));
     const postGoal = !resume && goalReached && !regularReviewOpen;
     const startLearningLabel = uiText("开始学习", "Start learning");
     const [action, label] = resume || fresh.length
@@ -2051,7 +2082,7 @@ view.addEventListener("submit", event => {
     return;
   }
   const id = "custom-" + Date.now() + "-" + Math.random().toString(36).slice(2);
-  const card = { id, custom: true, quickAdd: true, language, level: selectedLevels[language], term, zh, en,
+  const card = { id, custom: true, quickAdd: true, language, level: selectedLevels[language], ...(language === "de" && selectedLevels[language] === "C2" && germanAdvancedAvailable ? {germanAdvancedCustom:true} : {}), term, zh, en,
     ...exampleFields, exampleZh, exampleEn, pos: normalizedPos(pos), gender, ipa: ipa.replace(/^\/|\/$/g, "").trim(), note };
   if (!persistStudyState(current => ({ ...current, custom: [card, ...current.custom] }))) {
     message.textContent = uiText("没能保存，请稍后重试。", "Couldn’t save. Please try again.");
