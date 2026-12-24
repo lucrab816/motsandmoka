@@ -305,6 +305,9 @@ function germanA1A2OptionBlocks(card,mode,optionText) {
 }
 const quizChoiceRevision = 1;
 function quizChoiceRevisionFor(card) {
+  // Any Italian question may have both members of the new reviewed family as
+  // distractors; rebuild unanswered Italian checkpoints only, not feedback.
+  if (card?.language === "it") return 11;
   if (card?.independentGermanA1A2) return germanB1B2Active ? 10 : 9;
   if (card?.independentSpanishC2) return 8;
   if (card?.independentSpanishC1) return 7;
@@ -326,6 +329,8 @@ if (independentFrenchG2Enabled) {
 }
 const quizRiskKeys = new Map();
 const quizFamilies = [
+  // Equivalent causal connectors; includes archived, current and migrated IDs.
+  ["it", "pertanto", "dunque"],
   ["fr", "inversement", "à l’inverse"],
   ["fr", "se répandre", "se propager", "se généraliser"],
   ["fr", "ralentir", "fléchir"],
