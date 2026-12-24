@@ -1626,6 +1626,21 @@ function speak(card, sentence, button) {
   if (text) speakText(cardSpeechText(card, text), card.language, button, 0.9);
 }
 
+// Use the original answer cue first, then the original card speech,
+// without overlapping them. An obsolete feedback button/account/locale
+// must not speak after a navigation, rerender, or manual audio action.
+function playAnswerFeedback(correct, card, sentence, audioButton) {
+  stopStudySounds();
+  const accountKey = activeStorageKey;
+  const locale = MokaLocale.get();
+  const language = state.language;
+  playResultTone(correct, audioButton && card ? () => {
+    if (document.hidden || accountKey !== activeStorageKey || locale !== MokaLocale.get() ||
+        language !== state.language || !audioButton.isConnected || !view.contains(audioButton)) return;
+    speak(card, sentence, audioButton);
+  } : undefined);
+}
+
 function speakText(text, language, button, rate, callbacks = {}) {
   stopStudySounds();
   view.querySelector(".speech-status")?.remove();
@@ -1710,8 +1725,7 @@ function submitTrainingAnswer(answer) {
   render();
   const readSentence = session.cloze;
   const audioButton = view.querySelector(readSentence ? ".training-answer [data-sentence]" : ".training-answer [data-say]");
-  if (audioButton) speak(card, readSentence, audioButton);
-  else playResultTone(correct);
+  playAnswerFeedback(correct, card, readSentence, audioButton);
   const next = view.querySelector("[data-next]");
   next?.focus({ preventScroll: true });
   if (correct) next?.scrollIntoView({ block: "center" });
@@ -1734,6 +1748,7 @@ settingsDialog.querySelector(".settings-backdrop").addEventListener("click", () 
 interfaceLocaleToggle.addEventListener("click", () => showInterfaceLocaleOptions(interfaceLocaleOptions.hidden));
 function switchLocale(nextLocale) {
   if (nextLocale === MokaLocale.get()) return;
+  stopStudySounds();
   MokaLocale.set(nextLocale);
   state.meaningLocale = MokaLocale.get();
   if (session?.queue.length && session.answer === null) prepareQuestion();

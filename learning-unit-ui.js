@@ -361,10 +361,8 @@ function submitLearningChoice(serial, index) {
   const card = learningCardFor(unit.current.cardId);
   const audioButton = unit.feedback?.autoAt === null && card
     ? view.querySelector(".unit-feedback [data-say]") : null;
-  if (audioButton) {
-    speak(card, false, audioButton);
-    view.querySelector("[data-unit-feedback]")?.focus({ preventScroll: true });
-  } else playResultTone(unit.feedback.correct);
+  playAnswerFeedback(unit.feedback.correct, card, false, audioButton);
+  if (audioButton) view.querySelector("[data-unit-feedback]")?.focus({ preventScroll: true });
 }
 
 function playLearningQuestion(button) {

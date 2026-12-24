@@ -602,23 +602,33 @@ function unitPercent(unit) {
 
 let feedbackAudio;
 const feedbackToneGains = new Set();
+let feedbackToneCompletion;
 
 function stopFeedbackTone() {
+  if (feedbackToneCompletion) clearTimeout(feedbackToneCompletion.timer);
+  feedbackToneCompletion = null;
   for (const gain of feedbackToneGains) gain.disconnect();
   feedbackToneGains.clear();
 }
 
-function playResultTone(correct) {
-  playNotes(correct ? [659, 988] : [410, 260], !correct);
+function playResultTone(correct, afterTone) {
+  playNotes(correct ? [659, 988] : [410, 260], !correct, afterTone);
 }
 
-function playNotes(notes, descending = false) {
+function playNotes(notes, descending = false, afterTone) {
   // Retain the original effect level, but never start an effect over system speech.
   if (activeSpeech) return;
   const Audio = window.AudioContext || window.webkitAudioContext;
-  if (!Audio) return;
+  if (!Audio) { afterTone?.(); return; }
+  stopFeedbackTone();
+  const completion = afterTone ? { timer: null } : null;
+  feedbackToneCompletion = completion;
+  function finish() {
+    if (!completion || feedbackToneCompletion !== completion) return;
+    stopFeedbackTone(); // disconnect any suspended or delayed effect before TTS
+    afterTone();
+  }
   try {
-    stopFeedbackTone();
     feedbackAudio ??= new Audio();
     const context = feedbackAudio;
     if (context.state === "suspended") context.resume().catch(() => {});
@@ -636,11 +646,19 @@ function playNotes(notes, descending = false) {
       feedbackToneGains.add(gain);
       oscillator.onended = () => {
         if (feedbackToneGains.delete(gain)) gain.disconnect();
+        if (feedbackToneGains.size === 0) finish();
       };
       oscillator.start(start);
       oscillator.stop(start + 0.22);
     });
+    // Audio events can stall on a suspended device. Fall back to speech only,
+    // disconnecting the effect before it can resume over the utterance.
+    if (completion && feedbackToneCompletion === completion) {
+      completion.timer = setTimeout(finish, Math.ceil((0.13 * Math.max(0, notes.length - 1) + 0.22) * 1000) + 150);
+    }
   } catch {
     // Sound is optional on devices with restricted audio playback.
+    if (completion) finish();
+    else stopFeedbackTone();
   }
 }
