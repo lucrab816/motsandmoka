@@ -53,10 +53,20 @@ function reviewScope(current = state) {
   const language = current.language;
   return "review/" + language + "/" + current.levels[language] + germanG1V13Suffix(current);
 }
+let frBoundReviewKey = null;
+function frVersionedReviewKey(current=state){
+  return "review-v2/fr/"+current.levels.fr;
+}
+function frChooseReviewKey(current=state){
+  const old=reviewScope(current), scoped=current.learningSessions[old];
+  if(scoped&&scoped.phase!=="complete")return old;
+  if(!scoped){const legacy=legacyReviewCheckpoint(current),ids=legacyReviewIds(legacy,current);if(ids.some(id=>legacy.records[id]?.status==="pending")||ids.includes(legacy?.current?.cardId))return old;}
+  return frVersionedReviewKey(current);
+}
 function learningScope() {
   const language = state.language;
   const level = state.levels[language];
-  if (page === "review") return reviewScope();
+  if (page === "review") return language==="fr"?([reviewScope(),frVersionedReviewKey()].includes(frBoundReviewKey)?frBoundReviewKey:frChooseReviewKey()):reviewScope();
   return [language, level].join("/") + germanG1V13Suffix();
 }
 
@@ -64,8 +74,11 @@ function activeLearningUnit() {
   return replayLearningUnit ?? state.learningSessions[learningScope()];
 }
 
-function learningCardFor(id) {
-  return builtInById.get(id) ?? state.custom.find(card => card.id === id);
+function learningCardFor(id, unit = learningOpen ? activeLearningUnit() : null) {
+  const raw=builtInById.get(id) ?? state.custom.find(card => card.id === id);
+  const target=unit?.frV2Content?.[id];
+  const canonical=target&&frLegacyApprovedAliases[id]?.id===target&&builtInById.get(target);
+  return raw&&canonical?{...canonical,id:raw.id,level:raw.level,frDictionaryTarget:target}:raw;
 }
 
 function learningPool() {
@@ -80,7 +93,7 @@ function legacyReviewCheckpoint(current = state) {
 function legacyReviewIds(unit, current = state) {
   if (!unit?.review || unit.phase === "complete") return [];
   return unit.ids.filter(id => {
-    const card = learningCardFor(id);
+    const card = learningCardFor(id,null);
     return reviewCardInScope(card, current) &&
       (unit.records[id]?.status !== "pending" || reviewStillDue(card, current.history));
   });
@@ -135,6 +148,7 @@ function recoverGermanG1V13Checkpoint(review, current) {
 }
 function hasReviewCheckpoint() {
   const scoped = state.learningSessions[reviewScope()];
+  if(state.language==="fr"){const v2=state.learningSessions[frVersionedReviewKey()];if(v2&&v2.phase!=="complete")return true;}
   if (scoped) return scoped.phase !== "complete";
   if (hasGermanG1V13Checkpoint(true)) return true;
   const legacy = legacyReviewCheckpoint();
@@ -179,6 +193,7 @@ function resetLearningView() {
   clearTimeout(learningAdvanceTimer);
   lastAutoSpokenIntro = null;
   replayLearningUnit = null;
+  frBoundReviewKey = null;
   learningOpen = false;
   learningClock = null;
 }
@@ -222,9 +237,9 @@ function mutateLearningUnit(change, expected = activeLearningUnit(), show = true
 }
 
 function completedSharedReview(unit, question = unit?.current) {
-  const card = question && learningCardFor(question.cardId);
+  const card = question && learningCardFor(question.cardId,unit);
   return Boolean(unit?.review && !unit.replay && card && state.history[card.id] &&
-    isBeginnerReviewCard(card) && !reviewStillDue(card));
+    (isBeginnerReviewCard(card)||Boolean(unit.frV2Content?.[card.id])) && !reviewStillDue(card));
 }
 
 function localizedLearningUnit() {
@@ -233,7 +248,7 @@ function localizedLearningUnit() {
   // untranslated meaning questions. Never touch completed answers or progress.
   const meanings = ["wordMeaning", "meaningWord", "listenMeaning"];
   const refresh = (unit, question) => question && !question.unavailable && !unit.feedback &&
-    (frenchG2Unavailable(learningCardFor(question.cardId)) || question.choiceRev !== quizChoiceRevisionFor(learningCardFor(question.cardId)) || (unit.locale !== locale && meanings.includes(question.mode)));
+    (frenchG2Unavailable(learningCardFor(question.cardId,unit)) || question.choiceRev !== quizChoiceRevisionFor(learningCardFor(question.cardId,unit)) || (unit.locale !== locale && meanings.includes(question.mode)));
   for (let attempt = 0; attempt < 2; attempt++) {
     const saved = activeLearningUnit();
     const finishedElsewhere = saved && !saved.feedback && saved.current &&
@@ -254,7 +269,7 @@ function localizedLearningUnit() {
       const rebuild = refresh(unit, question);
       unit.locale = locale;
       if (!rebuild) return unit;
-      const card = learningCardFor(question.cardId);
+      const card = learningCardFor(question.cardId,unit);
       const pool = learningPool();
       const audio = Boolean(window.speechSynthesis && window.SpeechSynthesisUtterance);
       const mode = question.mode === "listenCloze" ? "cloze" : question.mode;
@@ -272,6 +287,13 @@ function localizedLearningUnit() {
   return activeLearningUnit();
 }
 
+function frProjectedReviewCards(cards,current=state){
+  return current.language==="fr"?cards.map(c=>frLegacyDictionary.project(c,current)):cards;
+}
+function frPinReview(cards){
+  const map=Object.fromEntries(cards.filter(c=>c.frDictionaryTarget).map(c=>[c.id,c.frDictionaryTarget]));
+  return Object.keys(map).length?{frV2Content:map}:{};
+}
 function openReplayReview(cards) {
   if (!cards.length) return;
   pauseLearningUnit();
@@ -279,7 +301,8 @@ function openReplayReview(cards) {
   page = "review";
   learningOpen = true;
   learningClock = document.hidden ? null : Date.now();
-  const unit = { ...makeLearningUnit(cards, MokaLocale.get(), Date.now()), review: true, replay: true,
+  cards=frProjectedReviewCards(cards);
+  const unit = { ...makeLearningUnit(cards, MokaLocale.get(), Date.now()), ...frPinReview(cards), review: true, replay: true,
     phase: "first", queue: cards.map(card => card.id) };
   replayLearningUnit = unit;
   loadNextUnitQuestion(unit);
@@ -290,6 +313,7 @@ function openReplayReview(cards) {
 function openLearningUnit(cards, retry = false, review = false) {
   stopStudySounds();
   page = review ? "review" : "today";
+  if(review&&state.language==="fr")frBoundReviewKey=frChooseReviewKey();
   const existing = activeLearningUnit();
   if (!existing && !cards.length && !(review && hasReviewCheckpoint()) && !hasGermanG1V13Checkpoint(review)) return;
   if (existing?.phase === "complete" && !cards.length) return;
@@ -300,9 +324,10 @@ function openLearningUnit(cards, retry = false, review = false) {
   } else {
     mutateLearningUnit((_, current) => {
       const recovered = !existing ? recoverGermanG1V13Checkpoint(review, current) ||
-        (review ? recoverReviewCheckpoint(current) : null) : null;
+        (review && (current.language!=="fr"||frBoundReviewKey===reviewScope(current)) ? recoverReviewCheckpoint(current) : null) : null;
       if (recovered) return recovered;
-      const unit = { ...makeLearningUnit(cards, MokaLocale.get(), Date.now()), retry, review };
+      const projected=review&&current.language==="fr"&&frBoundReviewKey===frVersionedReviewKey(current)?frProjectedReviewCards(cards,current):cards;
+      const unit = { ...makeLearningUnit(projected, MokaLocale.get(), Date.now()), ...frPinReview(projected), retry, review };
       if (review) {
         unit.phase = "first";
         unit.queue = [...unit.ids];
@@ -342,7 +367,7 @@ function loadNextUnitQuestion(unit) {
     unit.phase = "complete";
     return;
   }
-  const card = learningCardFor(id);
+  const card = learningCardFor(id,unit);
   if (!card || !setLearningQuestion(unit, card, learningPool(), Boolean(window.speechSynthesis && window.SpeechSynthesisUtterance))) {
     unit.current = { cardId: id, serial: ++unit.serial, unavailable: true };
   }
@@ -387,7 +412,7 @@ function submitLearningChoice(serial, index) {
   let passed = false;
   const changed = mutateLearningUnit((unit, current) => {
     if (unit?.locale !== MokaLocale.get() || unit?.current?.serial !== serial || !Number.isInteger(index) || index < 0 ||
-        frenchG2Unavailable(learningCardFor(unit?.current?.cardId)) ||
+        frenchG2Unavailable(learningCardFor(unit?.current?.cardId,unit)) ||
         !applyLearningAnswer(unit, unit.current.options?.[index], Date.now())) return null;
     const id = unit.current.cardId;
     if (unit.records[id].status === "passed" && !unit.replay) {
@@ -410,7 +435,7 @@ function submitLearningChoice(serial, index) {
   if (!changed) return;
   if (passed) globalThis.scheduleProgressSync?.();
   const unit = activeLearningUnit();
-  const card = learningCardFor(unit.current.cardId);
+  const card = learningCardFor(unit.current.cardId,unit);
   const audioButton = unit.feedback?.autoAt === null && card
     ? view.querySelector(".unit-feedback [data-say]") : null;
   playAnswerFeedback(unit.feedback.correct, card, false, audioButton);
@@ -421,7 +446,7 @@ function playLearningQuestion(button) {
   const before = activeLearningUnit();
   const question = before?.current;
   if (!question || before.feedback || !listeningModes.has(question.mode)) return;
-  const card = learningCardFor(question.cardId);
+  const card = learningCardFor(question.cardId,before);
   if (!card || frenchG2Unavailable(card)) return;
   const accountKey = activeStorageKey;
   function changeAudio(result) {
@@ -519,13 +544,13 @@ function renderLearningUnit(unit) {
       <h1 tabindex="-1">Bravo!</h1>
       <p>${unit.replay ? (locale === "en" ? "Review replay complete" : "重新复习完成") : unit.review ? (locale === "en" ? "Review complete" : "本轮复习完成") : t("complete")} · ${percent}%</p></div>
       <dl class="unit-stats">${stats.map(([key, value]) => `<div><dt>${key === "size" && unit.review ? (locale === "en" ? "Review words" : "本轮复习") : t(key)}</dt><dd>${value}</dd></div>`).join("")}</dl>
-      <h2>${t("difficult")}</h2>${difficult.length ? `<ul>${difficult.map(id => `<li>${escapeHtml(learningCardFor(id)?.term ?? id)}</li>`).join("")}</ul>`
+      <h2>${t("difficult")}</h2>${difficult.length ? `<ul>${difficult.map(id => `<li>${escapeHtml(learningCardFor(id,unit)?.term ?? id)}</li>`).join("")}</ul>`
         : `<p class="muted">${t("noDifficult")}</p>`}
       ${passed && !unit.review ? `<button type="button" class="primary wide" data-study="review">${t("review")}</button>` : ""}
       ${unit.review ? '<button class="wide" data-page="review">返回复习 · Back</button>' : button("exit", "done")}</section>`;
     return;
   }
-  const card = learningCardFor(unit.phase === "cards" ? unit.ids[unit.index] : unit.current?.cardId);
+  const card = learningCardFor(unit.phase === "cards" ? unit.ids[unit.index] : unit.current?.cardId,unit);
   const question = unit.current;
   const result = unit.feedback;
   let content;

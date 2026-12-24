@@ -648,6 +648,7 @@ function trainingCandidates(learned, excluded = new Set()) {
 
 function begin(cards) {
   if (!cards.length) return;
+  cards=cards.map(c=>frLegacyDictionary.project(c,state));
   stopStudySounds();
   // Wrong answers may rejoin the queue; immutable round membership excludes them too.
   session = { queue: [...cards], roundIds: new Set(cards.map(card => card.id)), total: cards.length,
@@ -689,7 +690,7 @@ function prepareQuestion() {
     slot === 2 && meaning ? "meaningWord" : card.picture ? "pictureWord" : "cloze";
   const setSpelling = () => {
     // Don't turn an ambiguous translation into an unfair open-answer question.
-    if (germanB1B2Special(card)) return false;
+    if (germanB1B2Special(card) || card.frDictionaryTarget) return false;
     const openAnswerPool = card.independentGermanA1A2 ? independentGermanA1A2 :
       independentFrenchG2Enabled && (card.independentFrenchG2 || card.independentB2R1)
       ? frenchAdvancedQuizArchive.filter(other => !frenchG2Unavailable(other))

@@ -86,6 +86,7 @@ for (const [left, right] of italianReviewedQuiz?.blockedPairs ?? []) {
   }
 }
 function learningCloze(card) {
+  if(card?.frDictionaryTarget)card=builtInById.get(card.frDictionaryTarget);
   if (card.independentItalianAdvanced && italianReviewedClozeDisabled.has(card.id)) return null;
   if (independentFrenchG2Enabled && frenchG2UnverifiedCloze.has(card.id)) return null;
   if (typeof card.sentence !== "string" || card.sentence.split("___").length !== 2) return null;
@@ -401,6 +402,9 @@ function quizIdentity(card) {
 }
 const quizIntersects = (left, right) => [...left].some(key => right.has(key));
 function quizEquivalent(a, b, mode) {
+  if(a.language==="fr"&&b.language==="fr"&&(frLegacyApprovedAliases[a.id]?.id===b.id||frLegacyApprovedAliases[b.id]?.id===a.id))return true;
+  if(a.frDictionaryTarget)a=builtInById.get(a.frDictionaryTarget);
+  if(b.frDictionaryTarget)b=builtInById.get(b.frDictionaryTarget);
   if (a.id === b.id || germanA1A2PairBlocked(a,b,mode) || spanishC2PairBlocked(a,b) || spanishC1PairBlocked(a,b) || spanishB2PairBlocked(a, b, mode) || spanishA2PairBlocked(a, b, mode) || spanishB1PairBlocked(a, b, mode) || italianReviewedBlocks.get(a.id)?.has(b.id) ||
       (a.independentSpanishA1 && b.independentSpanishA1 &&
       spanishA1Blocks.get(a.id)?.has(b.id))) return true;
@@ -448,6 +452,12 @@ function quizCohort(card, candidate) {
     .every(flag => Boolean(card[flag]) === Boolean(candidate[flag]));
 }
 function learningQuestion(mode, card, pool, locale, keep = () => true, spanishB2RiskMode = mode) {
+  if(card.frDictionaryTarget){
+    const canonical=builtInById.get(card.frDictionaryTarget);
+    const reviewed=(builtInByLanguage.fr??[]).filter(c=>c.source==="Mots & Moka"&&canStudy(c)&&!legacyFrenchG2(c)&&!legacyFrenchA2(c)&&!legacyFrenchB1(c)&&!legacyFrenchB2(c));
+    const q=learningQuestion(mode,canonical,reviewed,locale,keep,spanishB2RiskMode);
+    return q?{...q,cardId:card.id}:null;
+  }
   // Opposite meanings and negation are only tested with full sentence context or explicit combined meaning.
   if (germanContextOnly(card) && ["wordMeaning", "listenMeaning"].includes(mode)) return null;
   if (frenchG2Unavailable(card) || (card.independentSpanishC2 && !spanishC2CardReady(card)) || (card.independentSpanishC1 && !spanishC1CardReady(card)) || (card.independentSpanishB2 && !spanishB2CardReady(card)) ||
