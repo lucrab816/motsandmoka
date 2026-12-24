@@ -570,3 +570,6 @@ html[lang="zh-CN"] .daily-word blockquote .muted{font-size:14px}
 #migration-notice p{flex:1 1 270px;margin:0}
 #migration-notice a{color:#6332a8;font-weight:650;text-decoration:underline;text-underline-offset:2px;white-space:nowrap}
 #migration-notice a:focus-visible{outline:2px solid var(--focus);outline-offset:3px;border-radius:2px}
+
+/* Session conjugation lookup: one scrollable sheet, same result cards. */
+.verb-session-dialog{box-sizing:border-box;width:min(760px,calc(100% - 24px));max-height:90vh;max-height:90dvh;overflow:auto;overscroll-behavior:contain;padding:16px}

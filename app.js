@@ -269,6 +269,7 @@ let checkingAccount = true;
 let accountPlanStatus = "";
 let verbQuery = "";
 let returnWord = null;
+let verbBackState = null;
 const menu = { today: "背单词", words: "词库", review: "复习", training: "训练" };
 const menuIcons = { today: "★", words: "▤", review: "◷", training: "◇" };
 const spellingKeys = {
@@ -744,6 +745,14 @@ function cardMetadata(card, locale = state.meaningLocale) {
   return [label, pronunciation && `/${pronunciation}/`].filter(Boolean).join(" · ");
 }
 
+function conjugationPreviewAvailable(card) {
+  const pos = normalizedPos(card.pos);
+  return Boolean((pos === "verb" || !card.pos) && verbTables[card.language]?.verbs &&
+    Object.hasOwn(verbTables[card.language].verbs, normalizeVerb(card.term)));
+}
+function conjugationPreviewLink(card, locale) {
+  return conjugationPreviewAvailable(card) ? `<button type="button" class="wide" data-verb-preview="${escapeHtml(card.id)}">${locale === "en" ? "Conjugations" : "查变位"}</button>` : "";
+}
 function feedback(card, showWord = true, locale = state.meaningLocale) {
   const metadata = cardMetadata(card, locale);
   const english = locale === "en";
@@ -762,7 +771,7 @@ function feedback(card, showWord = true, locale = state.meaningLocale) {
     <p class="card-meaning">${meanings.join(" · ")}</p>
     ${card.quickAdd && !example && !translations.length ? "" : `<div class="example">${!card.quickAdd || example ? `<div class="flex example-original"><p lang="${card.language}">${escapeHtml(example)}</p><button type="button" class="example-play" data-sentence="${escapeHtml(card.id)}" aria-label="${english ? "Play example" : "播放例句"}"></button></div>` : ""}
     ${translations.map(text => `<p class="muted example-translation">${text}</p>`).join("")}</div>`}
-    ${note ? `<p class="muted">${escapeHtml(note)}</p>` : ""}${vocabularyAttribution(card, locale)}`;
+    ${note ? `<p class="muted">${escapeHtml(note)}</p>` : ""}${showWord ? conjugationPreviewLink(card, locale) : ""}${vocabularyAttribution(card, locale)}`;
 }
 
 function levelOptions(language) {
@@ -1042,12 +1051,52 @@ function verbEnglishExample(language, result) {
     normalizeVerb(fullSentence(card)) === normalizeVerb(result.example) && verifiedEnglish(card.exampleEn));
   return englishVerbExamples[language]?.[result.lemma]?.[1] || match?.exampleEn || "English translation not yet available.";
 }
-function renderVerbs() {
+// Keep the conjugation index's transient query, expanded list and scroll position.
+function rememberVerbIndex() {
+  if (returnWord || verbBackState || view.querySelector(".verb-result")) return;
+  verbBackState = {
+    query: verbQuery,
+    input: view.querySelector("#verb-search input")?.value ?? verbQuery,
+    expanded: Boolean(view.querySelector("[data-verb-index]")?.open),
+    scrollY: window.scrollY
+  };
+}
+function returnToVerbIndex() {
+  const previous = verbBackState;
+  if (!previous) return false;
+  verbBackState = null;
+  verbQuery = previous.query;
+  renderVerbs();
+  const field = view.querySelector("#verb-search input");
+  if (field) field.value = previous.input;
+  const index = view.querySelector("[data-verb-index]");
+  if (index) index.open = previous.expanded;
+  window.scrollTo(0, previous.scrollY);
+  return true;
+}
+function openConjugationPreview(card, opener) {
+  if (!conjugationPreviewAvailable(card) || card.language !== state.language) return;
+  stopStudySounds();
+  const dialog = document.createElement("dialog");
+  dialog.className = "app-dialog verb-session-dialog";
+  dialog.setAttribute("aria-label", uiText("动词变位", "Verb conjugations"));
+  renderVerbs(dialog, card.term);
+  view.append(dialog);
+  dialog.addEventListener("close", () => {
+    stopStudySounds();
+    dialog.remove();
+    if (opener.isConnected) opener.focus({preventScroll:true});
+  }, {once:true});
+  dialog.showModal();
+  dialog.querySelector("[data-verb-preview-back]").focus({preventScroll:true});
+}
+function renderVerbs(container = view, query = verbQuery) {
+  const preview = container !== view;
   const language = state.language;
   const searchExamples = { fr: "aller 或 vais", it: "andare 或 andiamo", de: "gehen 或 gegangen" };
-  const results = findVerbs(language, verbQuery);
-  view.innerHTML = `<button type="button" class="verb-back" data-page="words">${uiText("返回", "Back")}</button>
-  <section class="card hero verb-search-card">
+  const results = findVerbs(language, query);
+  container.innerHTML = `<button type="button" class="verb-back" ${preview ? "data-verb-preview-back" : verbBackState ? "data-verb-back" : 'data-page="words"'}>${uiText("返回", "Back")}</button>
+  ${preview ? "" : `<section class="card hero verb-search-card">
     <h1>${languages[language]}动词变位</h1>
     <form id="verb-search">
       <label class="field">动词原形或变位<input type="search" name="verb" maxlength="80"
@@ -1055,10 +1104,10 @@ function renderVerbs() {
       <button class="primary wide">查询</button>
     </form>
   </section>
-  ${!results.length ? `<details class="card"><summary>查看已收录的 ${Object.keys(verbTables[language].verbs).length} 个动词</summary>
+  ${!results.length ? `<details class="card" data-verb-index><summary>查看已收录的 ${Object.keys(verbTables[language].verbs).length} 个动词</summary>
     <div class="verb-choices">${Object.keys(verbTables[language].verbs).map(lemma =>
       `<button type="button" lang="${language}" data-verb-lookup="${lemma}">${lemma}</button>`).join("")}</div></details>` : ""}
-  ${verbQuery && !results.length ? '<p role="status">这次没有找到匹配。可以核对拼写或展开已收录的动词。</p>' : ""}
+  ${verbQuery && !results.length ? '<p role="status">这次没有找到匹配。可以核对拼写或展开已收录的动词。</p>' : ""}`}
   ${results.map(result => `<section class="card verb-result">
     <h2 tabindex="-1"><span lang="${language}">${result.lemma}</span> <small>${MokaLocale.get() === "en" ? escapeHtml(verbEnglishMeaning(language, result.lemma)) : result.meaning}</small></h2>
     <p class="muted">过去分词 <span lang="${language}" class="${result.participleMatch ? "verb-match" : ""}">${escapeHtml(result.participle)}</span></p>
@@ -1402,7 +1451,7 @@ function renderApp() {
     return;
   }
 
-  const { due, pendingConsolidation, fresh, selected, learned, hasStudyCards, goalReached, deferred, reviewedToday, extraAvailable, parkedHistory } = selections();
+  const { due, pendingConsolidation, fresh, selected, learned, hasStudyCards, goalReached, deferred, reviewedToday, extraAvailable, parkedHistory, languageCards } = selections();
   const resumeReview = hasReviewCheckpoint();
   const regularReviewOpen = resumeReview || due.length > 0 || pendingConsolidation.length > 0;
   const canReplayReview = !regularReviewOpen && reviewedToday.length > 0;
@@ -1458,6 +1507,11 @@ function renderApp() {
   } else if (page === "words" || page === "verbs") {
     const lessonCards = state.language === "fr" ? frenchLessonCards : classroomVocabularyCards;
     const unlearned = selected.filter(card => !state.history[card.id]);
+    // Historical Italian IDs still participate in the existing Review; expose
+    // their completed cards here without adding them back to the active deck.
+    const historicalLearned = state.language === "it"
+      ? languageCards.filter(card => card.level === state.levels.it &&
+          italianG1Archive.has(card.id) && state.history[card.id]) : [];
     const reviewedFrenchA2 = independentFrenchA2Enabled && state.language === "fr" && state.levels.fr === "A2";
     const showUnlearned = unlearned.some(card => card.id === returnWord);
     const showLessonCards = Boolean(returnWord && lessonCards.some(card => card.id === returnWord));
@@ -1472,7 +1526,10 @@ function renderApp() {
       ${verbTables[state.language] ? '<button type="button" class="card verb-entry" data-page="verbs">查询动词变位 <span aria-hidden="true">→</span></button>' : ""}
       <section aria-label="已学过的词">
         <h2>已学过 · ${learned.length} 张</h2>
-        ${learned.length ? learned.map(card => dictionaryCard(card)).join("") : '<p class="muted">学完的词会出现在这里。</p>'}
+        ${learned.length ? learned.map(card => dictionaryCard(card)).join("") : historicalLearned.length ? "" : '<p class="muted">学完的词会出现在这里。</p>'}
+        ${historicalLearned.length ? `<h3>${uiText(`历史已学 · ${historicalLearned.length} 张`, `Previously learned · ${historicalLearned.length} cards`)}</h3>
+          <p class="muted">${uiText("已归档词卡，保留原学习记录和复习；不计入现行词库数量。", "Archived cards retain their original learning and review history and don't count toward the active deck.")}</p>
+          ${historicalLearned.map(card => dictionaryCard(card, uiText("历史词卡", "Archived card"))).join("")}` : ""}
       </section>
       <details class="card" data-dictionary-list="unlearned" ${showUnlearned ? "open" : ""}><summary>未学过 · ${unlearned.length} 张</summary>
         ${showUnlearned ? renderUnlearned() : ""}
@@ -1552,6 +1609,7 @@ function selectCourse(language, level, dailyGoal = state.dailyGoal) {
   editingPlan = false;
   verbQuery = "";
   returnWord = null;
+  verbBackState = null;
   page = "today";
   session = null;
 
@@ -1820,9 +1878,19 @@ document.addEventListener("click", event => {
     render();
     (editingPlan ? view.querySelector('[name="language"]') : settings)?.focus();
     window.scrollTo(0, 0);
+  } else if (button.hasAttribute("data-verb-preview-back")) {
+    button.closest("dialog")?.close();
+  } else if (button.dataset.verbPreview) {
+    const card = learningCardFor(button.dataset.verbPreview);
+    if (card && conjugationPreviewAvailable(card)) openConjugationPreview(card, button);
+  } else if (button.hasAttribute("data-verb-back")) {
+    stopStudySounds();
+    returnToVerbIndex();
   } else if (target) {
     pauseLearningUnit();
-    if (target === "verbs") verbQuery = "";
+    verbBackState = null;
+    if (target === "verbs") { verbQuery = ""; returnWord = null; }
+    else if (target !== "words") returnWord = null;
     if (target === "classroom") classroom.open();
     page = target;
     session = null;
@@ -1838,11 +1906,13 @@ document.addEventListener("click", event => {
     const card = [...builtIn, ...state.custom].find(candidate => candidate.id === verbCard);
     if (!card || card.language !== state.language) return;
     returnWord = card.id;
+    verbBackState = null;
     verbQuery = card.term;
     page = "verbs";
     render();
     window.scrollTo(0, 0);
   } else if (verbLookup) {
+    rememberVerbIndex();
     verbQuery = verbLookup;
     renderVerbs();
     view.querySelector(".verb-result h2")?.focus();
@@ -1919,7 +1989,9 @@ view.addEventListener("submit", event => {
   if (event.target.id === "verb-search") {
     event.preventDefault();
     const data = new FormData(event.target);
-    verbQuery = data.get("verb").trim();
+    const nextQuery = data.get("verb").trim();
+    if (findVerbs(state.language, nextQuery).length) rememberVerbIndex();
+    verbQuery = nextQuery;
     renderVerbs();
     view.querySelector(".verb-result h2")?.focus();
     return;
