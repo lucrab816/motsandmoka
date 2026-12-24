@@ -1571,12 +1571,26 @@ let removeActiveSpeechTimer;
 const studySpeechVolume = 0.75;
 const studyVoiceByLocale = new Map();
 
+// iOS WebKit can select different audio sessions for Web Audio and speech.
+// This is an experimental compatibility pin, not a change to cue/voice gain.
+function keepStudyPlaybackMode() {
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  if (!ios) return;
+  try {
+    const audioSession = navigator.audioSession;
+    if (audioSession && audioSession.type !== "playback") audioSession.type = "playback";
+  } catch { /* Leave unsupported audio session implementations untouched. */ }
+}
+
 function cancelStudySpeech() {
+  const synthesis = window.speechSynthesis;
+  const wasActive = Boolean(activeSpeech || synthesis?.speaking || synthesis?.pending);
   const removeTimer = removeActiveSpeechTimer;
   removeActiveSpeechTimer = null;
   activeSpeech = null;
   removeTimer?.();
-  window.speechSynthesis?.cancel();
+  if (wasActive) synthesis?.cancel();
 }
 
 function stopStudySounds() {
@@ -1643,6 +1657,7 @@ function playAnswerFeedback(correct, card, sentence, audioButton) {
 
 function speakText(text, language, button, rate, callbacks = {}) {
   stopStudySounds();
+  keepStudyPlaybackMode();
   view.querySelector(".speech-status")?.remove();
   const row = button.closest(".dictionary-card") || button.parentElement;
   let status;

@@ -618,6 +618,7 @@ function playResultTone(correct, afterTone) {
 function playNotes(notes, descending = false, afterTone) {
   // Retain the original effect level, but never start an effect over system speech.
   if (activeSpeech) return;
+  keepStudyPlaybackMode();
   const Audio = window.AudioContext || window.webkitAudioContext;
   if (!Audio) { afterTone?.(); return; }
   stopFeedbackTone();
