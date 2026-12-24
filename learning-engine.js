@@ -611,55 +611,69 @@ function stopFeedbackTone() {
   feedbackToneGains.clear();
 }
 
+// A backgrounded WebKit/Chromium context can be closed or interrupted.
+// Never revive an old context outside the next explicit playback gesture.
+function resetFeedbackAudio() {
+  stopFeedbackTone();
+  const old = feedbackAudio;
+  feedbackAudio = undefined;
+  try { if (old && old.state !== "closed") old.close?.()?.catch?.(() => {}); } catch {}
+}
+
 function playResultTone(correct, afterTone) {
   playNotes(correct ? [659, 988] : [410, 260], !correct, afterTone);
 }
 
 function playNotes(notes, descending = false, afterTone) {
-  // Retain the original effect level, but never start an effect over system speech.
   if (activeSpeech) return;
   keepStudyPlaybackMode();
   const Audio = window.AudioContext || window.webkitAudioContext;
   if (!Audio) { afterTone?.(); return; }
   stopFeedbackTone();
-  const completion = afterTone ? { timer: null } : null;
+  if (feedbackAudio && ["closed", "interrupted"].includes(feedbackAudio.state)) resetFeedbackAudio();
+  const completion = { timer: null };
   feedbackToneCompletion = completion;
+  const current = () => feedbackToneCompletion === completion;
   function finish() {
-    if (!completion || feedbackToneCompletion !== completion) return;
-    stopFeedbackTone(); // disconnect any suspended or delayed effect before TTS
-    afterTone();
+    if (!current()) return;
+    stopFeedbackTone();
+    afterTone?.();
   }
   try {
     feedbackAudio ??= new Audio();
     const context = feedbackAudio;
-    if (context.state === "suspended") context.resume().catch(() => {});
-
-    notes.forEach((hz, index) => {
-      const start = context.currentTime + 0.13 * index;
-      const oscillator = context.createOscillator();
-      const gain = context.createGain();
-      oscillator.frequency.setValueAtTime(hz, start);
-      if (descending) oscillator.frequency.exponentialRampToValueAtTime(hz * 0.73, start + 0.15);
-      gain.gain.setValueAtTime(0.001, start);
-      gain.gain.exponentialRampToValueAtTime(0.12, start + 0.012);
-      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.21);
-      oscillator.connect(gain).connect(context.destination);
-      feedbackToneGains.add(gain);
-      oscillator.onended = () => {
-        if (feedbackToneGains.delete(gain)) gain.disconnect();
-        if (feedbackToneGains.size === 0) finish();
-      };
-      oscillator.start(start);
-      oscillator.stop(start + 0.22);
-    });
-    // Audio events can stall on a suspended device. Fall back to speech only,
-    // disconnecting the effect before it can resume over the utterance.
-    if (completion && feedbackToneCompletion === completion) {
-      completion.timer = setTimeout(finish, Math.ceil((0.13 * Math.max(0, notes.length - 1) + 0.22) * 1000) + 150);
+    function schedule() {
+      if (!current() || feedbackAudio !== context) return;
+      if (context.state !== "running") { finish(); return; }
+      clearTimeout(completion.timer);
+      try {
+        notes.forEach((hz, index) => {
+          const start = context.currentTime + 0.13 * index;
+          const oscillator = context.createOscillator();
+          const gain = context.createGain();
+          oscillator.frequency.setValueAtTime(hz, start);
+          if (descending) oscillator.frequency.exponentialRampToValueAtTime(hz * 0.73, start + 0.15);
+          gain.gain.setValueAtTime(0.001, start);
+          gain.gain.exponentialRampToValueAtTime(0.12, start + 0.012);
+          gain.gain.exponentialRampToValueAtTime(0.001, start + 0.21);
+          oscillator.connect(gain).connect(context.destination);
+          feedbackToneGains.add(gain);
+          oscillator.onended = () => {
+            if (feedbackToneGains.delete(gain)) gain.disconnect();
+            if (feedbackToneGains.size === 0) finish();
+          };
+          oscillator.start(start);
+          oscillator.stop(start + 0.22);
+        });
+        if (current()) completion.timer = setTimeout(finish, Math.ceil((0.13 * Math.max(0, notes.length - 1) + 0.22) * 1000) + 150);
+      } catch { finish(); }
     }
-  } catch {
-    // Sound is optional on devices with restricted audio playback.
-    if (completion) finish();
-    else stopFeedbackTone();
-  }
+    if (context.state === "running") schedule();
+    else {
+      // Call resume in the gesture; only schedule when the live context runs.
+      // Bound the wait and cancel any late callback on exit/manual audio.
+      completion.timer = setTimeout(finish, 650);
+      context.resume().then(schedule, finish);
+    }
+  } catch { finish(); }
 }

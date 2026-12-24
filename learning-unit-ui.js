@@ -495,10 +495,18 @@ function renderLearningUnit(unit) {
     if (result.autoAt !== null && !document.hidden) {
       const id = unit.id;
       const serial = question.serial;
-      learningAdvanceTimer = setTimeout(() => {
+      const advanceWhenReady = () => {
         const current = activeLearningUnit();
-        if (learningOpen && current?.id === id && current.current?.serial === serial) advanceLearningUnit(false, true);
-      }, Math.max(0, result.autoAt - Date.now()));
+        if (!learningOpen || document.hidden || current?.id !== id || current.current?.serial !== serial) return;
+        // Persistence/render or context resume may consume part of the 500ms.
+        // Do not truncate this bounded cue; ordinary 500ms pacing is unchanged.
+        if (feedbackToneCompletion) {
+          learningAdvanceTimer = setTimeout(advanceWhenReady, 25);
+          return;
+        }
+        advanceLearningUnit(false, true);
+      };
+      learningAdvanceTimer = setTimeout(advanceWhenReady, Math.max(0, result.autoAt - Date.now()));
     }
   } else {
     const cue = question.mode === "cloze" && !card.quickAdd && frenchTextCue(card, locale);

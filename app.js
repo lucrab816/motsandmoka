@@ -2052,7 +2052,7 @@ view.addEventListener("submit", event => {
 });
 
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden) stopStudySounds();
+  if (document.hidden) { stopStudySounds(); resetFeedbackAudio(); }
   if (!learningOpen || activeLearningUnit()?.phase === "complete") return;
   if (document.hidden) {
     clearTimeout(learningAdvanceTimer);
@@ -2062,11 +2062,13 @@ document.addEventListener("visibilitychange", () => {
     render();
   }
 });
+window.addEventListener("blur", () => { stopStudySounds(); resetFeedbackAudio(); });
 window.addEventListener("pagehide", () => {
   stopStudySounds();
+  resetFeedbackAudio();
   pauseLearningUnit();
 });
-window.addEventListener("pageshow", event => { if (event.persisted) render(); });
+window.addEventListener("pageshow", event => { if (event.persisted) { resetFeedbackAudio(); render(); } });
 
 const classroom = createClassroom(view);
 render();
